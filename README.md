@@ -19,6 +19,8 @@ docker compose exec web php artisan radar:demo
 
 Open http://localhost:8080. Demo mode labels synthetic fixture data in the UI.
 
+If containers cannot reach each other and PostgreSQL times out, this host may have an `iptables-legacy` FORWARD policy of DROP while Docker uses nftables. `sudo iptables-legacy -P FORWARD ACCEPT` restores container networking.
+
 The collector defaults to `COLLECTOR_MODE=fixture` and a fixed clock. Live GitHub calls stay off until `COLLECTOR_MODE=live` and a collector-only `GITHUB_TOKEN` are set.
 
 ## Services
