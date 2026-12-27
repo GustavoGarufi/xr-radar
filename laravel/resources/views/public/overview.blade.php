@@ -49,7 +49,7 @@
             <div class="panel-head">
                 <h2>Seven-day star change</h2>
             </div>
-            <p class="hint">Requires two observations seven UTC days apart, with the latest sample at most 48 hours old.</p>
+            <p class="hint">Ranks positive star gains only. Declines stay on the project page. Requires two observations seven UTC days apart, with the latest sample at most 48 hours old.</p>
             @forelse($trending as $row)
                 <a class="row-link" href="{{ route('project', $row['project']->id) }}">
                     <span>

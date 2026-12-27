@@ -95,41 +95,65 @@ class CatalogQuery
 
     public function trending(): Collection
     {
-        $latestDay = Observation::query()->max('observed_on');
-        if (! $latestDay) {
-            return collect();
-        }
-        $latest = CarbonImmutable::parse($latestDay, 'UTC')->startOfDay();
-        $baseline = $latest->subDays(7);
-        if ($latest->lt(radar_now()->subHours(48)->startOfDay())) {
+        $window = $this->comparisonWindow();
+        if ($window === null) {
             return collect();
         }
 
         $rows = [];
-        $projects = $this->visible()->get();
-        foreach ($projects as $project) {
-            $end = $project->observations()->whereDate('observed_on', $latest->toDateString())->first();
-            $start = $project->observations()->whereDate('observed_on', $baseline->toDateString())->first();
-            if (! $end || ! $start || $end->stars === null || $start->stars === null) {
+        foreach ($this->visible()->get() as $project) {
+            $change = $this->sevenDayChange($project, $window);
+            if ($change === null || $change['star_gain'] <= 0) {
                 continue;
             }
-            $starGain = $end->stars - $start->stars;
-            if ($starGain <= 0) {
-                continue;
-            }
-            $rows[] = [
-                'project' => $project,
-                'star_gain' => $starGain,
-                'fork_gain' => ($end->forks ?? 0) - ($start->forks ?? 0),
-                'from' => $baseline->toDateString(),
-                'to' => $latest->toDateString(),
-            ];
+            $rows[] = $change;
         }
 
         return collect($rows)->sort(function ($a, $b) {
             return [$b['star_gain'], $b['fork_gain'], $a['project']->id]
                 <=> [$a['star_gain'], $a['fork_gain'], $b['project']->id];
         })->values()->take(10);
+    }
+
+    public function sevenDayChange(Project $project, ?array $window = null): ?array
+    {
+        $window ??= $this->comparisonWindow();
+        if ($window === null) {
+            return null;
+        }
+
+        $end = $project->observations()->whereDate('observed_on', $window['to'])->first();
+        $start = $project->observations()->whereDate('observed_on', $window['from'])->first();
+        if (! $end || ! $start || $end->stars === null || $start->stars === null) {
+            return null;
+        }
+
+        return [
+            'project' => $project,
+            'star_gain' => $end->stars - $start->stars,
+            'fork_gain' => ($end->forks === null || $start->forks === null) ? null : $end->forks - $start->forks,
+            'from' => $window['from'],
+            'to' => $window['to'],
+            'start_stars' => $start->stars,
+            'end_stars' => $end->stars,
+        ];
+    }
+
+    public function comparisonWindow(): ?array
+    {
+        $latestDay = Observation::query()->max('observed_on');
+        if (! $latestDay) {
+            return null;
+        }
+        $latest = CarbonImmutable::parse($latestDay, 'UTC')->startOfDay();
+        if ($latest->lt(radar_now()->subHours(48)->startOfDay())) {
+            return null;
+        }
+
+        return [
+            'from' => $latest->subDays(7)->toDateString(),
+            'to' => $latest->toDateString(),
+        ];
     }
 
     public function categoryBreakdown(): Collection

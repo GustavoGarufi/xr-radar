@@ -50,7 +50,17 @@ class V1Controller extends Controller
 
     public function project(int $id): JsonResponse
     {
-        return response()->json(['data' => $this->projectPayload($this->catalog->project($id), true)]);
+        $project = $this->catalog->project($id);
+        $payload = $this->projectPayload($project, true);
+        $change = $this->catalog->sevenDayChange($project);
+        $payload['seven_day_change'] = $change ? [
+            'from' => $change['from'],
+            'to' => $change['to'],
+            'star_gain' => $change['star_gain'],
+            'fork_gain' => $change['fork_gain'],
+        ] : null;
+
+        return response()->json(['data' => $payload]);
     }
 
     public function observations(Request $request, int $id): JsonResponse
@@ -65,10 +75,10 @@ class V1Controller extends Controller
                 ->values()
                 ->map(fn ($row) => [
                     'observed_on' => $row->observed_on->toDateString(),
-                    'acquired_at' => optional($row->acquired_at)?->utc()->toIso8601String(),
+                    'acquired_at' => $row->acquired_at?->utc()->toIso8601String(),
                     'stars' => $row->stars,
                     'forks' => $row->forks,
-                    'pushed_at' => optional($row->pushed_at)?->utc()->toIso8601String(),
+                    'pushed_at' => $row->pushed_at?->utc()->toIso8601String(),
                 ]),
         ]);
     }
@@ -84,7 +94,7 @@ class V1Controller extends Controller
                 'name' => $release->name,
                 'html_url' => $release->html_url,
                 'prerelease' => $release->prerelease,
-                'published_at' => optional($release->published_at)?->utc()->toIso8601String(),
+                'published_at' => $release->published_at?->utc()->toIso8601String(),
             ]),
         ]);
     }
@@ -120,10 +130,10 @@ class V1Controller extends Controller
             ],
             'webxr' => $sources['webxr'] ? [
                 'title' => $sources['webxr']->title,
-                'published_on' => optional($sources['webxr']->published_on)?->toDateString(),
+                'published_on' => $sources['webxr']->published_on?->toDateString(),
                 'source_url' => $sources['webxr']->source_url,
-                'acquired_at' => optional($sources['webxr']->acquired_at)?->utc()->toIso8601String(),
-                'last_attempt_at' => optional($sources['webxr']->last_attempt_at)?->utc()->toIso8601String(),
+                'acquired_at' => $sources['webxr']->acquired_at?->utc()->toIso8601String(),
+                'last_attempt_at' => $sources['webxr']->last_attempt_at?->utc()->toIso8601String(),
             ] : null,
         ]);
     }
@@ -140,16 +150,16 @@ class V1Controller extends Controller
             'license_spdx' => $project->license_spdx,
             'stars' => $project->stars,
             'forks' => $project->forks,
-            'first_seen_at' => optional($project->first_seen_at)?->utc()->toIso8601String(),
-            'github_created_at' => optional($project->github_created_at)?->utc()->toIso8601String(),
-            'pushed_at' => optional($project->pushed_at)?->utc()->toIso8601String(),
+            'first_seen_at' => $project->first_seen_at?->utc()->toIso8601String(),
+            'github_created_at' => $project->github_created_at?->utc()->toIso8601String(),
+            'pushed_at' => $project->pushed_at?->utc()->toIso8601String(),
             'archived' => $project->archived,
             'stale' => $project->metadataIsStale(),
         ];
         if ($detail) {
             $payload['topics'] = $project->topics->pluck('slug');
-            $payload['last_observed_at'] = optional($project->last_observed_at)?->utc()->toIso8601String();
-            $payload['last_release_check_at'] = optional($project->last_release_check_at)?->utc()->toIso8601String();
+            $payload['last_observed_at'] = $project->last_observed_at?->utc()->toIso8601String();
+            $payload['last_release_check_at'] = $project->last_release_check_at?->utc()->toIso8601String();
         }
 
         return $payload;

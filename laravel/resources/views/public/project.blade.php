@@ -26,6 +26,17 @@
             <div><dt>Topics</dt><dd>{{ $project->topics->pluck('slug')->join(', ') }}</dd></div>
         </dl>
         <p class="hint">Recently active means a push within 30 days. These are maintenance signals, not a quality score.</p>
+        @if($change)
+            <p class="{{ $change['star_gain'] < 0 ? 'stale' : '' }}">
+                Seven-day change {{ $change['from'] }} → {{ $change['to'] }}:
+                {{ $change['star_gain'] > 0 ? '+' : '' }}{{ $change['star_gain'] }} stars
+                @if($change['fork_gain'] !== null)
+                    · {{ $change['fork_gain'] > 0 ? '+' : '' }}{{ $change['fork_gain'] }} forks
+                @endif
+            </p>
+        @else
+            <p class="empty">No seven-day comparison. Both endpoints need a valid star count.</p>
+        @endif
     </section>
 
     <section class="panel">

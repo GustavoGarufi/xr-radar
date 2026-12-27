@@ -48,6 +48,7 @@ class PublicController extends Controller
             'project' => $project,
             'observations' => $observations,
             'range' => $range,
+            'change' => $this->catalog->sevenDayChange($project),
         ]);
     }
 }
