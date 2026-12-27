@@ -41,6 +41,8 @@ jobs:
         run: composer install --no-interaction --prefer-dist
       - name: PHPUnit
         working-directory: laravel
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         run: php artisan test
 
   integration:

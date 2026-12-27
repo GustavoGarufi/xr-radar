@@ -17,7 +17,13 @@ class AdminPagesTest extends TestCase
         $admin = User::factory()->admin()->create();
 
         $this->actingAs($admin)->get('/admin')->assertOk();
-        $this->actingAs($admin)->get('/admin/operations')->assertOk()->assertSee('Recent runs');
+        $this->actingAs($admin)->get('/admin/operations')
+            ->assertOk()
+            ->assertSee('Recent runs')
+            ->assertSee('fi-ta-table', false)
+            ->assertSee('Discovered')
+            ->assertSee('Updated')
+            ->assertSee('Rejected');
         $this->actingAs($admin)->get('/admin/projects')->assertOk();
         $this->actingAs($admin)->get('/admin/collection-runs')->assertOk()->assertSee('Manual run');
         $this->actingAs($admin)->get('/admin/discovery-settings')->assertOk();

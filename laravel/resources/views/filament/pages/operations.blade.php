@@ -22,31 +22,6 @@
 
     <x-filament::section class="mt-6">
         <x-slot name="heading">Recent runs</x-slot>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left">
-                        <th>Job</th>
-                        <th>Status</th>
-                        <th>Discovered</th>
-                        <th>Updated</th>
-                        <th>Rejected</th>
-                        <th>Started</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach($this->getLatestRuns() as $run)
-                        <tr>
-                            <td>{{ $run->job }}</td>
-                            <td>{{ $run->status }}</td>
-                            <td>{{ $run->projects_discovered }}</td>
-                            <td>{{ $run->projects_updated }}</td>
-                            <td>{{ $run->rejected_rows }}</td>
-                            <td>{{ $run->started_at?->utc()->toIso8601String() }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+        {{ $this->getTable() }}
     </x-filament::section>
 </x-filament-panels::page>
