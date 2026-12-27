@@ -1,0 +1,112 @@
+from fastapi import Depends, FastAPI, Header, Request
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.config import get_settings
+from app.errors import (
+    CollectorError,
+    collector_error_handler,
+    http_error_handler,
+    unhandled_error_handler,
+    validation_error_handler,
+)
+from app.schemas import (
+    HealthResponse,
+    ReleasesRequest,
+    ReleasesResponse,
+    RepositoryRequest,
+    RepositoryResponse,
+    SearchRequest,
+    SearchResponse,
+    WebxrRequest,
+    WebxrResponse,
+)
+from app.service import CollectorService
+
+settings = get_settings()
+
+app = FastAPI(
+    title="XR Radar Collector",
+    version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
+)
+app.add_exception_handler(CollectorError, collector_error_handler)
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+app.add_exception_handler(StarletteHTTPException, http_error_handler)
+app.add_exception_handler(Exception, unhandled_error_handler)
+
+
+def require_token(authorization: str | None = Header(default=None)) -> None:
+    expected = f"Bearer {get_settings().collector_service_token}"
+    if authorization != expected:
+        raise CollectorError(
+            "unauthorized",
+            "Collector authentication failed.",
+            status_code=401,
+            retryable=False,
+        )
+
+
+def service() -> CollectorService:
+    return CollectorService(get_settings())
+
+
+@app.middleware("http")
+async def capture_ids(request: Request, call_next):
+    request.state.run_id = None
+    request.state.unit_id = None
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            if isinstance(body, dict):
+                request.state.run_id = body.get("run_id")
+                request.state.unit_id = body.get("unit_id")
+        except Exception:
+            pass
+    return await call_next(request)
+
+
+@app.get("/health", response_model=HealthResponse)
+def health() -> HealthResponse:
+    return HealthResponse(status="ok")
+
+
+@app.post("/v1/search", response_model=SearchResponse, dependencies=[Depends(require_token)])
+def search(payload: SearchRequest, collector: CollectorService = Depends(service)) -> SearchResponse:
+    try:
+        return collector.search(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/repository", response_model=RepositoryResponse, dependencies=[Depends(require_token)])
+def repository(payload: RepositoryRequest, collector: CollectorService = Depends(service)) -> RepositoryResponse:
+    try:
+        return collector.repository(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/releases", response_model=ReleasesResponse, dependencies=[Depends(require_token)])
+def releases(payload: ReleasesRequest, collector: CollectorService = Depends(service)) -> ReleasesResponse:
+    try:
+        return collector.releases(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/webxr", response_model=WebxrResponse, dependencies=[Depends(require_token)])
+def webxr(payload: WebxrRequest, collector: CollectorService = Depends(service)) -> WebxrResponse:
+    try:
+        return collector.webxr(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise

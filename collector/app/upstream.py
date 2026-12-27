@@ -1,0 +1,285 @@
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+import httpx
+
+from app.clock import isoformat, utcnow
+from app.config import Settings
+from app.errors import CollectorError
+
+
+class UpstreamResult:
+    def __init__(
+        self,
+        payload: Any,
+        *,
+        remaining: int | None,
+        reset_at: datetime | None,
+        link_next: bool = False,
+        status_code: int = 200,
+    ) -> None:
+        self.payload = payload
+        self.remaining = remaining
+        self.reset_at = reset_at
+        self.link_next = link_next
+        self.status_code = status_code
+
+
+class FixtureTransport:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+        self.root = Path(settings.fixtures_dir)
+
+    def search(self, query: str, page: int, per_page: int, sort: str | None, as_of: datetime | None = None) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = self._catalog(as_of)
+        topic = _qualifier(query, "topic:")
+        items = [item for item in catalog if topic in (item.get("topics") or [])]
+        if "created:>=" in query:
+            cutoff = _date_qualifier(query, "created:>=")
+            items = [item for item in items if item.get("created_at") and item["created_at"][:10] >= cutoff]
+        if "pushed:>=" in query:
+            cutoff = _date_qualifier(query, "pushed:>=")
+            items = [item for item in items if item.get("pushed_at") and item["pushed_at"][:10] >= cutoff]
+        if sort == "stars":
+            items.sort(key=lambda item: item.get("stargazers_count") or 0, reverse=True)
+        elif sort == "updated":
+            items.sort(key=lambda item: item.get("updated_at") or "", reverse=True)
+        start = (page - 1) * per_page
+        page_items = items[start : start + per_page]
+        incomplete = self.settings.fixture_scenario == "incomplete"
+        if incomplete:
+            payload = json.loads((self.root / "github-search-incomplete.json").read_text())
+            return UpstreamResult(payload, remaining=8, reset_at=utcnow() + timedelta(minutes=1))
+        payload = {
+            "total_count": len(items),
+            "incomplete_results": False,
+            "items": page_items,
+        }
+        return UpstreamResult(
+            payload,
+            remaining=9,
+            reset_at=utcnow() + timedelta(minutes=1),
+            link_next=start + per_page < len(items),
+        )
+
+    def repository(self, external_id: str) -> UpstreamResult:
+        self._maybe_fail()
+        if self.settings.fixture_scenario == "not_found" or external_id == "91999":
+            raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        repos = {str(item["id"]): item for item in self._all_repositories()}
+        payload = repos.get(external_id)
+        if payload is None:
+            raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        payload = dict(payload)
+        if self.settings.fixture_scenario == "private" or payload.get("visibility") == "private":
+            payload["private"] = True
+            payload["visibility"] = "private"
+        if self.settings.fixture_scenario == "rename" or (
+            external_id == "91009" and utcnow().date().isoformat() >= "2026-12-20"
+        ):
+            if external_id == "91009":
+                payload["full_name"] = "signal-yard/xr-hud"
+                payload["name"] = "xr-hud"
+                payload["owner"] = {"login": "signal-yard", "id": 1}
+                payload["html_url"] = "https://github.com/signal-yard/xr-hud"
+        return UpstreamResult(payload, remaining=4990, reset_at=utcnow() + timedelta(hours=1))
+
+    def releases(self, full_name: str, per_page: int) -> UpstreamResult:
+        self._maybe_fail()
+        releases = json.loads((self.root / "github-releases.json").read_text())
+        if full_name not in {"orbitkit/webxr-engine", "signal-yard/xr-hud", "northline/xr-hud"}:
+            releases = []
+        return UpstreamResult(
+            releases[:per_page],
+            remaining=4989,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=False,
+        )
+
+    def webxr_html(self) -> str:
+        name = "webxr-changed.html" if self.settings.fixture_scenario == "webxr_changed" else self.settings.webxr_fixture
+        return (self.root / name).read_text(encoding="utf-8")
+
+    def _catalog(self, as_of: datetime | None = None) -> list[dict[str, Any]]:
+        search = json.loads((self.root / "github-search.json").read_text())
+        metrics = json.loads((self.root / "github-metrics.json").read_text())
+        day = (as_of or utcnow()).date().isoformat()
+        allowed = None
+        if day <= "2026-12-13":
+            allowed = set(metrics["day1_ids"])
+        overlay = metrics["metrics"].get(day) or metrics["metrics"].get("2026-12-20") or {}
+        items = []
+        for item in search["items"]:
+            if "id" not in item:
+                items.append(item)
+                continue
+            if allowed is not None and item["id"] not in allowed:
+                continue
+            clone = dict(item)
+            extra = overlay.get(str(item["id"]))
+            if extra:
+                clone.update(extra)
+            items.append(clone)
+        return items
+
+    def _all_repositories(self) -> list[dict[str, Any]]:
+        repos = json.loads((self.root / "github-repositories.json").read_text())
+        metrics = json.loads((self.root / "github-metrics.json").read_text())
+        day = utcnow().date().isoformat()
+        overlay = metrics["metrics"].get(day) or metrics["metrics"].get("2026-12-20") or {}
+        result = []
+        for item in repos:
+            clone = dict(item)
+            extra = overlay.get(str(item["id"]))
+            if extra:
+                clone.update(extra)
+            result.append(clone)
+        return result
+
+    def _maybe_fail(self) -> None:
+        scenario = self.settings.fixture_scenario
+        if scenario == "rate_limited":
+            reset = utcnow() + timedelta(minutes=2)
+            raise CollectorError(
+                "rate_limited",
+                "GitHub quota is exhausted.",
+                status_code=429,
+                retryable=True,
+                retry_after_seconds=120,
+                quota_reset_at=isoformat(reset),
+            )
+        if scenario == "timeout":
+            raise CollectorError("timeout", "The upstream request timed out.", status_code=504, retryable=True)
+
+
+class LiveTransport:
+    def __init__(self, settings: Settings) -> None:
+        self.settings = settings
+
+    def search(self, query: str, page: int, per_page: int, sort: str | None, as_of: datetime | None = None) -> UpstreamResult:
+        params = {"q": query, "page": page, "per_page": per_page}
+        if sort:
+            params["sort"] = sort
+            params["order"] = "desc"
+        return self._github("/search/repositories", params)
+
+    def repository(self, external_id: str) -> UpstreamResult:
+        return self._github(f"/repositories/{external_id}")
+
+    def releases(self, full_name: str, per_page: int) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/releases", {"per_page": per_page, "page": 1})
+
+    def webxr_html(self) -> str:
+        if not self.settings.webxr_live_enabled:
+            raise CollectorError(
+                "upstream_unavailable",
+                "Live WebXR retrieval is disabled.",
+                status_code=502,
+                retryable=False,
+            )
+        url = self.settings.webxr_source_url
+        parsed = urlparse(url)
+        if parsed.scheme != "https" or parsed.netloc != "www.w3.org" or parsed.path != "/TR/webxr/":
+            raise CollectorError(
+                "invalid_request",
+                "WebXR retrieval is restricted to the approved source.",
+                status_code=422,
+                retryable=False,
+            )
+        timeout = httpx.Timeout(self.settings.request_deadline_seconds, connect=self.settings.connect_timeout_seconds)
+        try:
+            with httpx.Client(timeout=timeout, follow_redirects=False, headers={"User-Agent": self.settings.github_user_agent}) as client:
+                response = client.get(url)
+        except httpx.TimeoutException as exc:
+            raise CollectorError("timeout", "The WebXR source timed out.", status_code=504, retryable=True) from exc
+        except httpx.HTTPError as exc:
+            raise CollectorError("upstream_unavailable", "The WebXR source could not be reached.", status_code=502, retryable=True) from exc
+        if response.is_redirect:
+            raise CollectorError("source_changed", "The WebXR source redirected away from the approved path.", status_code=409, retryable=False)
+        if response.status_code != 200:
+            raise CollectorError("upstream_unavailable", "The WebXR source returned an unexpected status.", status_code=502, retryable=True)
+        if len(response.content) > self.settings.max_response_bytes:
+            raise CollectorError("upstream_unavailable", "The WebXR source exceeded the size limit.", status_code=502, retryable=False)
+        return response.text
+
+    def _github(self, path: str, params: dict[str, Any] | None = None) -> UpstreamResult:
+        headers = {
+            "Accept": "application/vnd.github+json",
+            "User-Agent": self.settings.github_user_agent,
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        if self.settings.github_token:
+            headers["Authorization"] = f"Bearer {self.settings.github_token}"
+        timeout = httpx.Timeout(self.settings.request_deadline_seconds, connect=self.settings.connect_timeout_seconds)
+        try:
+            with httpx.Client(base_url=self.settings.github_api_base, timeout=timeout, headers=headers) as client:
+                response = client.get(path, params=params)
+        except httpx.TimeoutException as exc:
+            raise CollectorError("timeout", "GitHub timed out.", status_code=504, retryable=True) from exc
+        except httpx.HTTPError as exc:
+            raise CollectorError("upstream_unavailable", "GitHub could not be reached.", status_code=502, retryable=True) from exc
+        if len(response.content) > self.settings.max_response_bytes:
+            raise CollectorError("upstream_unavailable", "GitHub response exceeded the size limit.", status_code=502, retryable=False)
+        remaining = _int_header(response.headers.get("X-RateLimit-Remaining"))
+        reset_at = _reset_header(response.headers.get("X-RateLimit-Reset"))
+        retry_after = _int_header(response.headers.get("Retry-After"))
+        if response.status_code in {403, 429} and (remaining == 0 or retry_after is not None or response.status_code == 429):
+            wait = retry_after if retry_after is not None else 60
+            if remaining == 0 and reset_at is not None:
+                wait = max(wait, int((reset_at - utcnow()).total_seconds()))
+            raise CollectorError(
+                "rate_limited",
+                "GitHub asked the collector to wait.",
+                status_code=429,
+                retryable=True,
+                retry_after_seconds=max(wait, 60) if retry_after is None and remaining != 0 else max(wait, 1),
+                quota_reset_at=isoformat(reset_at) if reset_at else None,
+            )
+        if response.status_code == 404:
+            raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        if response.status_code >= 500:
+            raise CollectorError("upstream_unavailable", "GitHub is unavailable.", status_code=502, retryable=True)
+        if response.status_code >= 400:
+            raise CollectorError("upstream_unavailable", "GitHub rejected the request.", status_code=502, retryable=False)
+        link_next = 'rel="next"' in (response.headers.get("Link") or "")
+        return UpstreamResult(response.json(), remaining=remaining, reset_at=reset_at, link_next=link_next)
+
+
+def get_transport(settings: Settings) -> FixtureTransport | LiveTransport:
+    if settings.collector_mode == "live":
+        return LiveTransport(settings)
+    return FixtureTransport(settings)
+
+
+def _qualifier(query: str, prefix: str) -> str:
+    for part in query.split():
+        if part.startswith(prefix):
+            return part[len(prefix) :]
+    return ""
+
+
+def _date_qualifier(query: str, prefix: str) -> str:
+    value = _qualifier(query, prefix)
+    return value[:10]
+
+
+def _int_header(value: str | None) -> int | None:
+    if value is None:
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        return None
+
+
+def _reset_header(value: str | None) -> datetime | None:
+    number = _int_header(value)
+    if number is None:
+        return None
+    return datetime.fromtimestamp(number, tz=UTC)

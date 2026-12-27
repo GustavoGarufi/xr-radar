@@ -1,0 +1,1 @@
+"""XR Radar collector service."""
