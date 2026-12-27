@@ -1,0 +1,469 @@
+[
+  {
+    "id": 91001,
+    "name": "webxr-starter",
+    "full_name": "garufi-labs/webxr-starter",
+    "private": false,
+    "owner": {
+      "login": "garufi-labs",
+      "id": 92001
+    },
+    "html_url": "https://github.com/garufi-labs/webxr-starter",
+    "description": "Zero-star starter for browser XR sessions.",
+    "fork": false,
+    "created_at": "2026-12-18T09:00:00Z",
+    "updated_at": "2026-12-19T16:20:00Z",
+    "pushed_at": "2026-12-19T16:20:00Z",
+    "stargazers_count": 0,
+    "forks_count": 0,
+    "open_issues_count": 1,
+    "language": "JavaScript",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "webxr",
+      "vr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91002,
+    "name": "openxr-samples",
+    "full_name": "northline/openxr-samples",
+    "private": false,
+    "owner": {
+      "login": "northline",
+      "id": 92002
+    },
+    "html_url": "https://github.com/northline/openxr-samples",
+    "description": "Sample scenes for OpenXR runtimes.",
+    "fork": false,
+    "created_at": "2024-03-11T10:00:00Z",
+    "updated_at": "2026-12-18T11:00:00Z",
+    "pushed_at": "2026-12-18T11:00:00Z",
+    "stargazers_count": 420,
+    "forks_count": 36,
+    "open_issues_count": 8,
+    "language": "C++",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "openxr",
+      "vr"
+    ],
+    "license": {
+      "key": "apache-2.0",
+      "spdx_id": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91003,
+    "name": "hand-tracking-kit",
+    "full_name": "lumenforge/hand-tracking-kit",
+    "private": false,
+    "owner": {
+      "login": "lumenforge",
+      "id": 92003
+    },
+    "html_url": "https://github.com/lumenforge/hand-tracking-kit",
+    "description": "Hand tracking helpers for headset apps.",
+    "fork": false,
+    "created_at": "2025-06-02T08:00:00Z",
+    "updated_at": "2026-12-17T19:40:00Z",
+    "pushed_at": "2026-12-17T19:40:00Z",
+    "stargazers_count": 88,
+    "forks_count": 12,
+    "open_issues_count": 3,
+    "language": "C#",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "hand-tracking",
+      "xr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91004,
+    "name": "mixed-reality-lab",
+    "full_name": "studio-mira/mixed-reality-lab",
+    "private": false,
+    "owner": {
+      "login": "studio-mira",
+      "id": 92004
+    },
+    "html_url": "https://github.com/studio-mira/mixed-reality-lab",
+    "description": "Mixed reality lab experiments.",
+    "fork": false,
+    "created_at": "2025-11-20T12:00:00Z",
+    "updated_at": "2026-12-16T10:00:00Z",
+    "pushed_at": "2026-12-16T10:00:00Z",
+    "stargazers_count": 51,
+    "forks_count": 4,
+    "open_issues_count": 0,
+    "language": "TypeScript",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "mixed-reality"
+    ],
+    "license": {
+      "key": "bsd-3-clause",
+      "spdx_id": "BSD-3-Clause",
+      "name": "BSD-3-Clause"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91005,
+    "name": "ar-playground",
+    "full_name": "atlas-xr/ar-playground",
+    "private": false,
+    "owner": {
+      "login": "atlas-xr",
+      "id": 92005
+    },
+    "html_url": "https://github.com/atlas-xr/ar-playground",
+    "description": "Augmented reality playground with declining stars.",
+    "fork": false,
+    "created_at": "2025-01-09T12:00:00Z",
+    "updated_at": "2026-12-12T09:00:00Z",
+    "pushed_at": "2026-12-12T09:00:00Z",
+    "stargazers_count": 17,
+    "forks_count": 2,
+    "open_issues_count": 0,
+    "language": "Kotlin",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "augmented-reality"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91006,
+    "name": "vrchat-tools",
+    "full_name": "quietbyte/vrchat-tools",
+    "private": false,
+    "owner": {
+      "login": "quietbyte",
+      "id": 92006
+    },
+    "html_url": "https://github.com/quietbyte/vrchat-tools",
+    "description": "Community tools with no declared license.",
+    "fork": false,
+    "created_at": "2026-12-10T12:00:00Z",
+    "updated_at": "2026-12-15T12:00:00Z",
+    "pushed_at": "2026-12-15T12:00:00Z",
+    "stargazers_count": 9,
+    "forks_count": 1,
+    "open_issues_count": 0,
+    "language": "C#",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "vrchat",
+      "vr"
+    ],
+    "license": null,
+    "default_branch": "main"
+  },
+  {
+    "id": 91007,
+    "name": "virtual-reality-notes",
+    "full_name": "pixelreef/virtual-reality-notes",
+    "private": false,
+    "owner": {
+      "login": "pixelreef",
+      "id": 92007
+    },
+    "html_url": "https://github.com/pixelreef/virtual-reality-notes",
+    "description": "Notes with an unrecognized license identifier.",
+    "fork": false,
+    "created_at": "2026-11-01T12:00:00Z",
+    "updated_at": "2026-12-08T12:00:00Z",
+    "pushed_at": "2026-12-08T12:00:00Z",
+    "stargazers_count": 3,
+    "forks_count": 0,
+    "open_issues_count": 0,
+    "language": "Python",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "virtual-reality"
+    ],
+    "license": {
+      "key": "licenseref-custom",
+      "spdx_id": "LicenseRef-Custom",
+      "name": "LicenseRef-Custom"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91008,
+    "name": "webxr-engine",
+    "full_name": "orbitkit/webxr-engine",
+    "private": false,
+    "owner": {
+      "login": "orbitkit",
+      "id": 92008
+    },
+    "html_url": "https://github.com/orbitkit/webxr-engine",
+    "description": "Popular WebXR engine used in the demo catalog.",
+    "fork": false,
+    "created_at": "2022-04-04T12:00:00Z",
+    "updated_at": "2026-12-19T21:00:00Z",
+    "pushed_at": "2026-12-19T21:00:00Z",
+    "stargazers_count": 1200,
+    "forks_count": 140,
+    "open_issues_count": 22,
+    "language": "TypeScript",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "webxr",
+      "openxr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91009,
+    "name": "xr-hud",
+    "full_name": "northline/xr-hud",
+    "private": false,
+    "owner": {
+      "login": "northline",
+      "id": 92009
+    },
+    "html_url": "https://github.com/northline/xr-hud",
+    "description": "HUD overlay that later changes owner name.",
+    "fork": false,
+    "created_at": "2025-08-08T12:00:00Z",
+    "updated_at": "2026-12-14T12:00:00Z",
+    "pushed_at": "2026-12-14T12:00:00Z",
+    "stargazers_count": 64,
+    "forks_count": 5,
+    "open_issues_count": 0,
+    "language": "Rust",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "xr",
+      "openxr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91010,
+    "name": "webxr-starter",
+    "full_name": "forked-labs/webxr-starter",
+    "private": false,
+    "owner": {
+      "login": "forked-labs",
+      "id": 92010
+    },
+    "html_url": "https://github.com/forked-labs/webxr-starter",
+    "description": "Fork that discovery must reject.",
+    "fork": true,
+    "created_at": "2026-12-18T10:00:00Z",
+    "updated_at": "2026-12-18T10:00:00Z",
+    "pushed_at": "2026-12-18T10:00:00Z",
+    "stargazers_count": 1,
+    "forks_count": 0,
+    "open_issues_count": 0,
+    "language": "JavaScript",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "webxr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91011,
+    "name": "old-vr-sdk",
+    "full_name": "archive-labs/old-vr-sdk",
+    "private": false,
+    "owner": {
+      "login": "archive-labs",
+      "id": 92011
+    },
+    "html_url": "https://github.com/archive-labs/old-vr-sdk",
+    "description": "Archived repository that discovery must reject.",
+    "fork": false,
+    "created_at": "2021-01-01T12:00:00Z",
+    "updated_at": "2024-01-01T12:00:00Z",
+    "pushed_at": "2024-01-01T12:00:00Z",
+    "stargazers_count": 40,
+    "forks_count": 6,
+    "open_issues_count": 0,
+    "language": "C++",
+    "archived": true,
+    "visibility": "public",
+    "topics": [
+      "vr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91012,
+    "name": "private-xr",
+    "full_name": "hidden-labs/private-xr",
+    "private": true,
+    "owner": {
+      "login": "hidden-labs",
+      "id": 92012
+    },
+    "html_url": "https://github.com/hidden-labs/private-xr",
+    "description": "Private repository used for visibility tests.",
+    "fork": false,
+    "created_at": "2026-12-01T12:00:00Z",
+    "updated_at": "2026-12-02T12:00:00Z",
+    "pushed_at": "2026-12-02T12:00:00Z",
+    "stargazers_count": 5,
+    "forks_count": 0,
+    "open_issues_count": 0,
+    "language": "Go",
+    "archived": false,
+    "visibility": "private",
+    "topics": [
+      "xr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91013,
+    "name": "webxr-notes",
+    "full_name": "latebloom/webxr-notes",
+    "private": false,
+    "owner": {
+      "login": "latebloom",
+      "id": 92013
+    },
+    "html_url": "https://github.com/latebloom/webxr-notes",
+    "description": "Appears only on the later demo clock, so it has no seven-day baseline.",
+    "fork": false,
+    "created_at": "2026-12-19T08:00:00Z",
+    "updated_at": "2026-12-19T18:00:00Z",
+    "pushed_at": "2026-12-19T18:00:00Z",
+    "stargazers_count": 6,
+    "forks_count": 0,
+    "open_issues_count": 0,
+    "language": "JavaScript",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "webxr"
+    ],
+    "license": {
+      "key": "mit",
+      "spdx_id": "MIT",
+      "name": "MIT"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91014,
+    "name": "mr-archive-watch",
+    "full_name": "stale-orbit/mr-archive-watch",
+    "private": false,
+    "owner": {
+      "login": "stale-orbit",
+      "id": 92014
+    },
+    "html_url": "https://github.com/stale-orbit/mr-archive-watch",
+    "description": "Observed on the first demo day and left stale afterwards.",
+    "fork": false,
+    "created_at": "2025-02-02T12:00:00Z",
+    "updated_at": "2026-11-01T12:00:00Z",
+    "pushed_at": "2026-11-01T12:00:00Z",
+    "stargazers_count": 14,
+    "forks_count": 1,
+    "open_issues_count": 0,
+    "language": "Swift",
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "mixed-reality"
+    ],
+    "license": {
+      "key": "apache-2.0",
+      "spdx_id": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "default_branch": "main"
+  },
+  {
+    "id": 91015,
+    "name": "hand-tracking-lab",
+    "full_name": "signal-yard/hand-tracking-lab",
+    "private": false,
+    "owner": {
+      "login": "signal-yard",
+      "id": 92015
+    },
+    "html_url": "https://github.com/signal-yard/hand-tracking-lab",
+    "description": "Hand tracking lab with missing push date.",
+    "fork": false,
+    "created_at": "2026-12-05T12:00:00Z",
+    "updated_at": "2026-12-05T12:00:00Z",
+    "pushed_at": null,
+    "stargazers_count": null,
+    "forks_count": null,
+    "open_issues_count": null,
+    "language": null,
+    "archived": false,
+    "visibility": "public",
+    "topics": [
+      "hand-tracking"
+    ],
+    "license": {
+      "key": "bsd-2-clause",
+      "spdx_id": "BSD-2-Clause",
+      "name": "BSD-2-Clause"
+    },
+    "default_branch": null
+  }
+]

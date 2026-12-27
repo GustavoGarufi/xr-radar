@@ -2,16 +2,483 @@
   "openapi": "3.0.3",
   "info": {
     "title": "XR Radar Collector",
-    "version": "0.0.1"
+    "version": "1.0.0",
+    "description": "Private collection contract between Laravel and the Python collector. External GitHub IDs are decimal strings. Optional source values are explicit nulls. Counts are never coerced from unknown to zero."
   },
+  "servers": [
+    {
+      "url": "http://collector:8000",
+      "description": "Compose network"
+    }
+  ],
+  "tags": [
+    { "name": "health" },
+    { "name": "collection" }
+  ],
   "paths": {
     "/health": {
       "get": {
-        "summary": "Health check",
+        "tags": ["health"],
+        "operationId": "healthCheck",
+        "summary": "Unauthenticated liveness probe",
+        "security": [],
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "Collector process is up",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+              }
+            }
           }
+        }
+      }
+    },
+    "/v1/search": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "searchRepositories",
+        "summary": "Search one topic, mode and page",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/SearchRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized search page",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SearchResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/repository": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "refreshRepository",
+        "summary": "Refresh one repository by GitHub ID",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/RepositoryRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Normalized repository after identity check",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RepositoryResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/releases": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "listReleases",
+        "summary": "Resolve repository by ID and fetch the first release page",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ReleasesRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observed public releases",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReleasesResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/webxr": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "extractWebxr",
+        "summary": "Extract WebXR publication metadata from the approved source",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/WebxrRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Publication metadata",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/WebxrResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ServiceToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "service-token",
+        "description": "Shared collector service token. Distinct from any GitHub credential. Never log this value."
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Shared error envelope",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": {
+          "status": { "type": "string", "enum": ["ok"] }
+        }
+      },
+      "Uuid": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "UtcDateTime": {
+        "type": "string",
+        "format": "date-time",
+        "description": "UTC timestamp with timezone"
+      },
+      "ExternalId": {
+        "type": "string",
+        "pattern": "^[0-9]+$",
+        "description": "GitHub numeric ID encoded as a decimal string"
+      },
+      "TopicSlug": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "minLength": 1,
+        "maxLength": 50
+      },
+      "SearchMode": {
+        "type": "string",
+        "enum": ["new", "active", "popular"]
+      },
+      "Visibility": {
+        "type": "string",
+        "enum": ["public", "private", "internal"]
+      },
+      "Quota": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["resource", "remaining", "reset_at"],
+        "properties": {
+          "resource": { "type": "string", "enum": ["search", "core"] },
+          "remaining": { "type": ["integer", "null"], "minimum": 0 },
+          "reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] }
+        }
+      },
+      "RepositoryRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "external_id",
+          "full_name",
+          "owner",
+          "name",
+          "html_url",
+          "description",
+          "language",
+          "license_spdx",
+          "topics",
+          "stars",
+          "forks",
+          "open_issues",
+          "created_at",
+          "pushed_at",
+          "updated_at",
+          "archived",
+          "fork",
+          "visibility",
+          "default_branch"
+        ],
+        "properties": {
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "full_name": { "type": "string", "minLength": 3, "maxLength": 200 },
+          "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "html_url": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
+          "description": { "type": ["string", "null"], "maxLength": 500 },
+          "language": { "type": ["string", "null"], "maxLength": 50 },
+          "license_spdx": { "type": ["string", "null"], "maxLength": 50 },
+          "topics": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "$ref": "#/components/schemas/TopicSlug" }
+          },
+          "stars": { "type": ["integer", "null"], "minimum": 0 },
+          "forks": { "type": ["integer", "null"], "minimum": 0 },
+          "open_issues": { "type": ["integer", "null"], "minimum": 0 },
+          "created_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "pushed_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
+          "updated_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
+          "archived": { "type": "boolean" },
+          "fork": { "type": "boolean" },
+          "visibility": { "$ref": "#/components/schemas/Visibility" },
+          "default_branch": { "type": ["string", "null"], "maxLength": 100 }
+        }
+      },
+      "ReleaseRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "external_release_id",
+          "tag_name",
+          "name",
+          "html_url",
+          "prerelease",
+          "published_at",
+          "created_at"
+        ],
+        "properties": {
+          "external_release_id": { "$ref": "#/components/schemas/ExternalId" },
+          "tag_name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "name": { "type": ["string", "null"], "maxLength": 200 },
+          "html_url": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
+          "prerelease": { "type": "boolean" },
+          "published_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
+          "created_at": { "$ref": "#/components/schemas/UtcDateTime" }
+        }
+      },
+      "SearchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "as_of", "topic", "mode", "page", "per_page"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "as_of": { "$ref": "#/components/schemas/UtcDateTime" },
+          "topic": { "$ref": "#/components/schemas/TopicSlug" },
+          "mode": { "$ref": "#/components/schemas/SearchMode" },
+          "page": { "type": "integer", "minimum": 1, "maximum": 2 },
+          "per_page": { "type": "integer", "minimum": 1, "maximum": 25 },
+          "created_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 14 },
+          "pushed_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 30 }
+        }
+      },
+      "SearchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "topic",
+          "mode",
+          "page",
+          "per_page",
+          "items",
+          "rejected_count",
+          "incomplete_results",
+          "capped",
+          "has_more",
+          "github_total_count",
+          "quota"
+        ],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "topic": { "$ref": "#/components/schemas/TopicSlug" },
+          "mode": { "$ref": "#/components/schemas/SearchMode" },
+          "page": { "type": "integer" },
+          "per_page": { "type": "integer" },
+          "items": {
+            "type": "array",
+            "maxItems": 25,
+            "items": { "$ref": "#/components/schemas/RepositoryRecord" }
+          },
+          "rejected_count": { "type": "integer", "minimum": 0 },
+          "incomplete_results": { "type": "boolean" },
+          "capped": { "type": "boolean" },
+          "has_more": { "type": "boolean" },
+          "github_total_count": { "type": ["integer", "null"], "minimum": 0 },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "RepositoryRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "external_id"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" }
+        }
+      },
+      "RepositoryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "acquired_at", "repository", "quota"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "repository": { "$ref": "#/components/schemas/RepositoryRecord" },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "ReleasesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "external_id"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "per_page": { "type": "integer", "minimum": 1, "maximum": 10, "default": 10 }
+        }
+      },
+      "ReleasesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "rejected_count",
+          "has_more",
+          "quota"
+        ],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "full_name": { "type": "string" },
+          "items": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/ReleaseRecord" }
+          },
+          "rejected_count": { "type": "integer", "minimum": 0 },
+          "has_more": { "type": "boolean" },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "WebxrRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" }
+        }
+      },
+      "WebxrResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "acquired_at", "title", "published_on", "source_url", "publisher"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "published_on": { "type": "string", "format": "date" },
+          "source_url": { "type": "string", "format": "uri" },
+          "publisher": { "type": "string" }
+        }
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "unauthorized",
+          "invalid_request",
+          "not_found",
+          "private_repository",
+          "identity_mismatch",
+          "rate_limited",
+          "upstream_unavailable",
+          "source_changed",
+          "timeout",
+          "internal_error"
+        ]
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["code", "message", "retryable", "retry_after_seconds", "quota_reset_at"],
+            "properties": {
+              "code": { "$ref": "#/components/schemas/ErrorCode" },
+              "message": { "type": "string", "maxLength": 300 },
+              "retryable": { "type": "boolean" },
+              "retry_after_seconds": { "type": ["integer", "null"], "minimum": 0 },
+              "quota_reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] }
+            }
+          },
+          "run_id": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
+          "unit_id": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
         }
       }
     }

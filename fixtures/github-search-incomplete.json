@@ -1,0 +1,38 @@
+{
+  "total_count": 40,
+  "incomplete_results": true,
+  "items": [
+    {
+      "id": 91001,
+      "name": "webxr-starter",
+      "full_name": "garufi-labs/webxr-starter",
+      "private": false,
+      "owner": {
+        "login": "garufi-labs",
+        "id": 92001
+      },
+      "html_url": "https://github.com/garufi-labs/webxr-starter",
+      "description": "Zero-star starter for browser XR sessions.",
+      "fork": false,
+      "created_at": "2026-12-18T09:00:00Z",
+      "updated_at": "2026-12-19T16:20:00Z",
+      "pushed_at": "2026-12-19T16:20:00Z",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "open_issues_count": 1,
+      "language": "JavaScript",
+      "archived": false,
+      "visibility": "public",
+      "topics": [
+        "webxr",
+        "vr"
+      ],
+      "license": {
+        "key": "mit",
+        "spdx_id": "MIT",
+        "name": "MIT"
+      },
+      "default_branch": "main"
+    }
+  ]
+}
