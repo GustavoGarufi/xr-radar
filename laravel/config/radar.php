@@ -10,6 +10,10 @@ return [
     'clock' => env('RADAR_CLOCK'),
     'freshness_hours' => 48,
     'request_budget' => 400,
+    'lease_seconds' => 45,
+    'worker_timeout' => 30,
+    'run_deadline_seconds' => 900,
+    'max_attempts' => 3,
     'license_allowlist' => [
         'MIT',
         'Apache-2.0',

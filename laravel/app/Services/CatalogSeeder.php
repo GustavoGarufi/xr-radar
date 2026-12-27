@@ -36,6 +36,8 @@ class CatalogSeeder
                     'max_pages' => 2,
                     'refresh_limit' => 100,
                     'release_limit' => 100,
+                    'enabled' => true,
+                    'schedule' => 'daily',
                 ],
             ]);
         }

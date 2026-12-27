@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class RadarCollectCommand extends Command
 {
-    protected $signature = 'radar:collect {job=discovery : discovery, refresh, releases, webxr or all} {--as-of=} {--sync}';
+    protected $signature = 'radar:collect {job=discovery : discovery, refresh, releases, webxr or all} {--as-of=} {--sync} {--trigger=manual}';
 
     protected $description = 'Run an XR Radar collection job';
 
@@ -18,15 +18,16 @@ class RadarCollectCommand extends Command
             ? CarbonImmutable::parse((string) $this->option('as-of'))->utc()
             : radar_now();
         $sync = (bool) $this->option('sync');
+        $trigger = (string) $this->option('trigger') ?: 'manual';
         $job = (string) $this->argument('job');
         $jobs = $job === 'all' ? ['discovery', 'refresh', 'releases', 'webxr'] : [$job];
 
         foreach ($jobs as $name) {
             $run = match ($name) {
-                'discovery' => $collection->startDiscovery($asOf, 'manual'),
-                'refresh' => $collection->startRefresh($asOf, 'manual'),
-                'releases' => $collection->startReleases($asOf, 'manual'),
-                'webxr' => $collection->startWebxr($asOf, 'manual'),
+                'discovery' => $collection->startDiscovery($asOf, $trigger),
+                'refresh' => $collection->startRefresh($asOf, $trigger),
+                'releases' => $collection->startReleases($asOf, $trigger),
+                'webxr' => $collection->startWebxr($asOf, $trigger),
                 default => null,
             };
             if (! $run) {

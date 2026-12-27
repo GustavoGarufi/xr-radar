@@ -21,6 +21,7 @@ class CollectionRun extends Model
             'partial_coverage' => 'boolean',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'deadline_at' => 'datetime',
         ];
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\ProcessCollectionUnit;
+use App\Models\AuditEvent;
 use App\Models\CollectionRun;
 use App\Models\CollectionUnit;
 use App\Models\DiscoverySetting;
@@ -10,12 +11,24 @@ use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
 use App\Models\Topic;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 class CollectionService
 {
+    private const NON_RETRYABLE = [
+        'unauthorized',
+        'invalid_request',
+        'invalid_contract',
+        'not_found',
+        'private_repository',
+        'identity_mismatch',
+        'source_changed',
+    ];
+
     public function __construct(
         private CollectorClient $collector,
         private ResponseValidator $validator,
@@ -26,8 +39,11 @@ class CollectionService
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
     {
         $this->seeder->seed();
-        $asOf ??= CarbonImmutable::now('UTC');
+        $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->firstOrFail();
+        if (($settings->payload['enabled'] ?? true) === false && $trigger === 'schedule') {
+            throw new RuntimeException('Discovery is disabled.');
+        }
         $occurrence = $trigger === 'manual'
             ? 'manual:discovery:'.($requestUuid ?: (string) Str::uuid())
             : 'schedule:discovery:'.$asOf->toDateString();
@@ -37,25 +53,14 @@ class CollectionService
             if ($existing) {
                 return $existing;
             }
+            $this->assertNoOverlap('discovery');
 
-            $run = CollectionRun::query()->create([
-                'id' => (string) Str::uuid(),
-                'job' => 'discovery',
-                'trigger' => $trigger,
-                'occurrence_key' => $occurrence,
-                'settings_revision' => $settings->revision,
-                'as_of' => $asOf,
-                'status' => 'running',
-                'started_at' => CarbonImmutable::now('UTC'),
-            ]);
-
+            $run = $this->createRun('discovery', $trigger, $occurrence, $asOf, $settings->revision);
             $payload = $settings->payload;
             $topics = Topic::query()->where('enabled', true)->orderBy('slug')->get();
             foreach ($topics as $topic) {
                 foreach ($payload['modes'] as $mode) {
                     $this->addUnit($run, 'search', $topic->slug.':'.$mode.':1', [
-                        'run_id' => $run->id,
-                        'unit_id' => null,
                         'as_of' => $asOf->toIso8601String(),
                         'topic' => $topic->slug,
                         'mode' => $mode,
@@ -76,7 +81,7 @@ class CollectionService
 
     public function startRefresh(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
-        $asOf ??= CarbonImmutable::now('UTC');
+        $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
         $limit = (int) ($settings?->payload['refresh_limit'] ?? 100);
         $occurrence = $trigger === 'manual'
@@ -84,22 +89,12 @@ class CollectionService
             : 'schedule:refresh:'.$asOf->toDateString();
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
-            $run = CollectionRun::query()->firstOrCreate(
-                ['occurrence_key' => $occurrence],
-                [
-                    'id' => (string) Str::uuid(),
-                    'job' => 'refresh',
-                    'trigger' => $trigger,
-                    'settings_revision' => $settings?->revision,
-                    'as_of' => $asOf,
-                    'status' => 'running',
-                    'started_at' => CarbonImmutable::now('UTC'),
-                ],
-            );
-
-            if ($run->units()->exists()) {
-                return $run;
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
             }
+            $this->assertNoOverlap('refresh');
+            $run = $this->createRun('refresh', $trigger, $occurrence, $asOf, $settings?->revision);
 
             $projects = Project::query()
                 ->orderByRaw('last_successful_refresh_at is not null')
@@ -110,7 +105,6 @@ class CollectionService
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'repository', $project->external_id, [
-                    'run_id' => $run->id,
                     'external_id' => $project->external_id,
                 ]);
             }
@@ -124,7 +118,7 @@ class CollectionService
 
     public function startReleases(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
-        $asOf ??= CarbonImmutable::now('UTC');
+        $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
         $limit = (int) ($settings?->payload['release_limit'] ?? 100);
         $occurrence = $trigger === 'manual'
@@ -132,22 +126,12 @@ class CollectionService
             : 'schedule:releases:'.$asOf->toDateString();
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
-            $run = CollectionRun::query()->firstOrCreate(
-                ['occurrence_key' => $occurrence],
-                [
-                    'id' => (string) Str::uuid(),
-                    'job' => 'releases',
-                    'trigger' => $trigger,
-                    'settings_revision' => $settings?->revision,
-                    'as_of' => $asOf,
-                    'status' => 'running',
-                    'started_at' => CarbonImmutable::now('UTC'),
-                ],
-            );
-
-            if ($run->units()->exists()) {
-                return $run;
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
             }
+            $this->assertNoOverlap('releases');
+            $run = $this->createRun('releases', $trigger, $occurrence, $asOf, $settings?->revision);
 
             $projects = Project::query()
                 ->orderByRaw('last_release_check_at is not null')
@@ -158,7 +142,6 @@ class CollectionService
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'releases', $project->external_id, [
-                    'run_id' => $run->id,
                     'external_id' => $project->external_id,
                     'per_page' => 10,
                 ]);
@@ -173,28 +156,21 @@ class CollectionService
 
     public function startWebxr(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
-        $asOf ??= CarbonImmutable::now('UTC');
+        $asOf ??= radar_now();
         $occurrence = $trigger === 'manual'
             ? 'manual:webxr:'.Str::uuid()
             : 'schedule:webxr:'.$asOf->toDateString();
 
         return DB::transaction(function () use ($asOf, $trigger, $occurrence) {
-            $run = CollectionRun::query()->firstOrCreate(
-                ['occurrence_key' => $occurrence],
-                [
-                    'id' => (string) Str::uuid(),
-                    'job' => 'webxr',
-                    'trigger' => $trigger,
-                    'as_of' => $asOf,
-                    'status' => 'running',
-                    'started_at' => CarbonImmutable::now('UTC'),
-                ],
-            );
-            if (! $run->units()->exists()) {
-                $this->addUnit($run, 'webxr', 'webxr', ['run_id' => $run->id]);
-                $run->units_total = 1;
-                $run->save();
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
             }
+            $this->assertNoOverlap('webxr');
+            $run = $this->createRun('webxr', $trigger, $occurrence, $asOf, null);
+            $this->addUnit($run, 'webxr', 'webxr', []);
+            $run->units_total = 1;
+            $run->save();
 
             return $run;
         });
@@ -202,7 +178,7 @@ class CollectionService
 
     public function dispatchRun(CollectionRun $run, bool $sync = false): void
     {
-        foreach ($run->units()->where('status', 'pending')->get() as $unit) {
+        foreach ($this->dispatchableUnits($run) as $unit) {
             if ($sync) {
                 $this->processUnit($unit->id);
             } else {
@@ -219,30 +195,65 @@ class CollectionService
             return;
         }
 
+        $run = $unit->run()->first();
+        if ($run && $this->runStopped($run)) {
+            $this->skipRemaining($run, $run->stop_reason ?: 'deadline');
+            $this->finalize($run->fresh());
+
+            return;
+        }
+
+        if ($unit->available_at && $unit->available_at->isFuture()) {
+            return;
+        }
+
         $cooldown = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->first();
         if ($cooldown && $cooldown->cool_until->isFuture()) {
             $unit->available_at = $cooldown->cool_until;
+            $unit->status = $unit->status === 'running' ? 'retry' : $unit->status;
             $unit->save();
 
             return;
         }
 
+        $cost = $this->requestCost($unit->operation);
+        if ($run && ($run->request_budget_used + $cost) > (int) config('radar.request_budget')) {
+            $run->stop_reason = 'budget';
+            $run->save();
+            $this->skipRemaining($run, 'budget');
+            $this->finalize($run->fresh());
+
+            return;
+        }
+
         $token = (string) Str::uuid();
+        $now = CarbonImmutable::now('UTC');
         $claimed = CollectionUnit::query()
             ->where('id', $unit->id)
-            ->whereIn('status', ['pending', 'retry'])
+            ->where(function ($query) use ($now) {
+                $query->whereIn('status', ['pending', 'retry'])
+                    ->orWhere(function ($inner) use ($now) {
+                        $inner->where('status', 'running')
+                            ->where('lease_expires_at', '<', $now);
+                    });
+            })
             ->update([
                 'status' => 'running',
                 'attempts' => $unit->attempts + 1,
                 'attempt_token' => $token,
-                'lease_expires_at' => CarbonImmutable::now('UTC')->addSeconds(45),
-                'started_at' => CarbonImmutable::now('UTC'),
+                'lease_expires_at' => $now->addSeconds((int) config('radar.lease_seconds')),
+                'started_at' => $now,
             ]);
         if ($claimed !== 1) {
             return;
         }
 
         $unit->refresh();
+        if ($run) {
+            $run->request_budget_used += $cost;
+            $run->save();
+        }
+
         $payload = $unit->payload;
         $payload['unit_id'] = $unit->id;
         $payload['run_id'] = $unit->run_id;
@@ -262,22 +273,83 @@ class CollectionService
         $this->finalize($unit->run()->first());
     }
 
-    public function retryFailed(CollectionRun $run): void
+    public function retryFailed(CollectionRun $run, ?User $actor = null, string $reason = 'Manual retry of failed units'): void
     {
-        $run->units()->where('status', 'failed')->where('attempts', '<', 3)->update([
-            'status' => 'retry',
-            'available_at' => CarbonImmutable::now('UTC'),
-        ]);
+        $failed = $run->units()->where('status', 'failed')->get();
+        foreach ($failed as $unit) {
+            if (in_array($unit->error_code, self::NON_RETRYABLE, true)) {
+                continue;
+            }
+            $unit->fill([
+                'status' => 'retry',
+                'attempts' => 0,
+                'available_at' => CarbonImmutable::now('UTC'),
+                'finished_at' => null,
+            ])->save();
+        }
         $run->status = 'running';
         $run->finished_at = null;
+        $run->stop_reason = null;
+        $run->deadline_at = CarbonImmutable::now('UTC')->addSeconds((int) config('radar.run_deadline_seconds'));
         $run->save();
-        $this->dispatchRun($run, sync: true);
+
+        AuditEvent::query()->create([
+            'actor_id' => $actor?->id,
+            'action' => 'run.retry_failed',
+            'target_type' => 'collection_run',
+            'target_id' => $run->id,
+            'before' => ['failed_units' => $failed->pluck('id')->all()],
+            'after' => ['retried' => $run->units()->where('status', 'retry')->pluck('id')->all()],
+            'reason' => $reason,
+            'correlation_id' => (string) Str::uuid(),
+            'created_at' => CarbonImmutable::now('UTC'),
+        ]);
+
+        $this->dispatchRun($run->fresh(), sync: true);
+    }
+
+    public function recover(bool $sync = false): int
+    {
+        $now = CarbonImmutable::now('UTC');
+        $count = 0;
+
+        CollectionUnit::query()
+            ->where('status', 'running')
+            ->where('lease_expires_at', '<', $now)
+            ->update([
+                'status' => 'retry',
+                'available_at' => $now,
+            ]);
+
+        $units = CollectionUnit::query()
+            ->whereIn('status', ['pending', 'retry'])
+            ->where(function ($query) use ($now) {
+                $query->whereNull('available_at')->orWhere('available_at', '<=', $now);
+            })
+            ->orderBy('available_at')
+            ->get();
+
+        foreach ($units as $unit) {
+            $count++;
+            if ($sync) {
+                $this->processUnit($unit->id);
+            } else {
+                ProcessCollectionUnit::dispatch($unit->id);
+            }
+        }
+
+        foreach (CollectionRun::query()->where('status', 'running')->get() as $run) {
+            $this->finalize($run);
+        }
+
+        return $count;
     }
 
     private function handleSearch(CollectionUnit $unit, array $payload, string $token): void
     {
         $body = $this->validator->search($this->collector->post('/v1/search', $payload), $payload);
-        DB::transaction(function () use ($unit, $payload, $token, $body) {
+        $followUpId = null;
+        DB::transaction(function () use ($unit, $payload, $token, $body, &$followUpId) {
             $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
             if ($fresh->attempt_token !== $token) {
                 return;
@@ -303,20 +375,24 @@ class CollectionService
             $run->projects_discovered += $created;
             $run->projects_updated += $updated;
             $run->rejected_rows += (int) $body['rejected_count'];
-            $run->request_budget_used += 1;
             $run->capped = $run->capped || (bool) $body['capped'];
             $run->partial_coverage = $run->partial_coverage || (bool) $body['incomplete_results'] || (int) $body['rejected_count'] > 0;
             $run->save();
 
-            if (! empty($body['has_more']) && (int) $payload['page'] < 2) {
+            $maxPages = (int) (DiscoverySetting::query()->where('active', true)->first()?->payload['max_pages'] ?? 2);
+            if (! empty($body['has_more']) && (int) $payload['page'] < $maxPages) {
                 $next = $payload;
                 $next['page'] = (int) $payload['page'] + 1;
                 $this->addUnit($run, 'search', $payload['topic'].':'.$payload['mode'].':'.$next['page'], $next);
                 $run->units_total = $run->units()->count();
                 $run->save();
-                ProcessCollectionUnit::dispatch($run->units()->where('target', $payload['topic'].':'.$payload['mode'].':'.$next['page'])->value('id'));
+                $followUpId = $run->units()->where('target', $payload['topic'].':'.$payload['mode'].':'.$next['page'])->value('id');
             }
         });
+
+        if ($followUpId) {
+            ProcessCollectionUnit::dispatch($followUpId);
+        }
     }
 
     private function handleRepository(CollectionUnit $unit, array $payload, string $token): void
@@ -349,7 +425,6 @@ class CollectionService
             ])->save();
             $run = $fresh->run;
             $run->projects_updated += 1;
-            $run->request_budget_used += 1;
             $run->save();
         });
     }
@@ -369,9 +444,6 @@ class CollectionService
                 'rejected_count' => (int) ($body['rejected_count'] ?? 0),
                 'finished_at' => CarbonImmutable::now('UTC'),
             ])->save();
-            $run = $fresh->run;
-            $run->request_budget_used += 2;
-            $run->save();
         });
     }
 
@@ -381,7 +453,7 @@ class CollectionService
             ['source' => 'webxr'],
             ['source_url' => 'https://www.w3.org/TR/webxr/', 'publisher' => 'W3C'],
         );
-        $snapshot->last_attempt_at = CarbonImmutable::now('UTC');
+        $snapshot->last_attempt_at = radar_now();
         $snapshot->save();
 
         try {
@@ -421,22 +493,38 @@ class CollectionService
             return;
         }
 
+        $retryable = $exception->retryable && ! in_array($exception->errorCode, self::NON_RETRYABLE, true);
         if ($exception->errorCode === 'rate_limited') {
             $until = $exception->quotaResetAt
                 ? CarbonImmutable::parse($exception->quotaResetAt)->utc()
                 : CarbonImmutable::now('UTC')->addSeconds(max(60, (int) $exception->retryAfterSeconds));
-            QuotaCooldown::query()->updateOrCreate(
-                ['resource' => $this->quotaResource($unit->operation)],
-                ['cool_until' => $until, 'reason' => 'rate_limited'],
-            );
+            $existing = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->first();
+            if (! $existing || $until->gt($existing->cool_until)) {
+                QuotaCooldown::query()->updateOrCreate(
+                    ['resource' => $this->quotaResource($unit->operation)],
+                    ['cool_until' => $until, 'reason' => 'rate_limited'],
+                );
+            }
+            $retryable = true;
         }
 
-        $retry = $exception->retryable && $fresh->attempts < 3;
+        $maxAttempts = (int) config('radar.max_attempts');
+        $retry = $retryable && $fresh->attempts < $maxAttempts;
+        $delay = $retry ? (5 * $fresh->attempts) + random_int(0, 3) : 0;
+        $available = $retry ? CarbonImmutable::now('UTC')->addSeconds($delay) : null;
+        if ($exception->errorCode === 'rate_limited') {
+            $coolUntil = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->value('cool_until');
+            if ($coolUntil) {
+                $available = CarbonImmutable::parse($coolUntil)->utc();
+                $retry = $fresh->attempts < $maxAttempts;
+            }
+        }
+
         $fresh->fill([
             'status' => $retry ? 'retry' : 'failed',
             'error_code' => $exception->errorCode,
             'error_message' => $exception->getMessage(),
-            'available_at' => $retry ? CarbonImmutable::now('UTC')->addSeconds(5 * $fresh->attempts) : null,
+            'available_at' => $available,
             'finished_at' => $retry ? null : CarbonImmutable::now('UTC'),
         ])->save();
 
@@ -450,6 +538,10 @@ class CollectionService
         if (! $run) {
             return;
         }
+        if ($this->runStopped($run)) {
+            $this->skipRemaining($run, $run->stop_reason ?: 'deadline');
+        }
+
         $units = $run->units()->get();
         if ($units->contains(fn ($unit) => in_array($unit->status, ['pending', 'running', 'retry'], true))) {
             $run->units_total = $units->count();
@@ -466,7 +558,7 @@ class CollectionService
         $run->finished_at = CarbonImmutable::now('UTC');
         if ($succeeded === 0) {
             $run->status = 'failed';
-        } elseif ($failed > 0 || $run->partial_coverage) {
+        } elseif ($failed > 0 || $run->partial_coverage || $units->contains(fn ($unit) => $unit->status === 'skipped')) {
             $run->status = 'partial';
         } else {
             $run->status = 'succeeded';
@@ -488,6 +580,78 @@ class CollectionService
                 'available_at' => CarbonImmutable::now('UTC'),
             ],
         );
+    }
+
+    private function createRun(string $job, string $trigger, string $occurrence, CarbonImmutable $asOf, ?int $revision): CollectionRun
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        return CollectionRun::query()->create([
+            'id' => (string) Str::uuid(),
+            'job' => $job,
+            'trigger' => $trigger,
+            'occurrence_key' => $occurrence,
+            'settings_revision' => $revision,
+            'as_of' => $asOf,
+            'status' => 'running',
+            'started_at' => $now,
+            'deadline_at' => $now->addSeconds((int) config('radar.run_deadline_seconds')),
+        ]);
+    }
+
+    private function assertNoOverlap(string $job): void
+    {
+        $running = CollectionRun::query()->where('job', $job)->where('status', 'running')->lockForUpdate()->exists();
+        if ($running) {
+            throw new RuntimeException('A '.$job.' run is already in progress.');
+        }
+    }
+
+    private function dispatchableUnits(CollectionRun $run)
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        return $run->units()
+            ->whereIn('status', ['pending', 'retry'])
+            ->where(function ($query) use ($now) {
+                $query->whereNull('available_at')->orWhere('available_at', '<=', $now);
+            })
+            ->get();
+    }
+
+    private function runStopped(CollectionRun $run): bool
+    {
+        if ($run->stop_reason) {
+            return true;
+        }
+        if ($run->deadline_at && $run->deadline_at->lte(CarbonImmutable::now('UTC'))) {
+            $run->stop_reason = 'deadline';
+            $run->save();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private function skipRemaining(CollectionRun $run, string $reason): void
+    {
+        $run->units()
+            ->whereIn('status', ['pending', 'retry'])
+            ->update([
+                'status' => 'skipped',
+                'error_code' => $reason,
+                'error_message' => 'Run stopped: '.$reason,
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ]);
+        $run->stop_reason = $reason;
+        $run->partial_coverage = true;
+        $run->save();
+    }
+
+    private function requestCost(string $operation): int
+    {
+        return $operation === 'releases' ? 2 : 1;
     }
 
     private function quotaResource(string $operation): string

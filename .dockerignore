@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+!.env.example
+laravel/.env
+laravel/.env.*
+laravel/vendor
+laravel/node_modules
+laravel/public/build
+laravel/public/hot
+laravel/storage/logs
+laravel/database/database.sqlite
+collector/.venv
+collector/.pytest_cache
+**/__pycache__
