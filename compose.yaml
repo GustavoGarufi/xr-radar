@@ -1,0 +1,90 @@
+services:
+  db:
+    image: postgres:16.6-bookworm
+    environment:
+      POSTGRES_DB: radar
+      POSTGRES_USER: radar
+      POSTGRES_PASSWORD: radar
+    volumes:
+      - radar-db:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radar -d radar"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    ports:
+      - "54329:5432"
+
+  collector:
+    build:
+      context: .
+      dockerfile: collector/Dockerfile
+    environment:
+      COLLECTOR_MODE: ${COLLECTOR_MODE:-fixture}
+      COLLECTOR_SERVICE_TOKEN: ${COLLECTOR_SERVICE_TOKEN:-dev-collector-token-change-me}
+      COLLECTOR_CLOCK: ${COLLECTOR_CLOCK:-2026-12-20T12:00:00Z}
+      FIXTURES_DIR: /fixtures
+      FIXTURE_SCENARIO: ${FIXTURE_SCENARIO:-default}
+      WEBXR_LIVE_ENABLED: "false"
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  web:
+    build:
+      context: .
+      dockerfile: laravel/Dockerfile
+    env_file:
+      - .env
+    environment:
+      COLLECTOR_URL: http://collector:8000
+      RUN_MIGRATIONS: "true"
+    ports:
+      - "8080:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      collector:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      dockerfile: laravel/Dockerfile
+    env_file:
+      - .env
+    environment:
+      COLLECTOR_URL: http://collector:8000
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=1", "--timeout=30"]
+    depends_on:
+      db:
+        condition: service_healthy
+      collector:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: laravel/Dockerfile
+    env_file:
+      - .env
+    environment:
+      COLLECTOR_URL: http://collector:8000
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      db:
+        condition: service_healthy
+      collector:
+        condition: service_healthy
+
+volumes:
+  radar-db:

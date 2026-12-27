@@ -1,0 +1,15 @@
+<?php
+
+use App\Http\Controllers\Api\V1Controller;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
+    Route::get('/overview', [V1Controller::class, 'overview']);
+    Route::get('/projects', [V1Controller::class, 'projects']);
+    Route::get('/projects/{id}', [V1Controller::class, 'project'])->whereNumber('id');
+    Route::get('/projects/{id}/observations', [V1Controller::class, 'observations'])->whereNumber('id');
+    Route::get('/projects/{id}/releases', [V1Controller::class, 'releases'])->whereNumber('id');
+    Route::get('/trending', [V1Controller::class, 'trending']);
+    Route::get('/categories', [V1Controller::class, 'categories']);
+    Route::get('/sources', [V1Controller::class, 'sources']);
+});

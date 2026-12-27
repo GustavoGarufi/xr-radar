@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Category;
+use App\Models\Observation;
+use App\Models\Project;
+use App\Models\Release;
+use App\Models\SourceSnapshot;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+class CatalogQuery
+{
+    public function visible(): Builder
+    {
+        return Project::query()->publiclyVisible();
+    }
+
+    public function overview(): array
+    {
+        $now = radar_now();
+        $visible = $this->visible();
+        $recentDiscoveries = (clone $visible)->where('first_seen_at', '>=', $now->subDays(7))->count();
+        $recentlyActive = (clone $visible)->where('pushed_at', '>=', $now->subDays(30))->count();
+        $recentReleases = Release::query()
+            ->whereHas('project', fn (Builder $query) => $query->publiclyVisible())
+            ->where('published_at', '>=', $now->subDays(30))
+            ->count();
+
+        return [
+            'visible_projects' => (clone $visible)->count(),
+            'discoveries_7d' => $recentDiscoveries,
+            'recently_active' => $recentlyActive,
+            'recent_releases' => $recentReleases,
+            'recent_discovery_list' => (clone $visible)->orderByDesc('first_seen_at')->limit(8)->get(),
+            'trending' => $this->trending(),
+            'categories' => $this->categoryBreakdown(),
+            'history' => $this->discoveryHistory(30),
+            'sources' => $this->sources(),
+            'webxr' => SourceSnapshot::query()->where('source', 'webxr')->first(),
+        ];
+    }
+
+    public function directory(array $filters): LengthAwarePaginator
+    {
+        $query = $this->visible()->with('topics');
+        if (! empty($filters['q'])) {
+            $term = '%'.$filters['q'].'%';
+            $query->where(function (Builder $inner) use ($term) {
+                $inner->where('full_name', 'like', $term)
+                    ->orWhere('owner', 'like', $term)
+                    ->orWhere('description', 'like', $term);
+            });
+        }
+        if (! empty($filters['topic'])) {
+            $query->whereHas('topics', fn (Builder $topic) => $topic->where('slug', $filters['topic']));
+        }
+        if (! empty($filters['category'])) {
+            $query->whereHas('topics.categories', fn (Builder $category) => $category->where('slug', $filters['category']));
+        }
+        if (! empty($filters['language'])) {
+            $query->where('language', $filters['language']);
+        }
+        if (! empty($filters['license'])) {
+            $query->where('license_spdx', $filters['license']);
+        }
+        if (($filters['activity'] ?? null) === 'recent') {
+            $query->where('pushed_at', '>=', radar_now()->subDays(30));
+        }
+        if (($filters['activity'] ?? null) === 'unknown') {
+            $query->whereNull('pushed_at');
+        }
+        if (! empty($filters['discovered_after'])) {
+            $query->whereDate('first_seen_at', '>=', $filters['discovered_after']);
+        }
+
+        $sort = $filters['sort'] ?? 'first_seen';
+        match ($sort) {
+            'pushed' => $query->orderByDesc('pushed_at'),
+            'stars' => $query->orderByDesc('stars'),
+            'growth' => $query->orderByDesc('stars'),
+            default => $query->orderByDesc('first_seen_at'),
+        };
+
+        return $query->paginate(min(100, (int) ($filters['per_page'] ?? 20)))->withQueryString();
+    }
+
+    public function project(int $id): Project
+    {
+        return $this->visible()->with(['topics.categories', 'observations', 'releases'])->findOrFail($id);
+    }
+
+    public function trending(): Collection
+    {
+        $latestDay = Observation::query()->max('observed_on');
+        if (! $latestDay) {
+            return collect();
+        }
+        $latest = CarbonImmutable::parse($latestDay, 'UTC')->startOfDay();
+        $baseline = $latest->subDays(7);
+        if ($latest->lt(radar_now()->subHours(48)->startOfDay())) {
+            return collect();
+        }
+
+        $rows = [];
+        $projects = $this->visible()->get();
+        foreach ($projects as $project) {
+            $end = $project->observations()->whereDate('observed_on', $latest->toDateString())->first();
+            $start = $project->observations()->whereDate('observed_on', $baseline->toDateString())->first();
+            if (! $end || ! $start || $end->stars === null || $start->stars === null) {
+                continue;
+            }
+            $starGain = $end->stars - $start->stars;
+            if ($starGain <= 0) {
+                continue;
+            }
+            $rows[] = [
+                'project' => $project,
+                'star_gain' => $starGain,
+                'fork_gain' => ($end->forks ?? 0) - ($start->forks ?? 0),
+                'from' => $baseline->toDateString(),
+                'to' => $latest->toDateString(),
+            ];
+        }
+
+        return collect($rows)->sort(function ($a, $b) {
+            return [$b['star_gain'], $b['fork_gain'], $a['project']->id]
+                <=> [$a['star_gain'], $a['fork_gain'], $b['project']->id];
+        })->values()->take(10);
+    }
+
+    public function categoryBreakdown(): Collection
+    {
+        return Category::query()->orderBy('sort_order')->get()->map(function (Category $category) {
+            $count = $this->visible()
+                ->whereHas('topics.categories', fn (Builder $query) => $query->where('categories.id', $category->id))
+                ->count();
+
+            return [
+                'slug' => $category->slug,
+                'name' => $category->name,
+                'count' => $count,
+            ];
+        });
+    }
+
+    public function discoveryHistory(int $days): array
+    {
+        $start = radar_now()->subDays($days - 1)->startOfDay();
+        $counts = $this->visible()
+            ->where('first_seen_at', '>=', $start)
+            ->get()
+            ->groupBy(fn (Project $project) => $project->first_seen_at->utc()->toDateString())
+            ->map->count();
+
+        $series = [];
+        for ($i = 0; $i < $days; $i++) {
+            $day = $start->addDays($i)->toDateString();
+            $series[] = ['date' => $day, 'discoveries' => (int) ($counts[$day] ?? 0)];
+        }
+
+        return $series;
+    }
+
+    public function sources(): array
+    {
+        $visible = $this->visible();
+        $latest = (clone $visible)->max('last_observed_at');
+        $stale = (clone $visible)->get()->filter->metadataIsStale()->count();
+
+        return [
+            'github' => [
+                'last_successful_acquisition' => $latest,
+                'stale_projects' => $stale,
+                'visible_projects' => (clone $visible)->count(),
+            ],
+            'webxr' => SourceSnapshot::query()->where('source', 'webxr')->first(),
+        ];
+    }
+}

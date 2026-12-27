@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\CollectionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Command;
+
+class RadarCollectCommand extends Command
+{
+    protected $signature = 'radar:collect {job=discovery : discovery, refresh, releases, webxr or all} {--as-of=} {--sync}';
+
+    protected $description = 'Run an XR Radar collection job';
+
+    public function handle(CollectionService $collection): int
+    {
+        $asOf = $this->option('as-of')
+            ? CarbonImmutable::parse((string) $this->option('as-of'))->utc()
+            : radar_now();
+        $sync = (bool) $this->option('sync');
+        $job = (string) $this->argument('job');
+        $jobs = $job === 'all' ? ['discovery', 'refresh', 'releases', 'webxr'] : [$job];
+
+        foreach ($jobs as $name) {
+            $run = match ($name) {
+                'discovery' => $collection->startDiscovery($asOf, 'manual'),
+                'refresh' => $collection->startRefresh($asOf, 'manual'),
+                'releases' => $collection->startReleases($asOf, 'manual'),
+                'webxr' => $collection->startWebxr($asOf, 'manual'),
+                default => null,
+            };
+            if (! $run) {
+                $this->error('Unknown job.');
+
+                return self::FAILURE;
+            }
+            $collection->dispatchRun($run, $sync);
+            $run->refresh();
+            $this->info($name.' run '.$run->id.' '.$run->status);
+        }
+
+        return self::SUCCESS;
+    }
+}

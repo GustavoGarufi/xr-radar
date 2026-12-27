@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class SourceSnapshot extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'published_on' => 'date',
+            'acquired_at' => 'datetime',
+            'last_attempt_at' => 'datetime',
+        ];
+    }
+}

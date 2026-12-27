@@ -1,0 +1,37 @@
+<?php
+
+return [
+    'collector_url' => env('COLLECTOR_URL', 'http://collector:8000'),
+    'collector_token' => env('COLLECTOR_SERVICE_TOKEN'),
+    'collector_timeout' => 20,
+    'collector_connect_timeout' => 3,
+    'demo_mode' => (bool) env('RADAR_DEMO_MODE', false),
+    'data_label' => env('RADAR_DATA_LABEL', 'live'),
+    'clock' => env('RADAR_CLOCK'),
+    'freshness_hours' => 48,
+    'request_budget' => 400,
+    'license_allowlist' => [
+        'MIT',
+        'Apache-2.0',
+        'GPL-2.0',
+        'GPL-3.0',
+        'BSD-2-Clause',
+        'BSD-3-Clause',
+        'ISC',
+        'MPL-2.0',
+        'LGPL-2.1',
+        'LGPL-3.0',
+        'Unlicense',
+        'CC0-1.0',
+        'AGPL-3.0',
+        '0BSD',
+        'Artistic-2.0',
+        'EPL-2.0',
+    ],
+    'default_categories' => [
+        'virtual-reality' => ['name' => 'Virtual reality', 'topics' => ['vr', 'virtual-reality', 'vrchat']],
+        'augmented-reality' => ['name' => 'Augmented reality', 'topics' => ['augmented-reality']],
+        'mixed-reality' => ['name' => 'Mixed reality', 'topics' => ['mixed-reality']],
+        'xr-platforms' => ['name' => 'XR platforms and interaction', 'topics' => ['openxr', 'webxr', 'hand-tracking']],
+    ],
+];

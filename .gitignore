@@ -2,43 +2,30 @@
 .env
 .env.*
 !.env.example
+laravel/.env
+collector/.env
 
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-.Python
 .venv/
 venv/
-env/
-*.egg-info/
-.eggs/
-dist/
-build/
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-htmlcov/
 
 # Laravel / PHP
-/vendor/
-/node_modules/
-/public/hot
-/public/storage
-/storage/*.key
-/bootstrap/cache/*.php
-Homestead.json
-Homestead.yaml
-npm-debug.log
-yarn-error.log
+laravel/vendor/
+laravel/node_modules/
+laravel/public/hot
+laravel/public/storage
+laravel/public/build
+laravel/storage/*.key
+laravel/bootstrap/cache/*.php
+laravel/database/database.sqlite
 
 # IDE / OS
 .idea/
 .vscode/
-*.swp
 .DS_Store
-Thumbs.db
 
 # Docker
 *.log

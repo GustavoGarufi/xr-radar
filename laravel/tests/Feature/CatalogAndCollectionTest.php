@@ -1,0 +1,100 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Project;
+use App\Services\CatalogSeeder;
+use App\Services\CollectionService;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+class CatalogAndCollectionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_overview_renders(): void
+    {
+        $this->get('/')->assertOk()->assertSee('XR Radar');
+    }
+
+    public function test_hidden_project_is_absent_from_public_views(): void
+    {
+        $project = Project::query()->create([
+            'provider' => 'github',
+            'external_id' => '1',
+            'owner' => 'demo',
+            'name' => 'hidden',
+            'full_name' => 'demo/hidden',
+            'html_url' => 'https://github.com/demo/hidden',
+            'license_spdx' => 'MIT',
+            'license_status' => 'recognized',
+            'visibility' => 'public',
+            'first_seen_at' => now('UTC'),
+            'hidden_at' => now('UTC'),
+        ]);
+
+        $this->get('/projects/'.$project->id)->assertNotFound();
+        $this->get('/api/v1/projects/'.$project->id)->assertNotFound();
+    }
+
+    public function test_collection_imports_fixture_search_payload(): void
+    {
+        config([
+            'radar.collector_url' => 'http://collector.test',
+            'radar.collector_token' => 'test-token',
+            'radar.clock' => '2026-12-20T12:00:00Z',
+        ]);
+        app(CatalogSeeder::class)->seed();
+
+        Http::fake(function ($request) {
+            $payload = $request->data();
+
+            return Http::response([
+                'run_id' => $payload['run_id'],
+                'unit_id' => $payload['unit_id'],
+                'acquired_at' => '2026-12-20T12:00:00Z',
+                'topic' => $payload['topic'],
+                'mode' => $payload['mode'],
+                'page' => $payload['page'],
+                'per_page' => $payload['per_page'],
+                'items' => $payload['topic'] === 'webxr' ? [[
+                    'external_id' => '91001',
+                    'full_name' => 'garufi-labs/webxr-starter',
+                    'owner' => 'garufi-labs',
+                    'name' => 'webxr-starter',
+                    'html_url' => 'https://github.com/garufi-labs/webxr-starter',
+                    'description' => 'Zero-star starter',
+                    'language' => 'JavaScript',
+                    'license_spdx' => 'MIT',
+                    'topics' => ['webxr', 'vr'],
+                    'stars' => 0,
+                    'forks' => 0,
+                    'open_issues' => 1,
+                    'created_at' => '2026-12-18T09:00:00Z',
+                    'pushed_at' => '2026-12-19T16:20:00Z',
+                    'updated_at' => '2026-12-19T16:20:00Z',
+                    'archived' => false,
+                    'fork' => false,
+                    'visibility' => 'public',
+                    'default_branch' => 'main',
+                ]] : [],
+                'rejected_count' => 0,
+                'incomplete_results' => false,
+                'capped' => false,
+                'has_more' => false,
+                'github_total_count' => 1,
+                'quota' => ['resource' => 'search', 'remaining' => 9, 'reset_at' => null],
+            ], 200);
+        });
+
+        $run = app(CollectionService::class)->startDiscovery(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual', 'test-run');
+        app(CollectionService::class)->dispatchRun($run, sync: true);
+
+        $this->assertSame(1, Project::query()->count());
+        $this->assertSame('91001', Project::query()->first()->external_id);
+        $this->get('/projects')->assertOk()->assertSee('garufi-labs/webxr-starter');
+        $this->get('/api/v1/projects')->assertOk()->assertJsonPath('data.0.external_id', '91001');
+    }
+}
