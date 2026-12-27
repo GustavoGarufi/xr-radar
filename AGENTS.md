@@ -54,7 +54,7 @@ docker compose exec web php artisan radar:provision-admin admin@example.local
 docker compose exec web php artisan radar:recover --sync
 cd collector && pytest
 python scripts/check_contract.py
-cd laravel && php artisan test
+cd laravel && npm ci && npm run build && php artisan test
 ```
 
 ## Constraints

@@ -25,7 +25,7 @@ The `web` container migrates on boot when `RUN_MIGRATIONS=true`. Workers wait fo
 ```bash
 cd collector && python -m pip install -r requirements-dev.txt && pytest
 python scripts/check_contract.py
-cd laravel && composer install && php artisan test
+cd laravel && composer install && npm ci && npm run build && php artisan test
 ```
 
 ## Live collection

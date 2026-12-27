@@ -39,6 +39,16 @@ jobs:
       - name: Install PHP dependencies
         working-directory: laravel
         run: composer install --no-interaction --prefer-dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: laravel/package-lock.json
+      - name: Build frontend assets
+        working-directory: laravel
+        run: |
+          npm ci
+          npm run build
       - name: PHPUnit
         working-directory: laravel
         env:
