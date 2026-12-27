@@ -1,6 +1,6 @@
 # XR Radar
 
-Public catalog of XR software. Laravel owns persistence, scheduling, the public UI and API. The Python collector talks to GitHub or synthetic fixtures and never opens the database.
+Public catalog of XR software. Laravel owns persistence, scheduling, the public UI, the read-only API and Filament administration. The Python collector talks to GitHub or synthetic fixtures and never opens the database.
 
 ## Requirements
 
@@ -27,9 +27,9 @@ The collector defaults to `COLLECTOR_MODE=fixture` and a fixed clock. Live GitHu
 
 | Service | Role |
 |---|---|
-| `web` | Public site and `/api/v1` |
+| `web` | Public site, `/api/v1` and Filament `/admin` |
 | `worker` | Database queue worker |
-| `scheduler` | Laravel scheduler |
+| `scheduler` | Laravel scheduler and lease recovery |
 | `collector` | FastAPI collector |
 | `db` | PostgreSQL |
 
@@ -38,11 +38,10 @@ Migrate once before workers start. The `web` container runs migrations on boot w
 ## Tests
 
 ```bash
-# collector, no Laravel required
 cd collector && pytest
-
-# Laravel, stubbed collector
+python scripts/check_contract.py
 cd laravel && php artisan test
+python scripts/browser_smoke.py
 ```
 
 ## Administrator
@@ -55,6 +54,13 @@ There is no public registration.
 
 ## Documentation
 
-- [AGENTS.md](AGENTS.md) — architecture, conventions, commands
-- [IMPLEMENTATION.md](IMPLEMENTATION.md) — checklist and contract decisions
-- [contracts/collector.openapi.json](contracts/collector.openapi.json) — private collector contract
+- [docs/setup.md](docs/setup.md)
+- [docs/admin.md](docs/admin.md)
+- [docs/backup-restore.md](docs/backup-restore.md)
+- [docs/deployment.md](docs/deployment.md)
+- [docs/source-policy.md](docs/source-policy.md)
+- [docs/troubleshooting.md](docs/troubleshooting.md)
+- [docs/portfolio-walkthrough.md](docs/portfolio-walkthrough.md)
+- [AGENTS.md](AGENTS.md)
+- [IMPLEMENTATION.md](IMPLEMENTATION.md)
+- [contracts/collector.openapi.json](contracts/collector.openapi.json)

@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  collector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install collector dependencies
+        working-directory: collector
+        run: |
+          python -m pip install -r requirements-dev.txt
+      - name: Pytest
+        working-directory: collector
+        env:
+          FIXTURES_DIR: ${{ github.workspace }}/fixtures
+          COLLECTOR_SERVICE_TOKEN: test-service-token
+          COLLECTOR_MODE: fixture
+          COLLECTOR_CLOCK: "2026-12-20T12:00:00Z"
+        run: pytest -q
+      - name: Contract check
+        run: python scripts/check_contract.py
+
+  laravel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, sqlite3, pdo_sqlite
+          coverage: none
+      - name: Install PHP dependencies
+        working-directory: laravel
+        run: composer install --no-interaction --prefer-dist
+      - name: PHPUnit
+        working-directory: laravel
+        run: php artisan test
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php -r "echo 'APP_KEY=base64:'.base64_encode(random_bytes(32)).PHP_EOL;" >> .env || true
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+      - name: Write application key
+        run: |
+          KEY=$(php -r "echo 'base64:'.base64_encode(random_bytes(32));")
+          sed -i "s|^APP_KEY=.*|APP_KEY=${KEY}|" .env
+      - name: Build and start Compose
+        run: docker compose up --build -d
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8080/up && curl -fsS http://127.0.0.1:8080/ >/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose logs
+          exit 1
+      - name: Offline demo
+        run: docker compose exec -T web php artisan radar:demo
+      - name: Integration checks
+        run: |
+          curl -fsS http://127.0.0.1:8080/api/v1/overview
+          curl -fsS http://127.0.0.1:8080/api/v1/trending
+          docker compose exec -T collector python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      - name: Browser smoke
+        run: python3 scripts/browser_smoke.py
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose logs

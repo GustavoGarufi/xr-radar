@@ -2,7 +2,7 @@
 
 ## Architecture
 
-- `laravel/` — scheduling, queue, PostgreSQL, publication policy, public Blade UI, `/api/v1`, later Filament.
+- `laravel/` — scheduling, queue, PostgreSQL, publication policy, public Blade UI, `/api/v1` and Filament administration.
 - `collector/` — FastAPI collector. Stateless. No database. GitHub and WebXR HTTP live here.
 - `contracts/collector.openapi.json` — private wire contract.
 - `fixtures/` — synthetic upstream payloads. Demo and tests use these, never mixed into live mode.
@@ -25,11 +25,23 @@ Unavailable metrics stay `null`. Counts are never coerced to zero.
 
 External IDs are decimal strings.
 
+Trending ranks positive seven-day star gains only. Declines remain visible on the project page and in `/api/v1/projects/{id}`.
+
 ## Fixture and live separation
 
 - `COLLECTOR_MODE=fixture` reads `fixtures/` and makes no external requests.
 - `COLLECTOR_MODE=live` is opt-in. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots/terms check.
 - `RADAR_DEMO_MODE=true` labels the public UI as demo data.
+- Live collection stays off in this checkout unless those credentials and permission checks are actually configured.
+
+## Collection safeguards
+
+- Units are claimed with a database lease and attempt token. HTTP happens outside the write transaction.
+- A completed unit is a no-op on redelivery. An expired lease can be reclaimed; the old attempt token cannot commit.
+- Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
+- Request budget is 400 per run. Releases reserve two requests. Deadlines and budget stops skip remaining units and set `stop_reason`.
+- GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset.
+- `radar:recover` reclaims expired leases and dispatches delayed units.
 
 ## Commands
 
@@ -38,7 +50,10 @@ docker compose up --build
 docker compose exec web php artisan migrate --force
 docker compose exec web php artisan radar:demo
 docker compose exec web php artisan radar:collect discovery --sync
+docker compose exec web php artisan radar:provision-admin admin@example.local
+docker compose exec web php artisan radar:recover --sync
 cd collector && pytest
+python scripts/check_contract.py
 cd laravel && php artisan test
 ```
 
@@ -49,3 +64,4 @@ cd laravel && php artisan test
 - Do not commit `.env` or real secrets.
 - Do not require paid services.
 - Prefer small milestone commits. Do not open a pull request unless asked.
+- There is no public administrator sign-up.

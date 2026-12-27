@@ -49,6 +49,10 @@ class AnalyticsTest extends TestCase
         $this->get('/projects/'.$missing->id)->assertOk()->assertSee('No seven-day comparison');
         $this->get('/projects/'.$stale->id)->assertOk()->assertSee('2026-12-10');
         $this->assertTrue($stale->fresh()->metadataIsStale());
+
+        $overviewApi = $this->getJson('/api/v1/overview')->assertOk()->json();
+        $this->get('/')->assertSee((string) $overviewApi['visible_projects']);
+        $this->getJson('/api/v1/trending')->assertJsonPath('data.0.star_gain', 8);
     }
 
     public function test_chart_keeps_null_star_gaps(): void
