@@ -82,6 +82,26 @@ def test_unavailable_contributors_are_not_zero(client, auth_header, monkeypatch)
     assert body["coverage_reason"] == "unavailable"
 
 
+def test_account_repositories_reject_extra_contract_fields(client, auth_header):
+    response = client.post(
+        "/v1/account-repositories",
+        headers=auth_header,
+        json={
+            "run_id": RUN,
+            "unit_id": UNIT,
+            "account_external_id": "92001",
+            "page": 1,
+            "per_page": 10,
+            "source": "creator",
+            "source_key": "creator:92001",
+            "topic": "creator",
+            "mode": "popular",
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
 def test_account_repositories_include_unrelated_owner_repos(client, auth_header):
     response = client.post(
         "/v1/account-repositories",

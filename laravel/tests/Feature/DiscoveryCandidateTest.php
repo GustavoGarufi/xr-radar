@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DiscoveryCandidate;
 use App\Models\DiscoveryPartition;
+use App\Models\GithubAccount;
 use App\Models\Project;
 use App\Services\CandidateQueue;
 use App\Services\CatalogSeeder;
@@ -50,9 +51,141 @@ class DiscoveryCandidateTest extends TestCase
         $this->assertNotContains('contributor', $sources);
         $this->assertTrue(collect($units)->contains(fn ($unit) => str_contains($unit['query'], 'topic:webxr')));
         $this->assertTrue(collect($units)->contains(fn ($unit) => ($unit['payload']['external_id'] ?? null) === '91016'));
+        $account = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'garufi-labs',
+            'account_type' => 'Organization',
+        ]);
+        Project::query()->create([
+            'provider' => 'github',
+            'external_id' => '91001',
+            'owner' => 'garufi-labs',
+            'owner_account_id' => $account->id,
+            'name' => 'webxr-starter',
+            'full_name' => 'garufi-labs/webxr-starter',
+            'html_url' => 'https://github.com/garufi-labs/webxr-starter',
+            'license_spdx' => 'MIT',
+            'license_status' => 'recognized',
+            'visibility' => 'public',
+            'provenance' => Project::PROVENANCE_LIVE,
+            'first_seen_at' => '2026-12-13T12:00:00Z',
+        ]);
+        $withAccounts = app(DiscoveryQueryBuilder::class)->units($asOf, [
+            'modes' => ['popular'],
+            'created_within_days' => 14,
+            'pushed_within_days' => 30,
+            'per_page' => 10,
+            'max_pages' => 2,
+            'extra_search_limit' => 0,
+            'partition_limit' => 0,
+            'curated_limit' => 0,
+            'creator_limit' => 3,
+            'contributor_source_limit' => 0,
+        ]);
+        $creator = collect($withAccounts)->first(fn ($unit) => ($unit['operation'] ?? '') === 'account-repositories');
+        $this->assertNotNull($creator);
+        $this->assertSame('creator', $creator['payload']['source']);
+        $this->assertSame('92001', $creator['payload']['account_external_id']);
         $this->assertSame([], DiscoveryQueryBuilder::DEFERRED_SOURCES);
         $this->assertTrue(app(DiscoveryQueryBuilder::class)->pageExceedsResultCap(41, 25));
         $this->assertFalse(app(DiscoveryQueryBuilder::class)->pageExceedsResultCap(2, 25));
+    }
+
+    public function test_account_repository_discovery_posts_only_contract_fields(): void
+    {
+        config([
+            'radar.demo_mode' => false,
+            'radar.clock' => '2026-12-20T12:00:00Z',
+            'radar.collector_url' => 'http://collector.test',
+            'radar.collector_token' => 'test-token',
+        ]);
+        app(CatalogSeeder::class)->seed();
+        $account = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'garufi-labs',
+            'account_type' => 'Organization',
+        ]);
+        Project::query()->create([
+            'provider' => 'github',
+            'external_id' => '91001',
+            'owner' => 'garufi-labs',
+            'owner_account_id' => $account->id,
+            'name' => 'webxr-starter',
+            'full_name' => 'garufi-labs/webxr-starter',
+            'html_url' => 'https://github.com/garufi-labs/webxr-starter',
+            'description' => 'WebXR starter',
+            'license_spdx' => 'MIT',
+            'license_status' => 'recognized',
+            'visibility' => 'public',
+            'provenance' => Project::PROVENANCE_LIVE,
+            'first_seen_at' => '2026-12-13T12:00:00Z',
+        ]);
+
+        Http::fake(function ($request) {
+            $payload = $request->data();
+            if (str_contains($request->url(), '/v1/account-repositories')) {
+                return Http::response([
+                    'run_id' => $payload['run_id'],
+                    'unit_id' => $payload['unit_id'],
+                    'acquired_at' => '2026-12-20T12:00:00Z',
+                    'account_external_id' => $payload['account_external_id'],
+                    'login' => 'garufi-labs',
+                    'account_type' => 'Organization',
+                    'items' => [[
+                        'external_id' => '91017',
+                        'full_name' => 'garufi-labs/notes-app',
+                        'owner' => 'garufi-labs',
+                        'name' => 'notes-app',
+                        'html_url' => 'https://github.com/garufi-labs/notes-app',
+                        'description' => 'Unrelated notes application owned by an XR lab.',
+                        'language' => 'JavaScript',
+                        'license_spdx' => 'MIT',
+                        'topics' => [],
+                        'stars' => 1,
+                        'forks' => 0,
+                        'open_issues' => 0,
+                        'created_at' => '2026-12-16T09:00:00Z',
+                        'pushed_at' => '2026-12-19T12:00:00Z',
+                        'updated_at' => '2026-12-19T12:00:00Z',
+                        'archived' => false,
+                        'fork' => false,
+                        'visibility' => 'public',
+                    ]],
+                    'rejected' => [],
+                    'rejected_count' => 0,
+                    'has_more' => false,
+                    'quota' => ['resource' => 'core', 'remaining' => 40, 'reset_at' => null],
+                ], 200);
+            }
+
+            return Http::response(['error' => ['code' => 'invalid_request', 'message' => 'unexpected', 'retryable' => false]], 422);
+        });
+
+        $run = app(CollectionService::class)->startDiscovery(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual', 'account-repos');
+        $unit = $run->units()->where('operation', 'account-repositories')->first();
+        $this->assertNotNull($unit);
+        app(CollectionService::class)->processUnit($unit->id);
+
+        Http::assertSent(function ($request) {
+            if (! str_contains($request->url(), '/v1/account-repositories')) {
+                return false;
+            }
+            $payload = $request->data();
+            $this->assertEqualsCanonicalizing(
+                ['run_id', 'unit_id', 'account_external_id', 'page', 'per_page'],
+                array_keys($payload),
+            );
+
+            return true;
+        });
+        $this->assertSame('succeeded', $unit->fresh()->status);
+        $this->assertSame('creator', $unit->payload['source']);
+        $candidate = DiscoveryCandidate::query()->where('external_id', '91017')->firstOrFail();
+        $this->assertSame(DiscoveryCandidate::STATUS_REJECTED, $candidate->status);
+        $this->assertSame('insufficient_relevance', $candidate->rejection_reason);
+        $this->assertSame('creator', $candidate->source);
     }
 
     public function test_candidates_accept_or_reject_with_stored_reasons_and_do_not_duplicate_projects(): void

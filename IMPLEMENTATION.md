@@ -37,7 +37,8 @@
 
 - Collector operations are search, repository, languages, releases, issues, issue-list, pulls, community-profile, compatibility, contributors, account-repositories and WebXR.
 - `/v1/issues` resolves the repository by GitHub ID, then searches the current `full_name`.
-- `/v1/issue-list` and `/v1/pulls` resolve the repository by GitHub ID, page with a per-run cap, and keep honest `since` cursors. Pull requests are never stored as issues.
+- `/v1/issue-list` and `/v1/pulls` resolve the repository by GitHub ID, page with a per-run cap, and keep honest `since` cursors. A capped sync continues from `next_page` on the next run. Pull requests are never stored as issues.
+- `/v1/account-repositories` accepts only account ID, page and per-page. Laravel keeps creator or contributor source metadata on the unit and does not post those extra fields.
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.

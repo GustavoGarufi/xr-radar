@@ -1157,7 +1157,7 @@
           },
           "page": {
             "type": "integer",
-            "maximum": 20.0,
+            "maximum": 100.0,
             "minimum": 1.0,
             "title": "Page",
             "default": 1
@@ -1759,7 +1759,7 @@
           },
           "page": {
             "type": "integer",
-            "maximum": 20.0,
+            "maximum": 100.0,
             "minimum": 1.0,
             "title": "Page",
             "default": 1

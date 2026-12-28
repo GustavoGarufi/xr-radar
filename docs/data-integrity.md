@@ -44,7 +44,7 @@ External IDs stay decimal strings in JSON. Laravel validates collector envelopes
 
 Issue collection resolves the repository by GitHub ID, then searches the current `full_name`. Incomplete search, deadline or budget stops stay `partial`. Failed units keep last-good `open_issue_count` and `open_bug_count`. Unavailable counts stay `null`.
 
-Issue and pull request history use GitHub list endpoints on the core quota. A capped sync is `partial` with an honest `next_page` cursor and does not write a success timestamp. Incremental replay updates existing rows by GitHub ID.
+Issue and pull request history use GitHub list endpoints on the core quota. A capped sync is `partial` with an honest `next_page` cursor and does not write a project success timestamp. The next run continues from that `next_page`. Domain `last_success_at` still records successful acquisition when every unit succeeded. Incremental replay updates existing rows by GitHub ID.
 
 ## Provenance
 

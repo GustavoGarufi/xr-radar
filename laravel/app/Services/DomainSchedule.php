@@ -141,7 +141,7 @@ class DomainSchedule
         $state->last_run_id = $run->id;
         $state->last_status = $run->status;
 
-        if ($run->status === 'succeeded') {
+        if ($this->acquisitionSucceeded($run)) {
             $state->last_success_at = $now;
             $state->consecutive_failures = 0;
             $state->retry_after = null;
@@ -157,6 +157,17 @@ class DomainSchedule
         $state->retry_after = $now->addMinutes($retryMinutes);
         $state->next_due_at = $state->retry_after;
         $state->save();
+    }
+
+    public function acquisitionSucceeded(CollectionRun $run): bool
+    {
+        if ($run->status === 'succeeded') {
+            return true;
+        }
+
+        return $run->status === 'partial'
+            && (int) $run->units_failed === 0
+            && (int) $run->units_succeeded > 0;
     }
 
     public function coreBudget(): int

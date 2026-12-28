@@ -41,7 +41,7 @@ Trending ranks positive seven-day star gains only. Declines remain visible on th
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue or pull request sync stays incomplete and does not advance the `since` cursor.
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue or pull request sync stays incomplete and does not advance the `since` cursor. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
 
 ## Collection safeguards
 

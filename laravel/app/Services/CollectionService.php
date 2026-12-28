@@ -264,20 +264,19 @@ class CollectionService
             $this->assertNoOverlap('issue_history');
             $run = $this->createRun('issue_history', $trigger, $occurrence, $asOf, null);
 
-            $projects = $this->priority->select(
-                $this->refreshableProjects()->publiclyVisible(),
-                'issue_history',
-                $limit,
-                $asOf,
-            );
+            $projects = $this->selectHistoryProjects('issue_history', $limit, $asOf);
 
             foreach ($projects as $project) {
                 $cursor = $this->issueHistory->cursorFor($project);
-                $continuing = $cursor->issue_coverage === 'capped' && (int) $cursor->issue_next_page > 1;
+                $page = $this->historyRequestPage($cursor->issue_coverage, (int) $cursor->issue_next_page);
+                if ($page === null) {
+                    continue;
+                }
+                $continuing = $page > 1;
                 $this->addUnit($run, 'issue-list', $project->external_id, [
                     'external_id' => $project->external_id,
                     'since' => $continuing ? null : $cursor->issue_since?->utc()->toIso8601String(),
-                    'page' => $continuing ? (int) $cursor->issue_next_page : 1,
+                    'page' => $page,
                     'per_page' => 50,
                     'max_pages' => 2,
                 ]);
@@ -304,16 +303,15 @@ class CollectionService
             $this->assertNoOverlap('pulls');
             $run = $this->createRun('pulls', $trigger, $occurrence, $asOf, null);
 
-            $projects = $this->priority->select(
-                $this->refreshableProjects()->publiclyVisible(),
-                'pulls',
-                $limit,
-                $asOf,
-            );
+            $projects = $this->selectHistoryProjects('pulls', $limit, $asOf);
 
             foreach ($projects as $project) {
                 $cursor = $this->issueHistory->cursorFor($project);
-                $continuing = $cursor->pull_coverage === 'capped' && (int) $cursor->pull_next_page > 1;
+                $page = $this->historyRequestPage($cursor->pull_coverage, (int) $cursor->pull_next_page);
+                if ($page === null) {
+                    continue;
+                }
+                $continuing = $page > 1;
                 $knownMerged = $project->pullRequests()
                     ->whereNotNull('merged_at')
                     ->whereNotNull('merger_account_id')
@@ -322,7 +320,7 @@ class CollectionService
                 $this->addUnit($run, 'pulls', $project->external_id, [
                     'external_id' => $project->external_id,
                     'since' => $continuing ? null : $cursor->pull_since?->utc()->toIso8601String(),
-                    'page' => $continuing ? (int) $cursor->pull_next_page : 1,
+                    'page' => $page,
                     'per_page' => 50,
                     'max_pages' => 2,
                     'known_merged_ids' => array_values($knownMerged),
@@ -1207,7 +1205,13 @@ class CollectionService
 
     private function handleAccountRepositories(CollectionUnit $unit, array $payload, string $token): void
     {
-        $body = $this->validator->accountRepositories($this->collector->post('/v1/account-repositories', $payload), $payload);
+        $body = $this->validator->accountRepositories($this->collector->post('/v1/account-repositories', [
+            'run_id' => $payload['run_id'],
+            'unit_id' => $payload['unit_id'],
+            'account_external_id' => $payload['account_external_id'],
+            'page' => (int) ($payload['page'] ?? 1),
+            'per_page' => (int) ($payload['per_page'] ?? 10),
+        ]), $payload);
         DB::transaction(function () use ($unit, $payload, $token, $body) {
             $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
             if ($fresh->attempt_token !== $token) {
@@ -1414,6 +1418,71 @@ class CollectionService
     private function refreshableProjects()
     {
         return Project::query()->forCurrentProvenance();
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Project>
+     */
+    private function selectHistoryProjects(string $domain, int $limit, CarbonImmutable $asOf)
+    {
+        $limit = max(0, $limit);
+        if ($limit === 0) {
+            return collect();
+        }
+
+        $coverage = $domain === 'pulls' ? 'pull_coverage' : 'issue_coverage';
+        $nextPage = $domain === 'pulls' ? 'pull_next_page' : 'issue_next_page';
+        $rotate = $domain === 'pulls' ? 'last_pull_check_at' : 'last_issue_history_check_at';
+        $pageMax = $this->historyPageMax();
+
+        $continuing = $this->refreshableProjects()
+            ->publiclyVisible()
+            ->whereHas('issueSyncCursor', function ($query) use ($coverage, $nextPage, $pageMax) {
+                $query->where($coverage, 'capped')
+                    ->where($nextPage, '>', 1)
+                    ->where($nextPage, '<=', $pageMax);
+            })
+            ->orderByRaw($rotate.' is not null')
+            ->orderBy($rotate)
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        if ($continuing->count() >= $limit) {
+            return $continuing;
+        }
+
+        $selected = $this->priority->select(
+            $this->refreshableProjects()
+                ->publiclyVisible()
+                ->whereNotIn('id', $continuing->pluck('id')->all() ?: [0])
+                ->where(function ($query) use ($coverage, $nextPage, $pageMax) {
+                    $query->whereDoesntHave('issueSyncCursor')
+                        ->orWhereHas('issueSyncCursor', function ($cursor) use ($coverage, $nextPage, $pageMax) {
+                            $cursor->where($coverage, '!=', 'capped')
+                                ->orWhere($nextPage, '<=', $pageMax);
+                        });
+                }),
+            $domain,
+            $limit - $continuing->count(),
+            $asOf,
+        );
+
+        return $continuing->concat($selected)->values();
+    }
+
+    private function historyRequestPage(?string $coverage, int $nextPage): ?int
+    {
+        if ($coverage === 'capped' && $nextPage > 1) {
+            return $nextPage <= $this->historyPageMax() ? $nextPage : null;
+        }
+
+        return 1;
+    }
+
+    private function historyPageMax(): int
+    {
+        return max(1, (int) config('radar.history_page_max', 100));
     }
 
     private function projectForCurrentProvenance(string $externalId): ?Project

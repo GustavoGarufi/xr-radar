@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\CollectionDomain;
 use App\Models\GithubAccount;
 use App\Models\Issue;
 use App\Models\IssueSyncCursor;
@@ -89,6 +90,11 @@ class IssueHistoryTest extends TestCase
         $this->assertNull($cursor->issue_since);
         $this->assertNull($project->fresh()->last_issue_history_success_at);
         $this->assertSame(1, Issue::query()->count());
+        $domain = CollectionDomain::query()->find('issue_history');
+        $this->assertSame('partial', $domain->last_status);
+        $this->assertNotNull($domain->last_success_at);
+        $this->assertSame(0, (int) $domain->consecutive_failures);
+        $this->assertNull($domain->retry_after);
 
         $this->get('/projects/'.$project->id.'?tab=issues')
             ->assertOk()
@@ -99,6 +105,61 @@ class IssueHistoryTest extends TestCase
         $this->assertTrue($api['incomplete']);
         $this->assertNull($api['since']);
         $this->assertNull($api['last_success_at']);
+    }
+
+    public function test_capped_issue_sync_resumes_from_the_stored_next_page(): void
+    {
+        $this->collectorConfig();
+        $project = $this->project('webxr-starter', '91001', 'garufi-labs');
+        Http::fake(function ($request) {
+            $payload = $request->data();
+            if (! str_contains($request->url(), '/v1/issue-list')) {
+                return Http::response(['error' => 'unexpected'], 500);
+            }
+            if ((int) ($payload['page'] ?? 1) === 1) {
+                return Http::response(array_merge($this->issueListBody($payload), [
+                    'capped' => true,
+                    'incomplete' => true,
+                    'has_more' => true,
+                    'next_page' => 3,
+                    'page' => 1,
+                    'pages_fetched' => 2,
+                    'items' => [$this->issueItem()],
+                ]), 200);
+            }
+
+            $this->assertSame(3, (int) $payload['page']);
+            $this->assertNull($payload['since'] ?? null);
+
+            return Http::response(array_merge($this->issueListBody($payload), [
+                'page' => 3,
+                'capped' => false,
+                'incomplete' => false,
+                'has_more' => false,
+                'next_page' => null,
+                'items' => [array_merge($this->issueItem(), [
+                    'external_id' => '501099',
+                    'number' => 99,
+                    'title' => 'Later page issue',
+                    'html_url' => 'https://github.com/garufi-labs/webxr-starter/issues/99',
+                ])],
+            ]), 200);
+        });
+
+        $first = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+        app(CollectionService::class)->dispatchRun($first, sync: true);
+        $this->assertSame(3, IssueSyncCursor::query()->where('project_id', $project->id)->value('issue_next_page'));
+
+        $second = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T13:00:00Z'), 'manual');
+        $unit = $second->units()->firstOrFail();
+        $this->assertSame(3, (int) $unit->payload['page']);
+        $this->assertNull($unit->payload['since']);
+        app(CollectionService::class)->dispatchRun($second, sync: true);
+
+        $this->assertSame(2, Issue::query()->count());
+        $this->assertSame('complete', IssueSyncCursor::query()->where('project_id', $project->id)->value('issue_coverage'));
+        $this->assertNotNull($project->fresh()->last_issue_history_success_at);
+        $this->assertSame('succeeded', $second->fresh()->status);
     }
 
     public function test_pulls_store_author_merger_and_sampled_reviews(): void

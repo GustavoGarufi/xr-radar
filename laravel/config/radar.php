@@ -41,6 +41,7 @@ return [
     'contributor_limit' => 25,
     'issue_history_limit' => 8,
     'pull_limit' => 8,
+    'history_page_max' => 100,
     'community_limit' => 15,
     'compatibility_limit' => 8,
     'feed_window_days' => 30,

@@ -114,9 +114,10 @@ class DispatchDueWorkTest extends TestCase
         $metadata = CollectionDomain::query()->find('metadata');
         $releases = CollectionDomain::query()->find('releases');
         $this->assertSame('partial', $metadata->last_status);
-        $this->assertNull($metadata->last_success_at);
-        $this->assertNotNull($metadata->retry_after);
-        $this->assertTrue($metadata->retry_after->gt(CarbonImmutable::parse('2026-12-20T12:00:00Z')));
+        $this->assertNotNull($metadata->last_success_at);
+        $this->assertSame(0, (int) $metadata->consecutive_failures);
+        $this->assertNull($metadata->retry_after);
+        $this->assertTrue($metadata->next_due_at->gt(CarbonImmutable::parse('2026-12-20T12:00:00Z')));
         $this->assertNull($releases->retry_after);
         $this->assertNull($releases->last_status);
     }

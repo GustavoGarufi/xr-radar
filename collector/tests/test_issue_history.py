@@ -42,6 +42,26 @@ def test_issue_list_resolves_renamed_repository_by_id(client, auth_header):
     assert body["items"][0]["html_url"].startswith("https://github.com/signal-yard/xr-hud/issues/")
 
 
+def test_issue_list_accepts_continuation_pages_beyond_twenty(client, auth_header):
+    response = client.post(
+        "/v1/issue-list",
+        headers=auth_header,
+        json={
+            "run_id": RUN,
+            "unit_id": UNIT,
+            "external_id": "91001",
+            "page": 21,
+            "per_page": 1,
+            "max_pages": 1,
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["page"] == 21
+    assert body["items"] == []
+    assert body["capped"] is False
+
+
 def test_issue_list_page_cap_is_honest(client, auth_header):
     response = client.post(
         "/v1/issue-list",

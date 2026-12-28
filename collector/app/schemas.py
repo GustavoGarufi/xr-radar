@@ -80,7 +80,7 @@ class IssueListRequest(StrictModel):
     unit_id: UUID
     external_id: str = Field(pattern=r"^[0-9]+$")
     since: datetime | None = None
-    page: int = Field(default=1, ge=1, le=20)
+    page: int = Field(default=1, ge=1, le=100)
     per_page: int = Field(default=50, ge=1, le=100)
     max_pages: int = Field(default=2, ge=1, le=5)
 
@@ -90,7 +90,7 @@ class PullsRequest(StrictModel):
     unit_id: UUID
     external_id: str = Field(pattern=r"^[0-9]+$")
     since: datetime | None = None
-    page: int = Field(default=1, ge=1, le=20)
+    page: int = Field(default=1, ge=1, le=100)
     per_page: int = Field(default=50, ge=1, le=100)
     max_pages: int = Field(default=2, ge=1, le=5)
     known_merged_ids: list[str] = Field(default_factory=list, max_length=200)
