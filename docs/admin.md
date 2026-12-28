@@ -14,9 +14,11 @@ Only users with `is_admin=true` can open the Filament panel. Guest requests redi
 
 The panel includes:
 
-- Job editor for topics modes, windows, page size, caps, refresh limits and enabled state
-- Manual discovery, refresh, release and WebXR runs
+- Job editor for topics, modes, windows, page size, caps, per-domain limits, intervals, priority tiers, core/search budgets and enabled state
+- Pause and resume for one domain or all collection
+- Manual discovery, refresh, release, language, issue and WebXR runs
 - Failed-unit retry for eligible failures
+- Operations dashboard for discovered totals, accepted and rejected candidates, discovery rate, throughput, API consumption, pending jobs, estimated backlog, freshness by domain, historical coverage, failed or partial runs, and scheduler or worker health
 - Run history with discovered, updated and rejected counts
 - Source freshness and quota cooldowns
 - Append-only audit history

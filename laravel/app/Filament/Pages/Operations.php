@@ -3,15 +3,20 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\CollectionRuns\CollectionRunResource;
+use App\Models\CollectionDomain;
 use App\Models\CollectionRun;
 use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
+use App\Services\AdminService;
 use App\Services\CatalogQuery;
 use App\Services\CollectionService;
+use App\Services\DomainSchedule;
+use App\Services\OperationsReport;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -53,6 +58,14 @@ class Operations extends Page implements HasTable
         return app(CatalogQuery::class)->sources()['github'];
     }
 
+    /**
+     * @return array<string, mixed>
+     */
+    public function getReport(): array
+    {
+        return app(OperationsReport::class)->snapshot();
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -73,6 +86,10 @@ class Operations extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
+        $domainOptions = ['all' => 'All domains'] + collect(DomainSchedule::DOMAINS)
+            ->mapWithKeys(fn (string $job, string $domain): array => [$domain => ucfirst($domain)])
+            ->all();
+
         return [
             Action::make('manualRun')
                 ->form([
@@ -104,6 +121,42 @@ class Operations extends Page implements HasTable
                     $collection->dispatchRun($run);
                     Notification::make()->title('Started '.$data['job'].' run')->success()->send();
                 }),
+            Action::make('pauseCollection')
+                ->label('Pause collection')
+                ->color('warning')
+                ->form([
+                    Select::make('domain')->options($domainOptions)->default('all')->required(),
+                    Textarea::make('reason')->required(),
+                ])
+                ->action(function (array $data) {
+                    app(AdminService::class)->pauseCollection(
+                        $data['domain'] === 'all' ? null : (string) $data['domain'],
+                        (string) $data['reason'],
+                        auth()->user(),
+                    );
+                    Notification::make()->title('Collection paused')->success()->send();
+                }),
+            Action::make('resumeCollection')
+                ->label('Resume collection')
+                ->form([
+                    Select::make('domain')->options($domainOptions)->default('all')->required(),
+                    Textarea::make('reason')->required(),
+                ])
+                ->action(function (array $data) {
+                    app(AdminService::class)->resumeCollection(
+                        $data['domain'] === 'all' ? null : (string) $data['domain'],
+                        (string) $data['reason'],
+                        auth()->user(),
+                    );
+                    Notification::make()->title('Collection resumed')->success()->send();
+                }),
         ];
+    }
+
+    public function pausedDomainCount(): int
+    {
+        app(DomainSchedule::class)->ensure();
+
+        return CollectionDomain::query()->where('paused', true)->count();
     }
 }

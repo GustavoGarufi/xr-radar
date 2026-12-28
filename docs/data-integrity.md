@@ -14,6 +14,7 @@ PostgreSQL constraints are the final integrity check.
 | Discovery partitions | Unique source key and date range | Date slices continue later runs when a search exceeds GitHub’s 1,000-result cap. |
 | Runs | Unique interval occurrence stamp or manual request UUID | Overlapping runs of the same job are rejected. |
 | Domain schedule | Primary key `collection_domains.domain` | Freshness, retry and next due stay independent per domain. |
+| Collection heartbeats | Primary key `collection_heartbeats.component` | Scheduler and worker last-seen times for operations health. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |
 
 ## Collection writes

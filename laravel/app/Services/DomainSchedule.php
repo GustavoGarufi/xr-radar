@@ -19,6 +19,8 @@ class DomainSchedule
         'webxr' => 'webxr',
     ];
 
+    public function __construct(private CollectionSettings $settings) {}
+
     public function ensure(): void
     {
         foreach (self::DOMAINS as $domain => $job) {
@@ -154,24 +156,17 @@ class DomainSchedule
 
     public function coreBudget(): int
     {
-        $configured = config('radar.core_budget');
-        if ($configured !== null && $configured !== '') {
-            return max(1, (int) $configured);
-        }
-
-        return max(1, (int) config('radar.request_budget', 400));
+        return $this->settings->coreBudget();
     }
 
     public function searchBudget(): int
     {
-        return max(1, (int) config('radar.search_budget', 400));
+        return $this->settings->searchBudget();
     }
 
     private function configuredInterval(string $domain): int
     {
-        $minutes = (int) config('radar.domains.'.$domain.'.interval_minutes', 60);
-
-        return max(1, $minutes);
+        return $this->settings->intervalMinutes($domain);
     }
 
     private function retryMinutes(int $failures): int

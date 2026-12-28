@@ -84,7 +84,7 @@ class CollectionService
     {
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
-        $limit = (int) ($settings?->payload['refresh_limit'] ?? 100);
+        $limit = app(CollectionSettings::class)->refreshLimit();
         $occurrence = $this->occurrenceKey('refresh', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
@@ -114,7 +114,7 @@ class CollectionService
     {
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
-        $limit = (int) ($settings?->payload['release_limit'] ?? 100);
+        $limit = app(CollectionSettings::class)->releaseLimit();
         $occurrence = $this->occurrenceKey('releases', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
@@ -145,7 +145,7 @@ class CollectionService
     {
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
-        $limit = (int) ($settings?->payload['language_limit'] ?? config('radar.language_limit', 150));
+        $limit = app(CollectionSettings::class)->languageLimit();
         $occurrence = $this->occurrenceKey('languages', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
@@ -179,7 +179,7 @@ class CollectionService
     public function startIssues(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
-        $limit = (int) config('radar.issue_limit', 150);
+        $limit = app(CollectionSettings::class)->issueLimit();
         $occurrence = $this->occurrenceKey('issues', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
@@ -244,6 +244,7 @@ class CollectionService
 
     public function processUnit(string $unitId): void
     {
+        app(CollectionHeartbeatRecorder::class)->touch('worker', ['unit_id' => $unitId]);
         $unit = CollectionUnit::query()->findOrFail($unitId);
         if (in_array($unit->status, ['succeeded', 'failed', 'skipped'], true)) {
             return;

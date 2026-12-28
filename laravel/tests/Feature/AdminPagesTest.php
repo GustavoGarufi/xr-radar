@@ -30,7 +30,9 @@ class AdminPagesTest extends TestCase
             ->assertSee('fi-ta-table', false)
             ->assertSee('Discovered')
             ->assertSee('Updated')
-            ->assertSee('Rejected');
+            ->assertSee('Rejected')
+            ->assertSee('Discovered totals')
+            ->assertSee('Pause collection');
         $this->actingAs($admin)->get('/admin/projects')->assertOk();
         $this->actingAs($admin)->get('/admin/collection-runs')->assertOk()->assertSee('Manual run');
         $this->actingAs($admin)->get('/admin/discovery-settings')->assertOk();

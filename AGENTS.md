@@ -56,6 +56,7 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - Discovery uses topic, keyword, technology, recent, date-partition, untagged, and curated-list sources. Keep per-run caps. Do not add a catalog-size ceiling.
 - Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery stay unimplemented until Milestone 4 identity exists.
 - Select due collection work by priority tiers. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
+- Operators pause collection and change intervals, tiers, per-domain limits, and core/search budgets in Filament. Manual runs still work while a domain is paused.
 
 ## Commands
 

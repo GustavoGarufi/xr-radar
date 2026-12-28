@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class CollectionHeartbeat extends Model
+{
+    protected $primaryKey = 'component';
+
+    public $incrementing = false;
+
+    protected $keyType = 'string';
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'last_seen_at' => 'datetime',
+            'detail' => 'array',
+        ];
+    }
+}

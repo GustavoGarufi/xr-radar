@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditEvent;
 use App\Models\Category;
+use App\Models\CollectionDomain;
 use App\Models\DiscoverySetting;
 use App\Models\Project;
 use App\Models\Topic;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class AdminService
 {
+    public function __construct(private DomainSchedule $schedule) {}
+
     public function hideProject(Project $project, string $reason, ?User $actor): Project
     {
         $reason = trim($reason);
@@ -85,9 +88,20 @@ class AdminService
             if (is_array($searchTopics)) {
                 $this->saveSearchTopics($searchTopics, $reason, $actor);
             }
+            $this->schedule->ensure();
 
             return $next;
         });
+    }
+
+    public function pauseCollection(?string $domain, string $reason, ?User $actor): void
+    {
+        $this->setPaused($domain, true, $reason, $actor);
+    }
+
+    public function resumeCollection(?string $domain, string $reason, ?User $actor): void
+    {
+        $this->setPaused($domain, false, $reason, $actor);
     }
 
     public function saveSearchTopics(array $enabledSlugs, string $reason, ?User $actor): void
@@ -193,6 +207,10 @@ class AdminService
             'max_pages' => (int) ($payload['max_pages'] ?? 0),
             'refresh_limit' => (int) ($payload['refresh_limit'] ?? 0),
             'release_limit' => (int) ($payload['release_limit'] ?? 0),
+            'language_limit' => (int) ($payload['language_limit'] ?? config('radar.language_limit', 150)),
+            'issue_limit' => (int) ($payload['issue_limit'] ?? config('radar.issue_limit', 150)),
+            'core_budget' => (int) ($payload['core_budget'] ?? config('radar.core_budget', 400)),
+            'search_budget' => (int) ($payload['search_budget'] ?? config('radar.search_budget', 400)),
             'enabled' => (bool) ($payload['enabled'] ?? true),
             'schedule' => (string) ($payload['schedule'] ?? 'daily'),
             'keyword_queries' => $this->stringList($payload['keyword_queries'] ?? config('radar.discovery.keyword_queries')),
@@ -202,6 +220,13 @@ class AdminService
             'extra_search_limit' => (int) ($payload['extra_search_limit'] ?? config('radar.discovery.extra_search_limit')),
             'partition_limit' => (int) ($payload['partition_limit'] ?? config('radar.discovery.partition_limit')),
             'curated_limit' => (int) ($payload['curated_limit'] ?? config('radar.discovery.curated_limit')),
+            'domain_intervals' => $this->domainIntervals($payload),
+            'emerging_window_days' => (int) ($payload['emerging_window_days'] ?? config('radar.collection_tiers.emerging_window_days', 90)),
+            'active_window_days' => (int) ($payload['active_window_days'] ?? config('radar.collection_tiers.active_window_days', 30)),
+            'inactive_window_days' => (int) ($payload['inactive_window_days'] ?? config('radar.collection_tiers.inactive_window_days', 180)),
+            'observation_cohort_limit' => (int) ($payload['observation_cohort_limit'] ?? config('radar.collection_tiers.observation_cohort_limit', 40)),
+            'collection_tiers' => $this->collectionTiers($payload),
+            'followed_external_ids' => $this->idList($payload['followed_external_ids'] ?? []),
         ];
 
         if ($normalized['created_within_days'] < 1 || $normalized['created_within_days'] > 90) {
@@ -234,8 +259,119 @@ class AdminService
         if ($normalized['curated_limit'] < 0 || $normalized['curated_limit'] > 20) {
             throw ValidationException::withMessages(['curated_limit' => 'Curated repository lookups per run must be between 0 and 20.']);
         }
+        if ($normalized['language_limit'] < 1 || $normalized['language_limit'] > 150) {
+            throw ValidationException::withMessages(['language_limit' => 'Language limit must be between 1 and 150.']);
+        }
+        if ($normalized['issue_limit'] < 1 || $normalized['issue_limit'] > 150) {
+            throw ValidationException::withMessages(['issue_limit' => 'Issue limit must be between 1 and 150.']);
+        }
+        if ($normalized['core_budget'] < 1 || $normalized['core_budget'] > 5000) {
+            throw ValidationException::withMessages(['core_budget' => 'Core budget must be between 1 and 5000.']);
+        }
+        if ($normalized['search_budget'] < 1 || $normalized['search_budget'] > 5000) {
+            throw ValidationException::withMessages(['search_budget' => 'Search budget must be between 1 and 5000.']);
+        }
+        foreach ($normalized['domain_intervals'] as $domain => $minutes) {
+            if ($minutes < 5 || $minutes > 10080) {
+                throw ValidationException::withMessages(['interval_'.$domain => 'Domain intervals must be between 5 and 10080 minutes.']);
+            }
+        }
+        if ($normalized['emerging_window_days'] < 1 || $normalized['emerging_window_days'] > 365) {
+            throw ValidationException::withMessages(['emerging_window_days' => 'Emerging window must be between 1 and 365 days.']);
+        }
+        if ($normalized['active_window_days'] < 1 || $normalized['active_window_days'] > 365) {
+            throw ValidationException::withMessages(['active_window_days' => 'Active window must be between 1 and 365 days.']);
+        }
+        if ($normalized['inactive_window_days'] < 1 || $normalized['inactive_window_days'] > 730) {
+            throw ValidationException::withMessages(['inactive_window_days' => 'Inactive window must be between 1 and 730 days.']);
+        }
+        if ($normalized['observation_cohort_limit'] < 0 || $normalized['observation_cohort_limit'] > 200) {
+            throw ValidationException::withMessages(['observation_cohort_limit' => 'Observation cohort limit must be between 0 and 200.']);
+        }
 
         return $normalized;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function domainIntervals(array $payload): array
+    {
+        $intervals = [];
+        foreach (CollectionSettings::DOMAINS as $domain) {
+            $intervals[$domain] = (int) (
+                $payload['interval_'.$domain]
+                ?? $payload['domain_intervals'][$domain]
+                ?? config('radar.domains.'.$domain.'.interval_minutes', 60)
+            );
+        }
+
+        return $intervals;
+    }
+
+    /**
+     * @return array<string, array{share: int, issue_share: int, freshness_hours: int}>
+     */
+    private function collectionTiers(array $payload): array
+    {
+        $tiers = [];
+        foreach (CollectionPriority::TIERS as $tier) {
+            $defaults = config('radar.collection_tiers.tiers.'.$tier, []);
+            $stored = $payload['collection_tiers'][$tier] ?? [];
+            $share = (int) ($payload['tier_'.$tier.'_share'] ?? $stored['share'] ?? $defaults['share'] ?? 0);
+            $issueShare = (int) ($payload['tier_'.$tier.'_issue_share'] ?? $stored['issue_share'] ?? $defaults['issue_share'] ?? $share);
+            $freshness = (int) ($payload['tier_'.$tier.'_freshness_hours'] ?? $stored['freshness_hours'] ?? $defaults['freshness_hours'] ?? 48);
+            if ($share < 0 || $share > 100 || $issueShare < 0 || $issueShare > 100) {
+                throw ValidationException::withMessages(['tier_'.$tier.'_share' => 'Priority shares must be between 0 and 100.']);
+            }
+            if ($freshness < 1 || $freshness > 2160) {
+                throw ValidationException::withMessages(['tier_'.$tier.'_freshness_hours' => 'Tier freshness must be between 1 and 2160 hours.']);
+            }
+            $tiers[$tier] = [
+                'share' => $share,
+                'issue_share' => $issueShare,
+                'freshness_hours' => $freshness,
+            ];
+        }
+
+        return $tiers;
+    }
+
+    private function setPaused(?string $domain, bool $paused, string $reason, ?User $actor): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required.']);
+        }
+
+        $this->schedule->ensure();
+        $domains = $domain === null || $domain === '' || $domain === 'all'
+            ? array_keys(DomainSchedule::DOMAINS)
+            : [$domain];
+
+        DB::transaction(function () use ($domains, $paused, $reason, $actor) {
+            foreach ($domains as $name) {
+                if (! isset(DomainSchedule::DOMAINS[$name])) {
+                    throw ValidationException::withMessages(['domain' => 'Unknown collection domain.']);
+                }
+                $state = CollectionDomain::query()->whereKey($name)->lockForUpdate()->firstOrFail();
+                $before = ['paused' => (bool) $state->paused];
+                if ($paused) {
+                    $this->schedule->pause($name);
+                } else {
+                    $this->schedule->resume($name);
+                }
+                $this->audit(
+                    $actor,
+                    $paused ? 'collection.pause' : 'collection.resume',
+                    'collection_domain',
+                    $name,
+                    $before,
+                    ['paused' => $paused],
+                    $reason,
+                );
+            }
+        });
     }
 
     /**
