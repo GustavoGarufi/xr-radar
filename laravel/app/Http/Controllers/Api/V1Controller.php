@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\GithubAccount;
 use App\Services\CatalogQuery;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -100,6 +102,55 @@ class V1Controller extends Controller
         ]);
     }
 
+    public function contributors(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $view = $this->catalog->projectContributors($project);
+
+        return response()->json([
+            'data' => [
+                'project_id' => $project->id,
+                'owner' => $this->accountPayload($view['owner']),
+                'creator' => $this->accountPayload($view['creator']),
+                'creator_established' => $view['creator_established'],
+                'observed_on' => $view['observed_on'] ? CarbonImmutable::parse($view['observed_on'])->toDateString() : null,
+                'contributors' => $view['contributors']->map(fn ($row) => [
+                    'account' => $this->accountPayload($row->account),
+                    'contributions' => $row->contributions,
+                    'role' => 'commit_contributor',
+                ])->values(),
+                'anonymous_remainder' => $view['anonymous_remainder'],
+                'coverage_reason' => $view['coverage_reason'],
+                'incomplete' => $view['incomplete'],
+                'never_collected' => $view['never_collected'],
+                'stale' => $view['stale'],
+                'last_success_at' => $view['last_success_at']?->utc()->toIso8601String(),
+                'cache_delay' => $view['cache_delay'],
+            ],
+        ]);
+    }
+
+    public function account(int $id): JsonResponse
+    {
+        $profile = $this->catalog->accountProfile($this->catalog->account($id));
+        $account = $profile['account'];
+
+        return response()->json([
+            'data' => [
+                'account' => $this->accountPayload($account),
+                'owned_projects' => $profile['owned']->map(fn ($project) => $this->projectPayload($project))->values(),
+                'commit_contributions' => $profile['contributed']->map(fn ($row) => [
+                    'project_id' => $row->project_id,
+                    'full_name' => $row->project?->full_name,
+                    'contributions' => $row->contributions,
+                    'observed_on' => $row->observed_on->toDateString(),
+                    'role' => 'commit_contributor',
+                ])->values(),
+                'maintainers_note' => $profile['maintainers_note'],
+            ],
+        ]);
+    }
+
     public function trending(): JsonResponse
     {
         return response()->json([
@@ -166,6 +217,9 @@ class V1Controller extends Controller
             'never_refreshed' => $project->metadataNeverRefreshed(),
             'stale' => $project->metadataIsStale(),
             'freshness' => $project->metadataFreshness(),
+            'owner_account_id' => $project->owner_account_id,
+            'creator_account_id' => $project->creator_account_id,
+            'creator_established' => $project->creator_account_id !== null,
         ];
         if ($detail) {
             $payload['topics'] = $project->topics->pluck('slug');
@@ -198,6 +252,21 @@ class V1Controller extends Controller
         return response()->json([
             'data' => $this->catalog->lookoutProjects()->map(fn ($project) => $this->projectPayload($project))->values(),
         ]);
+    }
+
+    private function accountPayload(?GithubAccount $account): ?array
+    {
+        if (! $account) {
+            return null;
+        }
+
+        return [
+            'id' => $account->id,
+            'external_id' => $account->external_id,
+            'login' => $account->login,
+            'account_type' => $account->account_type,
+            'html_url' => $account->html_url,
+        ];
     }
 
     private function languageBreakdown($project): array

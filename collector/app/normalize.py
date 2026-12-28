@@ -102,10 +102,18 @@ def normalize_repository(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(repo_id, bool) or not isinstance(repo_id, int):
         raise ValueError("repository id missing")
     full_name = payload.get("full_name")
-    owner = (payload.get("owner") or {}).get("login") if isinstance(payload.get("owner"), dict) else None
+    owner_payload = payload.get("owner") if isinstance(payload.get("owner"), dict) else {}
+    owner = owner_payload.get("login")
     name = payload.get("name")
     if not full_name or not owner or not name:
         raise ValueError("repository identity incomplete")
+    owner_id = owner_payload.get("id")
+    owner_external_id = None
+    if isinstance(owner_id, int) and not isinstance(owner_id, bool) and owner_id > 0:
+        owner_external_id = str(owner_id)
+    owner_type = owner_payload.get("type")
+    if owner_type not in {"User", "Organization"}:
+        owner_type = None
     created_at = parse_utc(payload.get("created_at"))
     if created_at is None:
         raise ValueError("created_at missing")
@@ -117,6 +125,10 @@ def normalize_repository(payload: dict[str, Any]) -> dict[str, Any]:
         "external_id": str(repo_id),
         "full_name": str(full_name),
         "owner": str(owner),
+        "owner_external_id": owner_external_id,
+        "owner_type": owner_type,
+        "owner_html_url": f"https://github.com/{owner}",
+        "owner_avatar_url": clean_text(owner_payload.get("avatar_url"), 300),
         "name": str(name),
         "html_url": expected,
         "description": clean_text(payload.get("description"), 500),
@@ -133,6 +145,38 @@ def normalize_repository(payload: dict[str, Any]) -> dict[str, Any]:
         "fork": bool(payload.get("fork")),
         "visibility": visibility_of(payload),
         "default_branch": clean_text(payload.get("default_branch"), 100),
+    }
+
+
+def normalize_contributor(payload: dict[str, Any]) -> dict[str, Any] | None:
+    if not isinstance(payload, dict):
+        raise ValueError("contributor row is not an object")
+    contributions = payload.get("contributions")
+    if isinstance(contributions, bool) or not isinstance(contributions, int) or contributions < 0:
+        raise ValueError("contributor contributions missing")
+    account_type = payload.get("type")
+    account_id = payload.get("id")
+    login = payload.get("login") or payload.get("name") or payload.get("email")
+    anonymous = account_type == "Anonymous" or not isinstance(account_id, int) or isinstance(account_id, bool) or account_id <= 0
+    if anonymous:
+        return {
+            "anonymous": True,
+            "login": clean_text(login, 200),
+            "contributions": contributions,
+        }
+    if not login:
+        raise ValueError("contributor login missing")
+    html_url = payload.get("html_url")
+    if not isinstance(html_url, str) or not html_url.startswith("https://github.com/"):
+        html_url = f"https://github.com/{login}"
+    return {
+        "anonymous": False,
+        "account_external_id": str(account_id),
+        "login": str(login)[:100],
+        "account_type": account_type if account_type in {"User", "Organization"} else None,
+        "html_url": html_url.split("?", 1)[0],
+        "avatar_url": clean_text(payload.get("avatar_url"), 300),
+        "contributions": contributions,
     }
 
 

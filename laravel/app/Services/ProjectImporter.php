@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 class ProjectImporter
 {
-    public function __construct(private LicenseClassifier $licenses) {}
+    public function __construct(
+        private LicenseClassifier $licenses,
+        private AccountImporter $accounts,
+    ) {}
 
     public function importSearchItem(array $item, string $runId, string $topic, string $mode, string $acquiredAt): array
     {
@@ -40,6 +43,7 @@ class ProjectImporter
 
             $applied = $this->applySourceFields($project, $item, $acquired);
             $project->save();
+            $this->accounts->captureOwner($project, $item, $acquired);
             $this->syncTopics($project, $item['topics'] ?? []);
             $this->storeObservation($project, $item, $acquired, $runId);
 
@@ -74,6 +78,7 @@ class ProjectImporter
             $project->needs_review = false;
             $project->review_reason = null;
             $project->save();
+            $this->accounts->captureOwner($project, $item, $acquired);
             $this->syncTopics($project, $item['topics'] ?? []);
             $this->storeObservation($project, $item, $acquired, null);
 

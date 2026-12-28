@@ -69,6 +69,8 @@ class DiscoverySettingForm
                 TextInput::make('release_limit')->numeric()->required()->minValue(1)->maxValue(100),
                 TextInput::make('language_limit')->numeric()->required()->minValue(1)->maxValue(150),
                 TextInput::make('issue_limit')->numeric()->required()->minValue(1)->maxValue(150),
+                TextInput::make('contributor_limit')->numeric()->required()->minValue(1)->maxValue(50)
+                    ->helperText('Contributor units per run. Each unit costs core identity plus contributor pages.'),
             ])->columns(2),
             Section::make('Budgets')->schema([
                 TextInput::make('core_budget')->numeric()->required()->minValue(1)->maxValue(5000)

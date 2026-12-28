@@ -12,9 +12,9 @@ The browser talks only to Laravel. Workers call the collector on the Compose net
 
 ## Contract decisions
 
-The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the six collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues` and `/v1/webxr`.
+The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/contributors`, `/v1/account-repositories` and `/v1/webxr`.
 
-`scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases` and `/v1/issues` resolve the repository by GitHub ID. `/v1/issues` requires `external_id`. Optional `full_name` is ignored.
+`scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases`, `/v1/issues` and `/v1/contributors` resolve the repository by GitHub ID. `/v1/issues` requires `external_id`. Optional `full_name` is ignored. Repository normalization keeps `owner.id` and `owner.type`.
 
 Repository visibility:
 
@@ -54,7 +54,7 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
 - `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
 - Discovery uses topic, keyword, technology, recent, date-partition, untagged, and curated-list sources. Keep per-run caps. Do not add a catalog-size ceiling.
-- Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery stay unimplemented until Milestone 4 identity exists.
+- Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery list public repositories for catalog accounts and still require XR relevance. A follow is not catalog membership.
 - Select due collection work by priority tiers. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
 - Operators pause collection and change intervals, tiers, per-domain limits, and core/search budgets in Filament. Manual runs still work while a domain is paused.
 

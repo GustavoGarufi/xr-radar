@@ -16,26 +16,42 @@ const writeLocalIds = (kind, ids) => {
         // Persistence is best-effort if storage is blocked.
     }
 };
+const localTargetId = (button, kind) => {
+    if (kind === 'follow') {
+        return button.closest('[data-account-id]')?.getAttribute('data-account-id') || '';
+    }
+    return button.closest('[data-project-id]')?.getAttribute('data-project-id') || '';
+};
+const localLabel = (kind, active) => {
+    if (kind === 'star') {
+        return active ? 'Starred' : 'Star';
+    }
+    if (kind === 'watch') {
+        return active ? 'Watching' : 'Watch';
+    }
+    return active ? 'Following' : 'Follow';
+};
 const syncLocalButtons = () => {
     document.querySelectorAll('[data-local-action]').forEach((button) => {
-        const wrap = button.closest('[data-project-id]');
-        const id = wrap?.getAttribute('data-project-id');
         const kind = button.getAttribute('data-local-action');
+        const id = localTargetId(button, kind);
         if (! id || ! kind) {
             return;
         }
         const active = readLocalIds(kind).includes(String(id));
-        const label = active ? (kind === 'star' ? 'Starred' : 'Watching') : (kind === 'star' ? 'Star' : 'Watch');
+        const label = localLabel(kind, active);
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
         button.setAttribute('aria-label', label);
         button.setAttribute('title', label);
+        if (kind === 'follow') {
+            button.textContent = label;
+        }
     });
 };
 document.querySelectorAll('[data-local-action]').forEach((button) => {
     button.addEventListener('click', () => {
-        const wrap = button.closest('[data-project-id]');
-        const id = wrap?.getAttribute('data-project-id');
         const kind = button.getAttribute('data-local-action');
+        const id = localTargetId(button, kind);
         if (! id || ! kind) {
             return;
         }

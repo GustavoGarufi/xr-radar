@@ -209,6 +209,7 @@ class AdminService
             'release_limit' => (int) ($payload['release_limit'] ?? 0),
             'language_limit' => (int) ($payload['language_limit'] ?? config('radar.language_limit', 150)),
             'issue_limit' => (int) ($payload['issue_limit'] ?? config('radar.issue_limit', 150)),
+            'contributor_limit' => (int) ($payload['contributor_limit'] ?? config('radar.contributor_limit', 25)),
             'core_budget' => (int) ($payload['core_budget'] ?? config('radar.core_budget', 400)),
             'search_budget' => (int) ($payload['search_budget'] ?? config('radar.search_budget', 400)),
             'enabled' => (bool) ($payload['enabled'] ?? true),
@@ -264,6 +265,9 @@ class AdminService
         }
         if ($normalized['issue_limit'] < 1 || $normalized['issue_limit'] > 150) {
             throw ValidationException::withMessages(['issue_limit' => 'Issue limit must be between 1 and 150.']);
+        }
+        if ($normalized['contributor_limit'] < 1 || $normalized['contributor_limit'] > 50) {
+            throw ValidationException::withMessages(['contributor_limit' => 'Contributor limit must be between 1 and 50.']);
         }
         if ($normalized['core_budget'] < 1 || $normalized['core_budget'] > 5000) {
             throw ValidationException::withMessages(['core_budget' => 'Core budget must be between 1 and 5000.']);

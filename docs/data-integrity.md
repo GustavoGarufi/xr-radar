@@ -15,6 +15,8 @@ PostgreSQL constraints are the final integrity check.
 | Runs | Unique interval occurrence stamp or manual request UUID | Overlapping runs of the same job are rejected. |
 | Domain schedule | Primary key `collection_domains.domain` | Freshness, retry and next due stay independent per domain. |
 | Collection heartbeats | Primary key `collection_heartbeats.component` | Scheduler and worker last-seen times for operations health. |
+| GitHub accounts | Unique `(provider, external_id)` | A rename updates login and keeps the same account ID. The same owner on two repositories is one account. |
+| Contributor snapshots | Unique `(project_id, account_id, observed_on)` | Replay on the same UTC date updates without duplicating. Failed units keep the previous snapshot. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |
 
 ## Collection writes

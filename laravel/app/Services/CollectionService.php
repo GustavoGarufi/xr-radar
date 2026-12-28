@@ -38,6 +38,7 @@ class CollectionService
         private CollectionPriority $priority,
         private DiscoveryQueryBuilder $discoveryQueries,
         private CandidateQueue $candidates,
+        private AccountImporter $accounts,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -210,6 +211,42 @@ class CollectionService
         });
     }
 
+    public function startContributors(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $limit = app(CollectionSettings::class)->contributorLimit();
+        $occurrence = $this->occurrenceKey('contributors', $trigger);
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('contributors');
+            $run = $this->createRun('contributors', $trigger, $occurrence, $asOf, null);
+
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->publiclyVisible(),
+                'contributors',
+                $limit,
+                $asOf,
+            );
+
+            foreach ($projects as $project) {
+                $this->addUnit($run, 'contributors', $project->external_id, [
+                    'external_id' => $project->external_id,
+                    'per_page' => 100,
+                    'max_pages' => 2,
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
     public function startWebxr(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
@@ -332,6 +369,8 @@ class CollectionService
                 'releases' => $this->handleReleases($unit, $payload, $token),
                 'languages' => $this->handleLanguages($unit, $payload, $token),
                 'issues' => $this->handleIssues($unit, $payload, $token),
+                'contributors' => $this->handleContributors($unit, $payload, $token),
+                'account-repositories' => $this->handleAccountRepositories($unit, $payload, $token),
                 'webxr' => $this->handleWebxr($unit, $payload, $token),
                 default => throw new CollectorException('invalid_contract', 'Unknown operation.', false),
             };
@@ -715,6 +754,117 @@ class CollectionService
         });
     }
 
+    private function handleContributors(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $project = $this->projectForCurrentProvenance($payload['external_id']);
+        if (! $project) {
+            $unit->fill([
+                'status' => 'skipped',
+                'error_code' => 'provenance_mismatch',
+                'error_message' => 'Skipped a project from the other provenance.',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+
+            return;
+        }
+
+        $this->accounts->markContributorAttempt($project, radar_now()->toIso8601String());
+
+        try {
+            $body = $this->validator->contributors($this->collector->post('/v1/contributors', $payload), $payload);
+        } catch (CollectorException $exception) {
+            if ($exception->errorCode === 'not_found') {
+                $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            if ($exception->errorCode === 'private_repository') {
+                $this->importer->markPrivate($project, CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            throw $exception;
+        }
+
+        DB::transaction(function () use ($unit, $token, $body, $payload) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
+            if (! ($body['available'] ?? false)) {
+                $this->accounts->importContributors($project, $body, $fresh->run->as_of->toIso8601String());
+                $fresh->fill([
+                    'status' => 'failed',
+                    'error_code' => 'upstream_unavailable',
+                    'error_message' => 'Contributor list was unavailable.',
+                    'finished_at' => CarbonImmutable::now('UTC'),
+                ])->save();
+                $run = $fresh->run;
+                $run->partial_coverage = true;
+                $run->save();
+
+                return;
+            }
+            $this->accounts->importContributors($project, $body, $fresh->run->as_of->toIso8601String());
+            $fresh->fill([
+                'status' => 'succeeded',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->partial_coverage = $run->partial_coverage || (bool) ($body['incomplete'] ?? false);
+            $run->save();
+        });
+    }
+
+    private function handleAccountRepositories(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $body = $this->validator->accountRepositories($this->collector->post('/v1/account-repositories', $payload), $payload);
+        DB::transaction(function () use ($unit, $payload, $token, $body) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $created = 0;
+            $updated = 0;
+            $rejected = 0;
+            $source = (string) ($payload['source'] ?? 'creator');
+            $sourceKey = (string) ($payload['source_key'] ?? ($source.':'.$payload['account_external_id']));
+            $acquiredAt = $fresh->run->as_of->toIso8601String();
+            foreach ($body['rejected'] ?? [] as $row) {
+                $this->candidates->rejectObserved($row, $unit->run_id, $source, $sourceKey, $acquiredAt);
+                $rejected++;
+            }
+            foreach ($body['items'] as $item) {
+                $result = $this->candidates->consider(
+                    $item,
+                    $unit->run_id,
+                    $source,
+                    $sourceKey,
+                    (string) ($payload['topic'] ?? $source),
+                    (string) ($payload['mode'] ?? 'popular'),
+                    $acquiredAt,
+                );
+                $created += $result['created'] ? 1 : 0;
+                $updated += $result['updated'] ? 1 : 0;
+                $rejected += $result['accepted'] ? 0 : 1;
+            }
+            $fresh->fill([
+                'status' => 'succeeded',
+                'rejected_count' => $rejected,
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_discovered += $created;
+            $run->projects_updated += $updated;
+            $run->rejected_rows += $rejected;
+            $run->partial_coverage = $run->partial_coverage || $rejected > 0;
+            $run->save();
+        });
+    }
+
     private function handleWebxr(CollectionUnit $unit, array $payload, string $token): void
     {
         $snapshot = SourceSnapshot::query()->firstOrCreate(
@@ -965,6 +1115,8 @@ class CollectionService
             'search' => ['core' => 0, 'search' => 1],
             'repository' => ['core' => 1, 'search' => 0],
             'releases', 'languages' => ['core' => 2, 'search' => 0],
+            'contributors' => ['core' => 3, 'search' => 0],
+            'account-repositories' => ['core' => 2, 'search' => 0],
             'issues' => ['core' => 1, 'search' => 2],
             'webxr' => ['core' => 0, 'search' => 0],
             default => ['core' => 1, 'search' => 0],

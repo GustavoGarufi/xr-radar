@@ -67,6 +67,22 @@ class IssuesRequest(StrictModel):
     full_name: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", min_length=3, max_length=200)
 
 
+class ContributorsRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    per_page: int = Field(default=100, ge=1, le=100)
+    max_pages: int = Field(default=2, ge=1, le=5)
+
+
+class AccountRepositoriesRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    account_external_id: str = Field(pattern=r"^[0-9]+$")
+    page: int = Field(default=1, ge=1, le=10)
+    per_page: int = Field(default=10, ge=1, le=25)
+
+
 class Quota(StrictModel):
     resource: Literal["search", "core"]
     remaining: int | None = Field(default=None, ge=0)
@@ -77,6 +93,10 @@ class RepositoryRecord(StrictModel):
     external_id: str
     full_name: str
     owner: str
+    owner_external_id: str | None = None
+    owner_type: Literal["User", "Organization"] | None = None
+    owner_html_url: str | None = None
+    owner_avatar_url: str | None = None
     name: str
     html_url: str
     description: str | None
@@ -197,6 +217,44 @@ class IssuesResponse(StrictModel):
     full_name: str
     open_issues: int | None
     open_bugs: int | None
+    quota: Quota
+
+
+class ContributorRecord(StrictModel):
+    account_external_id: str
+    login: str
+    account_type: Literal["User", "Organization"] | None
+    html_url: str
+    avatar_url: str | None
+    contributions: int = Field(ge=0)
+
+
+class ContributorsResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    items: list[ContributorRecord]
+    anonymous_remainder: int | None
+    available: bool
+    coverage_reason: str | None
+    incomplete: bool
+    has_more: bool
+    quota: Quota
+
+
+class AccountRepositoriesResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    account_external_id: str
+    login: str
+    account_type: Literal["User", "Organization"] | None
+    items: list[RepositoryRecord]
+    rejected: list[RejectedSearchRecord]
+    rejected_count: int
+    has_more: bool
     quota: Quota
 
 

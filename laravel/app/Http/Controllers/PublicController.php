@@ -115,7 +115,15 @@ class PublicController extends Controller
             'languageHistory' => $languageHistory,
             'languageBaseline' => $baseline,
             'difficulty' => $project->difficultySignal(),
+            'contributorView' => $this->catalog->projectContributors($project),
         ]);
+    }
+
+    public function account(int $id): View
+    {
+        $account = $this->catalog->account($id);
+
+        return view('public.account', $this->catalog->accountProfile($account));
     }
 
     private function languageShareBaseline($languageHistory, ?string $currentDate): ?array

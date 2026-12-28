@@ -43,6 +43,9 @@ class RadarDemoCommand extends Command
         $releases = $collection->startReleases($second, 'manual');
         $collection->dispatchRun($releases, sync: true);
         $this->drain($collection, $releases->id);
+        $contributors = $collection->startContributors($second, 'manual');
+        $collection->dispatchRun($contributors, sync: true);
+        $this->drain($collection, $contributors->id);
 
         $webxr = $collection->startWebxr($second, 'manual');
         $collection->dispatchRun($webxr, sync: true);
@@ -59,6 +62,8 @@ class RadarDemoCommand extends Command
         \Illuminate\Support\Facades\DB::table('discovery_evidence')->delete();
         \Illuminate\Support\Facades\DB::table('discovery_candidates')->delete();
         \Illuminate\Support\Facades\DB::table('discovery_partitions')->delete();
+        \Illuminate\Support\Facades\DB::table('repository_contributors')->delete();
+        \Illuminate\Support\Facades\DB::table('project_account_roles')->delete();
         \Illuminate\Support\Facades\DB::table('observations')->delete();
         \Illuminate\Support\Facades\DB::table('releases')->delete();
         \Illuminate\Support\Facades\DB::table('project_languages')->delete();
@@ -66,6 +71,7 @@ class RadarDemoCommand extends Command
         \Illuminate\Support\Facades\DB::table('collection_units')->delete();
         \Illuminate\Support\Facades\DB::table('collection_runs')->delete();
         \Illuminate\Support\Facades\DB::table('projects')->delete();
+        \Illuminate\Support\Facades\DB::table('github_accounts')->delete();
         \Illuminate\Support\Facades\DB::table('source_snapshots')->delete();
         \Illuminate\Support\Facades\DB::table('quota_cooldowns')->delete();
     }

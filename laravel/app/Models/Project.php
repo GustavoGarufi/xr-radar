@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -48,9 +49,32 @@ class Project extends Model
             'last_language_success_at' => 'datetime',
             'last_issue_check_at' => 'datetime',
             'last_issue_success_at' => 'datetime',
+            'last_contributor_check_at' => 'datetime',
+            'last_contributor_success_at' => 'datetime',
+            'contributor_list_incomplete' => 'boolean',
             'hidden_at' => 'datetime',
             'source_observed_at' => 'datetime',
         ];
+    }
+
+    public function ownerAccount(): BelongsTo
+    {
+        return $this->belongsTo(GithubAccount::class, 'owner_account_id');
+    }
+
+    public function creatorAccount(): BelongsTo
+    {
+        return $this->belongsTo(GithubAccount::class, 'creator_account_id');
+    }
+
+    public function contributorSnapshots(): HasMany
+    {
+        return $this->hasMany(RepositoryContributor::class)->orderByDesc('observed_on')->orderByDesc('contributions');
+    }
+
+    public function accountRoles(): HasMany
+    {
+        return $this->hasMany(ProjectAccountRole::class);
     }
 
     public function topics(): BelongsToMany
@@ -166,6 +190,36 @@ class Project extends Model
     public function issuesAreStale(): bool
     {
         return $this->domainSuccessIsStale($this->last_issue_success_at);
+    }
+
+    public function contributorsNeverCollected(): bool
+    {
+        return $this->last_contributor_success_at === null;
+    }
+
+    public function contributorsAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_contributor_success_at);
+    }
+
+    public function contributorCoverageLabel(): string
+    {
+        if ($this->contributorsNeverCollected()) {
+            return $this->contributor_coverage_reason
+                ? 'Contributor list unavailable ('.$this->contributor_coverage_reason.')'
+                : 'Contributors not collected';
+        }
+
+        return match ($this->contributor_coverage_reason) {
+            'empty_repository' => 'GitHub reported an empty repository. The contributor list stays empty.',
+            'empty_list' => 'GitHub returned an empty contributor list. This is not a zero-contributor claim.',
+            'github_computing' => 'GitHub is still computing contributor statistics.',
+            'unavailable' => 'Contributor list unavailable.',
+            'page_cap' => 'Contributor list is incomplete because collection stopped at the page cap.',
+            default => $this->contributor_list_incomplete
+                ? 'Contributor coverage is incomplete.'
+                : 'Contributor list collected.',
+        };
     }
 
     private function domainSuccessIsStale(mixed $stamp): bool

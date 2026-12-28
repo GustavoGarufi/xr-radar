@@ -26,15 +26,19 @@ return [
         'releases' => ['job' => 'releases', 'interval_minutes' => (int) env('RADAR_RELEASES_INTERVAL_MINUTES', 90)],
         'languages' => ['job' => 'languages', 'interval_minutes' => (int) env('RADAR_LANGUAGES_INTERVAL_MINUTES', 90)],
         'issues' => ['job' => 'issues', 'interval_minutes' => (int) env('RADAR_ISSUES_INTERVAL_MINUTES', 120)],
+        'contributors' => ['job' => 'contributors', 'interval_minutes' => (int) env('RADAR_CONTRIBUTORS_INTERVAL_MINUTES', 180)],
         'webxr' => ['job' => 'webxr', 'interval_minutes' => (int) env('RADAR_WEBXR_INTERVAL_MINUTES', 1440)],
     ],
     'issue_limit' => 150,
     'language_limit' => 150,
+    'contributor_limit' => 25,
     'issue_search_per_minute' => 29,
     'discovery' => [
         'extra_search_limit' => (int) env('RADAR_DISCOVERY_EXTRA_SEARCH_LIMIT', 8),
         'partition_limit' => (int) env('RADAR_DISCOVERY_PARTITION_LIMIT', 4),
         'curated_limit' => (int) env('RADAR_DISCOVERY_CURATED_LIMIT', 5),
+        'creator_limit' => (int) env('RADAR_DISCOVERY_CREATOR_LIMIT', 3),
+        'contributor_source_limit' => (int) env('RADAR_DISCOVERY_CONTRIBUTOR_LIMIT', 3),
         'search_result_cap' => 1000,
         'keyword_queries' => [
             'webxr in:name,description',
@@ -50,8 +54,7 @@ return [
         ],
         // Fixture demo IDs. Live stays empty until operators add public GitHub IDs.
         'curated_repository_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('RADAR_CURATED_REPOSITORY_IDS', ''))))),
-        // Creator and contributor discovery stay unimplemented until Milestone 4 identity exists.
-        'deferred_sources' => ['creator', 'contributor'],
+        'deferred_sources' => [],
     ],
     'collection_tiers' => [
         'emerging_window_days' => (int) env('RADAR_EMERGING_WINDOW_DAYS', 90),

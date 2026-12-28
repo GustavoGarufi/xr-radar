@@ -54,6 +54,12 @@ class ResponseValidator
                 throw new CollectorException('invalid_contract', 'Repository counts must be integers or null.', false);
             }
         }
+        if (array_key_exists('owner_external_id', $item) && $item['owner_external_id'] !== null && ! preg_match('/^[0-9]+$/', (string) $item['owner_external_id'])) {
+            throw new CollectorException('invalid_contract', 'Owner ID must be a decimal string.', false);
+        }
+        if (array_key_exists('owner_type', $item) && $item['owner_type'] !== null && ! in_array($item['owner_type'], ['User', 'Organization'], true)) {
+            throw new CollectorException('invalid_contract', 'Owner type must be User or Organization.', false);
+        }
 
         return $item;
     }
@@ -108,6 +114,52 @@ class ResponseValidator
             if ($body[$count] !== null && ! is_int($body[$count])) {
                 throw new CollectorException('invalid_contract', 'Issue counts must be integers or null.', false);
             }
+        }
+
+        return $body;
+    }
+
+    public function contributors(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Contributor response identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Contributor item list is invalid.', false);
+        }
+        if (! array_key_exists('available', $body) || ! is_bool($body['available'])) {
+            throw new CollectorException('invalid_contract', 'Contributor availability flag is missing.', false);
+        }
+        if (array_key_exists('anonymous_remainder', $body) && $body['anonymous_remainder'] !== null && ! is_int($body['anonymous_remainder'])) {
+            throw new CollectorException('invalid_contract', 'Anonymous remainder must be an integer or null.', false);
+        }
+        foreach ($body['items'] as $item) {
+            if (! is_array($item) || ! preg_match('/^[0-9]+$/', (string) ($item['account_external_id'] ?? ''))) {
+                throw new CollectorException('invalid_contract', 'Contributor account ID must be a decimal string.', false);
+            }
+            if (! is_string($item['login'] ?? null) || $item['login'] === '') {
+                throw new CollectorException('invalid_contract', 'Contributor login is invalid.', false);
+            }
+            if (! isset($item['contributions']) || ! is_int($item['contributions']) || $item['contributions'] < 0) {
+                throw new CollectorException('invalid_contract', 'Contributor counts must be non-negative integers.', false);
+            }
+        }
+
+        return $body;
+    }
+
+    public function accountRepositories(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['account_external_id'] ?? null) !== $expected['account_external_id']) {
+            throw new CollectorException('identity_mismatch', 'Account repository identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Account repository list is invalid.', false);
+        }
+        foreach ($body['items'] as $item) {
+            $this->repository($item);
         }
 
         return $body;

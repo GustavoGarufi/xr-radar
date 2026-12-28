@@ -7,10 +7,14 @@ from app.clock import isoformat, utcnow
 from app.config import Settings
 from app.errors import CollectorError
 from app.html_extract import extract_webxr_metadata
-from app.normalize import normalize_release, normalize_repository
+from app.normalize import normalize_contributor, normalize_release, normalize_repository
 from app.pacing import search_pacer
 from app.schemas import (
     Quota,
+    AccountRepositoriesRequest,
+    AccountRepositoriesResponse,
+    ContributorsRequest,
+    ContributorsResponse,
     IssuesRequest,
     IssuesResponse,
     LanguagesRequest,
@@ -282,6 +286,155 @@ class CollectorService:
                 remaining=min(remaining_values) if remaining_values else None,
                 reset_at=max(reset_values) if reset_values else None,
             ),
+        )
+
+    def contributors(self, request: ContributorsRequest) -> ContributorsResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        contributor_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        items: list[dict[str, Any]] = []
+        anonymous_remainder = 0
+        available = True
+        coverage_reason = None
+        incomplete = False
+        has_more = False
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        page = 1
+        while page <= request.max_pages:
+            result = self.transport.contributors(contributor_key, page, request.per_page)
+            remaining = result.remaining if result.remaining is not None else remaining
+            reset_at = result.reset_at or reset_at
+            if result.status_code == 202:
+                available = False
+                coverage_reason = "github_computing"
+                items = []
+                anonymous_remainder = None
+                break
+            if result.status_code == 204:
+                available = True
+                coverage_reason = "empty_repository"
+                items = []
+                anonymous_remainder = None
+                break
+            raw_items = result.payload if isinstance(result.payload, list) else None
+            if raw_items is None:
+                available = False
+                coverage_reason = "unavailable"
+                items = []
+                anonymous_remainder = None
+                break
+            for row in raw_items:
+                try:
+                    normalized = normalize_contributor(row)
+                except (ValueError, TypeError, KeyError):
+                    incomplete = True
+                    continue
+                if normalized is None:
+                    continue
+                if normalized["anonymous"]:
+                    anonymous_remainder += int(normalized["contributions"])
+                    continue
+                items.append(
+                    {
+                        "account_external_id": normalized["account_external_id"],
+                        "login": normalized["login"],
+                        "account_type": normalized["account_type"],
+                        "html_url": normalized["html_url"],
+                        "avatar_url": normalized["avatar_url"],
+                        "contributions": normalized["contributions"],
+                    }
+                )
+            has_more = bool(result.link_next)
+            if not has_more:
+                break
+            page += 1
+        if available and has_more:
+            incomplete = True
+            coverage_reason = coverage_reason or "page_cap"
+        if available and coverage_reason is None and items == [] and (anonymous_remainder or 0) == 0:
+            coverage_reason = "empty_list"
+            anonymous_remainder = None
+        if not available:
+            anonymous_remainder = None
+            items = []
+        return ContributorsResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            items=items,
+            anonymous_remainder=anonymous_remainder if available and coverage_reason not in {"empty_repository", "empty_list"} else None,
+            available=available,
+            coverage_reason=coverage_reason,
+            incomplete=incomplete,
+            has_more=has_more,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
+    def account_repositories(self, request: AccountRepositoriesRequest) -> AccountRepositoriesResponse:
+        account_result = self.transport.account(request.account_external_id)
+        payload = account_result.payload if isinstance(account_result.payload, dict) else {}
+        login = payload.get("login")
+        account_id = payload.get("id")
+        if not login or str(account_id) != request.account_external_id:
+            raise CollectorError(
+                "identity_mismatch" if account_id and str(account_id) != request.account_external_id else "upstream_unavailable",
+                "GitHub returned an account that could not be normalized.",
+                status_code=409 if account_id and str(account_id) != request.account_external_id else 502,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            )
+        account_type = payload.get("type") if payload.get("type") in {"User", "Organization"} else None
+        repos_result = self.transport.account_repositories(str(login), request.page, request.per_page)
+        raw_items = repos_result.payload if isinstance(repos_result.payload, list) else []
+        accepted: list[dict[str, Any]] = []
+        rejected_rows: list[RejectedSearchRecord] = []
+        rejected = 0
+        for row in raw_items:
+            try:
+                record = normalize_repository(row)
+            except (ValueError, TypeError, KeyError):
+                rejected += 1
+                rejected_rows.append(RejectedSearchRecord(reason="malformed"))
+                continue
+            reason = None
+            if record["visibility"] != "public":
+                reason = "private"
+            elif record["fork"]:
+                reason = "fork"
+            elif record["archived"]:
+                reason = "archived"
+            if reason:
+                rejected += 1
+                rejected_rows.append(
+                    RejectedSearchRecord(
+                        external_id=record["external_id"],
+                        full_name=record["full_name"],
+                        owner=record["owner"],
+                        name=record["name"],
+                        description=record["description"],
+                        topics=record["topics"],
+                        reason=reason,
+                    )
+                )
+                continue
+            accepted.append(record)
+        remaining = repos_result.remaining if repos_result.remaining is not None else account_result.remaining
+        reset_at = repos_result.reset_at or account_result.reset_at
+        return AccountRepositoriesResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            account_external_id=request.account_external_id,
+            login=str(login),
+            account_type=account_type,
+            items=accepted,
+            rejected=rejected_rows,
+            rejected_count=rejected,
+            has_more=bool(repos_result.link_next),
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
         )
 
     def _public_repository(self, external_id: str, run_id: str, unit_id: str) -> tuple[dict[str, Any], Any]:

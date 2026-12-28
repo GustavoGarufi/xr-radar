@@ -19,7 +19,7 @@ class DiscoveryCandidateTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_query_builder_includes_expanded_sources_and_omits_creator_sources(): void
+    public function test_query_builder_includes_expanded_sources_and_creator_sources_when_accounts_exist(): void
     {
         app(CatalogSeeder::class)->seed();
         $asOf = CarbonImmutable::parse('2026-12-20T12:00:00Z');
@@ -50,7 +50,7 @@ class DiscoveryCandidateTest extends TestCase
         $this->assertNotContains('contributor', $sources);
         $this->assertTrue(collect($units)->contains(fn ($unit) => str_contains($unit['query'], 'topic:webxr')));
         $this->assertTrue(collect($units)->contains(fn ($unit) => ($unit['payload']['external_id'] ?? null) === '91016'));
-        $this->assertSame(['creator', 'contributor'], DiscoveryQueryBuilder::DEFERRED_SOURCES);
+        $this->assertSame([], DiscoveryQueryBuilder::DEFERRED_SOURCES);
         $this->assertTrue(app(DiscoveryQueryBuilder::class)->pageExceedsResultCap(41, 25));
         $this->assertFalse(app(DiscoveryQueryBuilder::class)->pageExceedsResultCap(2, 25));
     }

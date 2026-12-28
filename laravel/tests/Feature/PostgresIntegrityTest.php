@@ -39,6 +39,9 @@ class PostgresIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('discovery_candidates'));
         $this->assertTrue(Schema::hasTable('discovery_partitions'));
         $this->assertTrue(Schema::hasTable('collection_heartbeats'));
+        $this->assertTrue(Schema::hasTable('github_accounts'));
+        $this->assertTrue(Schema::hasTable('repository_contributors'));
+        $this->assertTrue(Schema::hasColumn('projects', 'owner_account_id'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'core_budget_used'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'search_budget_used'));
     }
@@ -107,6 +110,35 @@ class PostgresIntegrityTest extends TestCase
             'last_seen_at' => '2026-12-20T12:00:00Z',
         ]));
         $this->assertSame(1, \App\Models\DiscoveryCandidate::query()->count());
+
+        $account = \App\Models\GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'garufi-labs',
+            'account_type' => 'Organization',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'renamed-lab',
+        ]));
+        $this->assertSame(1, \App\Models\GithubAccount::query()->count());
+
+        \App\Models\RepositoryContributor::query()->create([
+            'project_id' => $project->id,
+            'account_id' => $account->id,
+            'observed_on' => '2026-12-20',
+            'contributions' => 4,
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\RepositoryContributor::query()->create([
+            'project_id' => $project->id,
+            'account_id' => $account->id,
+            'observed_on' => '2026-12-20',
+            'contributions' => 9,
+            'acquired_at' => '2026-12-20T18:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\RepositoryContributor::query()->count());
     }
 
     public function test_language_and_snapshot_uniqueness_hold_on_replay(): void

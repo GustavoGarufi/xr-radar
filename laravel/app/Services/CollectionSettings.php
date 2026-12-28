@@ -12,6 +12,7 @@ class CollectionSettings
         'releases',
         'languages',
         'issues',
+        'contributors',
         'webxr',
     ];
 
@@ -67,6 +68,11 @@ class CollectionSettings
         return max(1, (int) config('radar.issue_limit', 150));
     }
 
+    public function contributorLimit(): int
+    {
+        return $this->limit('contributor_limit', (int) config('radar.contributor_limit', 25), 1, 50);
+    }
+
     /**
      * @return array<string, int>
      */
@@ -94,6 +100,7 @@ class CollectionSettings
             'search_budget' => (int) ($payload['search_budget'] ?? $this->searchBudget()),
             'language_limit' => (int) ($payload['language_limit'] ?? $this->languageLimit()),
             'issue_limit' => (int) ($payload['issue_limit'] ?? $this->issueLimit()),
+            'contributor_limit' => (int) ($payload['contributor_limit'] ?? $this->contributorLimit()),
             'emerging_window_days' => (int) ($payload['emerging_window_days'] ?? $defaults['emerging_window_days']),
             'active_window_days' => (int) ($payload['active_window_days'] ?? $defaults['active_window_days']),
             'inactive_window_days' => (int) ($payload['inactive_window_days'] ?? $defaults['inactive_window_days']),

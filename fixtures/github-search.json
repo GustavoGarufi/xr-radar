@@ -9,7 +9,10 @@
       "private": false,
       "owner": {
         "login": "garufi-labs",
-        "id": 92001
+        "id": 92001,
+        "type": "Organization",
+        "html_url": "https://github.com/garufi-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4"
       },
       "html_url": "https://github.com/garufi-labs/webxr-starter",
       "description": "Zero-star starter for browser XR sessions.",
@@ -41,7 +44,10 @@
       "private": false,
       "owner": {
         "login": "northline",
-        "id": 92002
+        "id": 92002,
+        "type": "Organization",
+        "html_url": "https://github.com/northline",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92002?v=4"
       },
       "html_url": "https://github.com/northline/openxr-samples",
       "description": "Sample scenes for OpenXR runtimes.",
@@ -73,7 +79,10 @@
       "private": false,
       "owner": {
         "login": "lumenforge",
-        "id": 92003
+        "id": 92003,
+        "type": "Organization",
+        "html_url": "https://github.com/lumenforge",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92003?v=4"
       },
       "html_url": "https://github.com/lumenforge/hand-tracking-kit",
       "description": "Hand tracking helpers for headset apps.",
@@ -105,7 +114,10 @@
       "private": false,
       "owner": {
         "login": "studio-mira",
-        "id": 92004
+        "id": 92004,
+        "type": "Organization",
+        "html_url": "https://github.com/studio-mira",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92004?v=4"
       },
       "html_url": "https://github.com/studio-mira/mixed-reality-lab",
       "description": "Mixed reality lab experiments.",
@@ -136,7 +148,10 @@
       "private": false,
       "owner": {
         "login": "atlas-xr",
-        "id": 92005
+        "id": 92005,
+        "type": "Organization",
+        "html_url": "https://github.com/atlas-xr",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92005?v=4"
       },
       "html_url": "https://github.com/atlas-xr/ar-playground",
       "description": "Augmented reality playground with declining stars.",
@@ -167,7 +182,10 @@
       "private": false,
       "owner": {
         "login": "quietbyte",
-        "id": 92006
+        "id": 92006,
+        "type": "Organization",
+        "html_url": "https://github.com/quietbyte",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92006?v=4"
       },
       "html_url": "https://github.com/quietbyte/vrchat-tools",
       "description": "Community tools with no declared license.",
@@ -195,7 +213,10 @@
       "private": false,
       "owner": {
         "login": "pixelreef",
-        "id": 92007
+        "id": 92007,
+        "type": "Organization",
+        "html_url": "https://github.com/pixelreef",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92007?v=4"
       },
       "html_url": "https://github.com/pixelreef/virtual-reality-notes",
       "description": "Notes with an unrecognized license identifier.",
@@ -226,7 +247,10 @@
       "private": false,
       "owner": {
         "login": "orbitkit",
-        "id": 92008
+        "id": 92008,
+        "type": "Organization",
+        "html_url": "https://github.com/orbitkit",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92008?v=4"
       },
       "html_url": "https://github.com/orbitkit/webxr-engine",
       "description": "Popular WebXR engine used in the demo catalog.",
@@ -258,7 +282,10 @@
       "private": false,
       "owner": {
         "login": "northline",
-        "id": 92009
+        "id": 92009,
+        "type": "Organization",
+        "html_url": "https://github.com/northline",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92009?v=4"
       },
       "html_url": "https://github.com/northline/xr-hud",
       "description": "HUD overlay that later changes owner name.",
@@ -290,7 +317,10 @@
       "private": false,
       "owner": {
         "login": "forked-labs",
-        "id": 92010
+        "id": 92010,
+        "type": "Organization",
+        "html_url": "https://github.com/forked-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92010?v=4"
       },
       "html_url": "https://github.com/forked-labs/webxr-starter",
       "description": "Fork that discovery must reject.",
@@ -321,7 +351,10 @@
       "private": false,
       "owner": {
         "login": "archive-labs",
-        "id": 92011
+        "id": 92011,
+        "type": "Organization",
+        "html_url": "https://github.com/archive-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92011?v=4"
       },
       "html_url": "https://github.com/archive-labs/old-vr-sdk",
       "description": "Archived repository that discovery must reject.",
@@ -352,7 +385,10 @@
       "private": true,
       "owner": {
         "login": "hidden-labs",
-        "id": 92012
+        "id": 92012,
+        "type": "Organization",
+        "html_url": "https://github.com/hidden-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92012?v=4"
       },
       "html_url": "https://github.com/hidden-labs/private-xr",
       "description": "Private repository used for visibility tests.",
@@ -383,7 +419,10 @@
       "private": false,
       "owner": {
         "login": "latebloom",
-        "id": 92013
+        "id": 92013,
+        "type": "Organization",
+        "html_url": "https://github.com/latebloom",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92013?v=4"
       },
       "html_url": "https://github.com/latebloom/webxr-notes",
       "description": "Appears only on the later demo clock, so it has no seven-day baseline.",
@@ -414,7 +453,10 @@
       "private": false,
       "owner": {
         "login": "stale-orbit",
-        "id": 92014
+        "id": 92014,
+        "type": "Organization",
+        "html_url": "https://github.com/stale-orbit",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92014?v=4"
       },
       "html_url": "https://github.com/stale-orbit/mr-archive-watch",
       "description": "Observed on the first demo day and left stale afterwards.",
@@ -445,7 +487,10 @@
       "private": false,
       "owner": {
         "login": "signal-yard",
-        "id": 92015
+        "id": 92015,
+        "type": "Organization",
+        "html_url": "https://github.com/signal-yard",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92015?v=4"
       },
       "html_url": "https://github.com/signal-yard/hand-tracking-lab",
       "description": "Hand tracking lab with missing push date.",
@@ -476,7 +521,10 @@
       "private": false,
       "owner": {
         "login": "garufi-labs",
-        "id": 92001
+        "id": 92001,
+        "type": "Organization",
+        "html_url": "https://github.com/garufi-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4"
       },
       "html_url": "https://github.com/garufi-labs/browser-webxr-lab",
       "description": "Untagged WebXR experiments for browser sessions.",
@@ -505,7 +553,10 @@
       "private": false,
       "owner": {
         "login": "garufi-labs",
-        "id": 92001
+        "id": 92001,
+        "type": "Organization",
+        "html_url": "https://github.com/garufi-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4"
       },
       "html_url": "https://github.com/garufi-labs/notes-app",
       "description": "Unrelated notes application owned by an XR lab.",

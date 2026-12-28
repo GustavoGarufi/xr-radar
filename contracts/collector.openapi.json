@@ -12,22 +12,26 @@
     }
   ],
   "tags": [
-    { "name": "health" },
-    { "name": "collection" }
+    {
+      "name": "health"
+    },
+    {
+      "name": "collection"
+    }
   ],
   "paths": {
     "/health": {
       "get": {
-        "tags": ["health"],
-        "operationId": "healthCheck",
-        "summary": "Unauthenticated liveness probe",
-        "security": [],
+        "summary": "Health",
+        "operationId": "health_health_get",
         "responses": {
           "200": {
-            "description": "Collector process is up",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/HealthResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
               }
             }
           }
@@ -36,199 +40,557 @@
     },
     "/v1/search": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "searchRepositories",
-        "summary": "Search one topic, mode and page",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Search",
+        "operationId": "search_v1_search_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/SearchRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Normalized search page",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/SearchResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/v1/repository": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "refreshRepository",
-        "summary": "Refresh one repository by GitHub ID",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Repository",
+        "operationId": "repository_v1_repository_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RepositoryRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/RepositoryRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Normalized repository after identity check",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RepositoryResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/v1/languages": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "listLanguages",
-        "summary": "Resolve repository by ID and fetch the GitHub languages breakdown",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Languages",
+        "operationId": "languages_v1_languages_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/LanguagesRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/LanguagesRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Observed repository language byte counts",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/LanguagesResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/LanguagesResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/v1/releases": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "listReleases",
-        "summary": "Resolve repository by ID and fetch the first release page",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Releases",
+        "operationId": "releases_v1_releases_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ReleasesRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/ReleasesRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Observed public releases",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ReleasesResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/ReleasesResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     },
     "/v1/issues": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "countIssues",
-        "summary": "Resolve a repository by GitHub ID, then count open issues and bug-labeled issues for the current full name",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Issues",
+        "operationId": "issues_v1_issues_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/IssuesRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/IssuesRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Official GitHub issue search counts",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/IssuesResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/IssuesResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "403": { "$ref": "#/components/responses/Error" },
-          "404": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "429": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/contributors": {
+      "post": {
+        "summary": "Contributors",
+        "operationId": "contributors_v1_contributors_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContributorsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContributorsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/account-repositories": {
+      "post": {
+        "summary": "Account Repositories",
+        "operationId": "account_repositories_v1_account_repositories_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountRepositoriesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountRepositoriesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/v1/webxr": {
       "post": {
-        "tags": ["collection"],
-        "operationId": "extractWebxr",
-        "summary": "Extract WebXR publication metadata from the approved source",
-        "security": [{ "ServiceToken": [] }],
+        "summary": "Webxr",
+        "operationId": "webxr_v1_webxr_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/WebxrRequest" }
+              "schema": {
+                "$ref": "#/components/schemas/WebxrRequest"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Publication metadata",
+            "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/WebxrResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/WebxrResponse"
+                }
               }
             }
           },
-          "401": { "$ref": "#/components/responses/Error" },
-          "409": { "$ref": "#/components/responses/Error" },
-          "422": { "$ref": "#/components/responses/Error" },
-          "502": { "$ref": "#/components/responses/Error" },
-          "504": { "$ref": "#/components/responses/Error" }
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "504": {
+            "$ref": "#/components/responses/Error"
+          }
         }
       }
     }
@@ -247,19 +609,1450 @@
         "description": "Shared error envelope",
         "content": {
           "application/json": {
-            "schema": { "$ref": "#/components/schemas/ErrorEnvelope" }
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
           }
         }
       }
     },
     "schemas": {
-      "HealthResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["status"],
+      "AccountRepositoriesRequest": {
         "properties": {
-          "status": { "type": "string", "enum": ["ok"] }
-        }
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "account_external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "Account External Id"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 25.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "account_external_id"
+        ],
+        "title": "AccountRepositoriesRequest"
+      },
+      "AccountRepositoriesResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "account_external_id": {
+            "type": "string",
+            "title": "Account External Id"
+          },
+          "login": {
+            "type": "string",
+            "title": "Login"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "User",
+                  "Organization"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedSearchRecord"
+            },
+            "type": "array",
+            "title": "Rejected"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "title": "Rejected Count"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "account_external_id",
+          "login",
+          "account_type",
+          "items",
+          "rejected",
+          "rejected_count",
+          "has_more",
+          "quota"
+        ],
+        "title": "AccountRepositoriesResponse"
+      },
+      "ContributorRecord": {
+        "properties": {
+          "account_external_id": {
+            "type": "string",
+            "title": "Account External Id"
+          },
+          "login": {
+            "type": "string",
+            "title": "Login"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "User",
+                  "Organization"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          },
+          "contributions": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Contributions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_external_id",
+          "login",
+          "account_type",
+          "html_url",
+          "avatar_url",
+          "contributions"
+        ],
+        "title": "ContributorRecord"
+      },
+      "ContributorsRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "default": 100
+          },
+          "max_pages": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "default": 2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "ContributorsRequest"
+      },
+      "ContributorsResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ContributorRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "anonymous_remainder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anonymous Remainder"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "coverage_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Reason"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "anonymous_remainder",
+          "available",
+          "coverage_reason",
+          "incomplete",
+          "has_more",
+          "quota"
+        ],
+        "title": "ContributorsResponse"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "HealthResponse"
+      },
+      "IssuesRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 3,
+                "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "IssuesRequest"
+      },
+      "IssuesResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "open_issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issues"
+          },
+          "open_bugs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Bugs"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "open_issues",
+          "open_bugs",
+          "quota"
+        ],
+        "title": "IssuesResponse"
+      },
+      "LanguageRecord": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Bytes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "bytes"
+        ],
+        "title": "LanguageRecord"
+      },
+      "LanguagesRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "LanguagesRequest"
+      },
+      "LanguagesResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/LanguageRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "quota"
+        ],
+        "title": "LanguagesResponse"
+      },
+      "Quota": {
+        "properties": {
+          "resource": {
+            "type": "string",
+            "enum": [
+              "search",
+              "core"
+            ],
+            "title": "Resource"
+          },
+          "remaining": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining"
+          },
+          "reset_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reset At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "resource"
+        ],
+        "title": "Quota"
+      },
+      "RejectedSearchRecord": {
+        "properties": {
+          "external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Id"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
+          "owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "fork",
+              "private",
+              "archived",
+              "malformed"
+            ],
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RejectedSearchRecord"
+      },
+      "ReleaseRecord": {
+        "properties": {
+          "external_release_id": {
+            "type": "string",
+            "title": "External Release Id"
+          },
+          "tag_name": {
+            "type": "string",
+            "title": "Tag Name"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "prerelease": {
+            "type": "boolean",
+            "title": "Prerelease"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "external_release_id",
+          "tag_name",
+          "name",
+          "html_url",
+          "prerelease",
+          "published_at",
+          "created_at"
+        ],
+        "title": "ReleaseRecord"
+      },
+      "ReleasesRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "default": 10
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "ReleasesRequest"
+      },
+      "ReleasesResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReleaseRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "title": "Rejected Count"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "rejected_count",
+          "has_more",
+          "quota"
+        ],
+        "title": "ReleasesResponse"
+      },
+      "RepositoryRecord": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          },
+          "owner_external_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner External Id"
+          },
+          "owner_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "User",
+                  "Organization"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Type"
+          },
+          "owner_html_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Html Url"
+          },
+          "owner_avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Avatar Url"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "license_spdx": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Spdx"
+          },
+          "topics": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Topics"
+          },
+          "stars": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stars"
+          },
+          "forks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forks"
+          },
+          "open_issues": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Issues"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
+          "fork": {
+            "type": "boolean",
+            "title": "Fork"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private",
+              "internal"
+            ],
+            "title": "Visibility"
+          },
+          "default_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Branch"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "external_id",
+          "full_name",
+          "owner",
+          "name",
+          "html_url",
+          "description",
+          "language",
+          "license_spdx",
+          "topics",
+          "stars",
+          "forks",
+          "open_issues",
+          "created_at",
+          "pushed_at",
+          "updated_at",
+          "archived",
+          "fork",
+          "visibility",
+          "default_branch"
+        ],
+        "title": "RepositoryRecord"
+      },
+      "RepositoryRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "RepositoryRequest"
+      },
+      "RepositoryResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "repository": {
+            "$ref": "#/components/schemas/RepositoryRecord"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "repository",
+          "quota"
+        ],
+        "title": "RepositoryResponse"
+      },
+      "SearchRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "topic": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "title": "Topic"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "new",
+              "active",
+              "popular"
+            ],
+            "title": "Mode"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 40.0,
+            "minimum": 1.0,
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 25.0,
+            "minimum": 1.0,
+            "title": "Per Page"
+          },
+          "created_within_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Created Within Days",
+            "default": 14
+          },
+          "pushed_within_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Pushed Within Days",
+            "default": 30
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "keyword",
+              "technology",
+              "recent_created",
+              "recent_updated",
+              "date_partition",
+              "untagged",
+              "curated_list"
+            ],
+            "title": "Source",
+            "default": "topic"
+          },
+          "source_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Key"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query"
+          },
+          "partition_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partition Id"
+          },
+          "range_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Start"
+          },
+          "range_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "as_of",
+          "topic",
+          "mode",
+          "page",
+          "per_page"
+        ],
+        "title": "SearchRequest"
+      },
+      "SearchResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "topic": {
+            "type": "string",
+            "title": "Topic"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "new",
+              "active",
+              "popular"
+            ],
+            "title": "Mode"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedSearchRecord"
+            },
+            "type": "array",
+            "title": "Rejected"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "title": "Rejected Count"
+          },
+          "incomplete_results": {
+            "type": "boolean",
+            "title": "Incomplete Results"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "github_total_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Github Total Count"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "topic",
+              "keyword",
+              "technology",
+              "recent_created",
+              "recent_updated",
+              "date_partition",
+              "untagged",
+              "curated_list"
+            ],
+            "title": "Source"
+          },
+          "query": {
+            "type": "string",
+            "title": "Query"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "topic",
+          "mode",
+          "page",
+          "per_page",
+          "items",
+          "rejected",
+          "rejected_count",
+          "incomplete_results",
+          "capped",
+          "has_more",
+          "github_total_count",
+          "quota",
+          "source",
+          "query"
+        ],
+        "title": "SearchResponse"
+      },
+      "WebxrRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id"
+        ],
+        "title": "WebxrRequest"
+      },
+      "WebxrResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "published_on": {
+            "type": "string",
+            "title": "Published On"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "title",
+          "published_on",
+          "source_url",
+          "publisher"
+        ],
+        "title": "WebxrResponse"
       },
       "Uuid": {
         "type": "string",
@@ -283,333 +2076,19 @@
       },
       "SearchMode": {
         "type": "string",
-        "enum": ["new", "active", "popular"]
+        "enum": [
+          "new",
+          "active",
+          "popular"
+        ]
       },
       "Visibility": {
         "type": "string",
-        "enum": ["public", "private", "internal"]
-      },
-      "Quota": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["resource", "remaining", "reset_at"],
-        "properties": {
-          "resource": { "type": "string", "enum": ["search", "core"] },
-          "remaining": { "type": ["integer", "null"], "minimum": 0 },
-          "reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] }
-        }
-      },
-      "RepositoryRecord": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "external_id",
-          "full_name",
-          "owner",
-          "name",
-          "html_url",
-          "description",
-          "language",
-          "license_spdx",
-          "topics",
-          "stars",
-          "forks",
-          "open_issues",
-          "created_at",
-          "pushed_at",
-          "updated_at",
-          "archived",
-          "fork",
-          "visibility",
-          "default_branch"
-        ],
-        "properties": {
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string", "minLength": 3, "maxLength": 200 },
-          "owner": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "html_url": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
-          "description": { "type": ["string", "null"], "maxLength": 500 },
-          "language": { "type": ["string", "null"], "maxLength": 50 },
-          "license_spdx": { "type": ["string", "null"], "maxLength": 50 },
-          "topics": {
-            "type": "array",
-            "maxItems": 20,
-            "items": { "$ref": "#/components/schemas/TopicSlug" }
-          },
-          "stars": { "type": ["integer", "null"], "minimum": 0 },
-          "forks": { "type": ["integer", "null"], "minimum": 0 },
-          "open_issues": { "type": ["integer", "null"], "minimum": 0 },
-          "created_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "pushed_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
-          "updated_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
-          "archived": { "type": "boolean" },
-          "fork": { "type": "boolean" },
-          "visibility": { "$ref": "#/components/schemas/Visibility" },
-          "default_branch": { "type": ["string", "null"], "maxLength": 100 }
-        }
-      },
-      "ReleaseRecord": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "external_release_id",
-          "tag_name",
-          "name",
-          "html_url",
-          "prerelease",
-          "published_at",
-          "created_at"
-        ],
-        "properties": {
-          "external_release_id": { "$ref": "#/components/schemas/ExternalId" },
-          "tag_name": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "name": { "type": ["string", "null"], "maxLength": 200 },
-          "html_url": { "type": "string", "format": "uri", "pattern": "^https://github\\.com/" },
-          "prerelease": { "type": "boolean" },
-          "published_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
-          "created_at": { "$ref": "#/components/schemas/UtcDateTime" }
-        }
-      },
-      "SearchRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "as_of", "topic", "mode", "page", "per_page"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "as_of": { "$ref": "#/components/schemas/UtcDateTime" },
-          "topic": { "$ref": "#/components/schemas/TopicSlug" },
-          "mode": { "$ref": "#/components/schemas/SearchMode" },
-          "page": { "type": "integer", "minimum": 1, "maximum": 40 },
-          "per_page": { "type": "integer", "minimum": 1, "maximum": 25 },
-          "created_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 14 },
-          "pushed_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 30 },
-          "source": {
-            "type": "string",
-            "enum": ["topic", "keyword", "technology", "recent_created", "recent_updated", "date_partition", "untagged", "curated_list"],
-            "default": "topic"
-          },
-          "source_key": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 160 }, { "type": "null" }], "default": null },
-          "query": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 256 }, { "type": "null" }], "default": null },
-          "partition_id": { "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }], "default": null },
-          "range_start": { "anyOf": [{ "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, { "type": "null" }], "default": null },
-          "range_end": { "anyOf": [{ "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, { "type": "null" }], "default": null }
-        }
-      },
-      "SearchResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "run_id",
-          "unit_id",
-          "acquired_at",
-          "topic",
-          "mode",
-          "page",
-          "per_page",
-          "items",
-          "rejected",
-          "rejected_count",
-          "incomplete_results",
-          "capped",
-          "has_more",
-          "github_total_count",
-          "quota",
-          "source",
-          "query"
-        ],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "topic": { "$ref": "#/components/schemas/TopicSlug" },
-          "mode": { "$ref": "#/components/schemas/SearchMode" },
-          "page": { "type": "integer" },
-          "per_page": { "type": "integer" },
-          "items": {
-            "type": "array",
-            "maxItems": 25,
-            "items": { "$ref": "#/components/schemas/RepositoryRecord" }
-          },
-          "rejected": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/RejectedSearchRecord" }
-          },
-          "rejected_count": { "type": "integer", "minimum": 0 },
-          "incomplete_results": { "type": "boolean" },
-          "capped": { "type": "boolean" },
-          "has_more": { "type": "boolean" },
-          "github_total_count": { "type": ["integer", "null"], "minimum": 0 },
-          "quota": { "$ref": "#/components/schemas/Quota" },
-          "source": {
-            "type": "string",
-            "enum": ["topic", "keyword", "technology", "recent_created", "recent_updated", "date_partition", "untagged", "curated_list"]
-          },
-          "query": { "type": "string", "minLength": 1, "maxLength": 512 }
-        }
-      },
-      "RejectedSearchRecord": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["reason"],
-        "properties": {
-          "external_id": { "anyOf": [{ "$ref": "#/components/schemas/ExternalId" }, { "type": "null" }], "default": null },
-          "full_name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
-          "owner": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
-          "name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
-          "description": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
-          "topics": { "type": "array", "items": { "type": "string" }, "default": [] },
-          "reason": { "type": "string", "enum": ["fork", "private", "archived", "malformed"] }
-        }
-      },
-      "RepositoryRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "external_id"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" }
-        }
-      },
-      "RepositoryResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "acquired_at", "repository", "quota"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "repository": { "$ref": "#/components/schemas/RepositoryRecord" },
-          "quota": { "$ref": "#/components/schemas/Quota" }
-        }
-      },
-      "LanguageRecord": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "bytes"],
-        "properties": {
-          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
-          "bytes": { "type": "integer", "minimum": 0 }
-        }
-      },
-      "IssuesRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "external_id"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string", "minLength": 3, "maxLength": 200, "description": "Ignored. The collector resolves the current name from external_id." }
-        }
-      },
-      "IssuesResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "acquired_at", "external_id", "full_name", "open_issues", "open_bugs", "quota"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string" },
-          "open_issues": { "type": ["integer", "null"], "minimum": 0 },
-          "open_bugs": { "type": ["integer", "null"], "minimum": 0 },
-          "quota": { "$ref": "#/components/schemas/Quota" }
-        }
-      },
-      "LanguagesRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "external_id"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" }
-        }
-      },
-      "LanguagesResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "acquired_at", "external_id", "full_name", "items", "quota"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string" },
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/LanguageRecord" }
-          },
-          "quota": { "$ref": "#/components/schemas/Quota" }
-        }
-      },
-      "ReleasesRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "external_id"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "per_page": { "type": "integer", "minimum": 1, "maximum": 10, "default": 10 }
-        }
-      },
-      "ReleasesResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "run_id",
-          "unit_id",
-          "acquired_at",
-          "external_id",
-          "full_name",
-          "items",
-          "rejected_count",
-          "has_more",
-          "quota"
-        ],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string" },
-          "items": {
-            "type": "array",
-            "maxItems": 10,
-            "items": { "$ref": "#/components/schemas/ReleaseRecord" }
-          },
-          "rejected_count": { "type": "integer", "minimum": 0 },
-          "has_more": { "type": "boolean" },
-          "quota": { "$ref": "#/components/schemas/Quota" }
-        }
-      },
-      "WebxrRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" }
-        }
-      },
-      "WebxrResponse": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["run_id", "unit_id", "acquired_at", "title", "published_on", "source_url", "publisher"],
-        "properties": {
-          "run_id": { "$ref": "#/components/schemas/Uuid" },
-          "unit_id": { "$ref": "#/components/schemas/Uuid" },
-          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-          "published_on": { "type": "string", "format": "date" },
-          "source_url": { "type": "string", "format": "uri" },
-          "publisher": { "type": "string" }
-        }
+        "enum": [
+          "public",
+          "private",
+          "internal"
+        ]
       },
       "ErrorCode": {
         "type": "string",
@@ -629,23 +2108,77 @@
       "ErrorEnvelope": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["error"],
+        "required": [
+          "error"
+        ],
         "properties": {
           "error": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["code", "message", "retryable", "retry_after_seconds", "quota_reset_at"],
+            "required": [
+              "code",
+              "message",
+              "retryable",
+              "retry_after_seconds",
+              "quota_reset_at"
+            ],
             "properties": {
-              "code": { "$ref": "#/components/schemas/ErrorCode" },
-              "message": { "type": "string", "maxLength": 300 },
-              "retryable": { "type": "boolean" },
-              "retry_after_seconds": { "type": ["integer", "null"], "minimum": 0 },
-              "quota_reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
-              "quota_resource": { "type": "string", "enum": ["search", "core"] }
+              "code": {
+                "$ref": "#/components/schemas/ErrorCode"
+              },
+              "message": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "retryable": {
+                "type": "boolean"
+              },
+              "retry_after_seconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "quota_reset_at": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/UtcDateTime"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "quota_resource": {
+                "type": "string",
+                "enum": [
+                  "search",
+                  "core"
+                ]
+              }
             }
           },
-          "run_id": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },
-          "unit_id": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] }
+          "run_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unit_id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
         }
       }
     }

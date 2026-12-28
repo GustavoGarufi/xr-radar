@@ -51,6 +51,7 @@ class DueWorkDispatcher
             'releases' => $this->collection->startReleases($asOf, 'schedule'),
             'languages' => $this->collection->startLanguages($asOf, 'schedule'),
             'issues' => $this->collection->startIssues($asOf, 'schedule'),
+            'contributors' => $this->collection->startContributors($asOf, 'schedule'),
             'webxr' => $this->collection->startWebxr($asOf, 'schedule'),
             default => throw new RuntimeException('Unknown job.'),
         };

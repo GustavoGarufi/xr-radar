@@ -9,7 +9,10 @@
       "private": false,
       "owner": {
         "login": "garufi-labs",
-        "id": 92001
+        "id": 92001,
+        "type": "Organization",
+        "html_url": "https://github.com/garufi-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4"
       },
       "html_url": "https://github.com/garufi-labs/webxr-starter",
       "description": "Zero-star starter for browser XR sessions.",

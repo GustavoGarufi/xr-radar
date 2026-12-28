@@ -4,12 +4,13 @@ namespace App\Services;
 
 use App\Models\DiscoveryPartition;
 use App\Models\DiscoverySetting;
+use App\Models\GithubAccount;
 use App\Models\Topic;
 use Carbon\CarbonImmutable;
 
 class DiscoveryQueryBuilder
 {
-    public const DEFERRED_SOURCES = ['creator', 'contributor'];
+    public const DEFERRED_SOURCES = [];
 
     public const SEARCH_RESULT_CAP = 1000;
 
@@ -49,6 +50,14 @@ class DiscoveryQueryBuilder
             $units[] = $unit;
         }
 
+        foreach ($this->accountSourceUnits($asOf, $payload, 'creator') as $unit) {
+            $units[] = $unit;
+        }
+
+        foreach ($this->accountSourceUnits($asOf, $payload, 'contributor') as $unit) {
+            $units[] = $unit;
+        }
+
         return $units;
     }
 
@@ -73,6 +82,8 @@ class DiscoveryQueryBuilder
             'extra_search_limit' => $defaults['extra_search_limit'],
             'partition_limit' => $defaults['partition_limit'],
             'curated_limit' => $defaults['curated_limit'],
+            'creator_limit' => $defaults['creator_limit'] ?? 3,
+            'contributor_source_limit' => $defaults['contributor_source_limit'] ?? 3,
         ], $payload);
     }
 
@@ -222,6 +233,56 @@ class DiscoveryQueryBuilder
                     'range_end' => $partition->range_end->toDateString(),
                 ],
             );
+        }
+
+        return $units;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<array{target: string, payload: array<string, mixed>, query: string, operation: string}>
+     */
+    private function accountSourceUnits(CarbonImmutable $asOf, array $payload, string $source): array
+    {
+        $limit = max(0, (int) ($source === 'creator' ? ($payload['creator_limit'] ?? 3) : ($payload['contributor_source_limit'] ?? 3)));
+        if ($limit === 0) {
+            return [];
+        }
+
+        $accounts = $source === 'creator'
+            ? GithubAccount::query()
+                ->whereHas('ownedProjects', fn ($query) => $query->forCurrentProvenance())
+                ->orderBy('id')
+                ->get()
+            : GithubAccount::query()
+                ->whereHas('contributions', function ($query) {
+                    $query->whereHas('project', fn ($project) => $project->forCurrentProvenance());
+                })
+                ->orderBy('id')
+                ->get();
+
+        if ($accounts->isEmpty()) {
+            return [];
+        }
+
+        $offset = ((int) $asOf->utc()->format('z') + (int) $asOf->utc()->format('G')) % $accounts->count();
+        $rotated = $accounts->slice($offset)->concat($accounts->slice(0, $offset))->take($limit);
+        $units = [];
+        foreach ($rotated as $account) {
+            $units[] = [
+                'target' => $source.':'.$account->external_id,
+                'operation' => 'account-repositories',
+                'query' => '',
+                'payload' => [
+                    'account_external_id' => $account->external_id,
+                    'page' => 1,
+                    'per_page' => (int) $payload['per_page'],
+                    'source' => $source,
+                    'source_key' => $source.':'.$account->external_id,
+                    'topic' => $source,
+                    'mode' => 'popular',
+                ],
+            ];
         }
 
         return $units;

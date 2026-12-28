@@ -338,6 +338,11 @@ button.local-action[aria-pressed="true"] .local-action-icon-filled {
     display: block;
     fill: currentColor;
 }
+button.local-follow {
+    min-width: 5.5rem;
+    padding: 0.35rem 0.7rem;
+    font: inherit;
+}
 button.local-action[aria-pressed="true"] {
     background: var(--teal);
     color: white;

@@ -6,8 +6,20 @@
         <h1>{{ $project->full_name }}</h1>
         <p class="lede">{{ $project->description ?: 'No description provided.' }}</p>
         <p><a href="{{ $project->html_url }}" rel="noreferrer">Open on GitHub</a></p>
+        @if($project->ownerAccount)
+            <p>Owner: <a href="{{ route('account', $project->ownerAccount->id) }}">{{ $project->ownerAccount->login }}</a>
+                @if($project->creatorAccount)
+                    · Creator: <a href="{{ route('account', $project->creatorAccount->id) }}">{{ $project->creatorAccount->login }}</a>
+                @else
+                    · Original creator not established
+                @endif
+            </p>
+            @include('public.partials.follow-account', ['account' => $project->ownerAccount])
+        @else
+            <p>Owner: {{ $project->owner }} · Original creator not established</p>
+        @endif
         @include('public.partials.local-actions', ['project' => $project])
-        <p class="hint">Star and watch are stored in this browser for the local user. GitHub login is not required.</p>
+        <p class="hint">Star, watch, and creator follow are stored in this browser. Follow requires a durable account ID. GitHub login is not required.</p>
     </section>
 
     <div class="surface-head">
@@ -46,6 +58,7 @@
             <div><dt>Last release check</dt><dd class="{{ $project->releasesAreStale() ? 'stale' : '' }}">{{ $project->last_release_check_at?->utc()->toIso8601String() ?: 'Not checked' }}</dd></div>
             <div><dt>Last language success</dt><dd class="{{ $project->languagesAreStale() ? 'stale' : '' }}">{{ $project->last_language_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last issue success</dt><dd class="{{ $project->issuesAreStale() ? 'stale' : '' }}">{{ $project->last_issue_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last contributor success</dt><dd class="{{ $project->contributorsAreStale() ? 'stale' : '' }}">{{ $project->last_contributor_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Topics</dt><dd>@include('public.partials.topic-badges', ['project' => $project])</dd></div>
             <div><dt>Languages</dt><dd>@include('public.partials.language-badges', ['project' => $project, 'showAll' => true])</dd></div>
         </dl>
@@ -175,6 +188,63 @@
             @endforelse
             </tbody>
         </table>
+    </section>
+
+    <section class="panel">
+        <div class="surface-head">
+            <h2>Maintainers and commit contributors</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About maintainers and commit contributors',
+                'text' => 'This thin maintainer view lists the repository owner and stored commit contributors only. GitHub contributor statistics can be a few hours old. Anonymous authors stay in a separate remainder and are not invented as accounts. Empty or unavailable lists stay empty with a coverage reason. They are not shown as zero. Commit counts are participation signals, not a quality score. Hidden, private, and unrecognized-license projects stay unpublished. /api/v1/projects/{id}/contributors returns the same stored list.',
+            ])
+        </div>
+        <p class="hint">{{ $contributorView['cache_delay'] }} Anonymous remainder is counted separately. These are commit contributions, not a quality score.</p>
+        <dl class="facts">
+            <div><dt>Owner</dt><dd>
+                @if($contributorView['owner'])
+                    <a href="{{ route('account', $contributorView['owner']->id) }}">{{ $contributorView['owner']->login }}</a>
+                    ({{ $contributorView['owner']->account_type ?: 'account' }})
+                @else
+                    {{ $project->owner }}
+                @endif
+            </dd></div>
+            <div><dt>Original creator</dt><dd>
+                @if($contributorView['creator'])
+                    <a href="{{ route('account', $contributorView['creator']->id) }}">{{ $contributorView['creator']->login }}</a>
+                @else
+                    Unknown
+                @endif
+            </dd></div>
+            <div><dt>Anonymous remainder</dt><dd>{{ $contributorView['anonymous_remainder'] ?? '—' }}</dd></div>
+            <div><dt>Coverage</dt><dd>{{ $project->contributorCoverageLabel() }}</dd></div>
+        </dl>
+        @if($contributorView['never_collected'] || $contributorView['contributors']->isEmpty())
+            <p class="empty">{{ $project->contributorCoverageLabel() }}</p>
+        @else
+            <table class="sortable-table">
+                <caption>Commit contributors observed on {{ $contributorView['observed_on'] }}</caption>
+                <thead><tr>
+                    <th data-sort-type="text">Account</th>
+                    <th data-sort-type="text">Type</th>
+                    <th data-sort-type="number">Commits</th>
+                </tr></thead>
+                <tbody>
+                @foreach($contributorView['contributors'] as $row)
+                    <tr>
+                        <td>
+                            @if($row->account)
+                                <a href="{{ route('account', $row->account->id) }}">{{ $row->account->login }}</a>
+                            @else
+                                Unknown account
+                            @endif
+                        </td>
+                        <td>{{ $row->account?->account_type ?: '—' }}</td>
+                        <td class="tabular" data-sort-value="{{ $row->contributions }}">{{ $row->contributions }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        @endif
     </section>
 
     <section class="panel">

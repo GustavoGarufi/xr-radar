@@ -23,6 +23,7 @@ class CollectionPriority
         'releases' => ['success' => 'last_release_success_at', 'rotate' => 'last_release_check_at'],
         'languages' => ['success' => 'last_language_success_at', 'rotate' => 'last_language_check_at'],
         'issues' => ['success' => 'last_issue_success_at', 'rotate' => 'last_issue_check_at'],
+        'contributors' => ['success' => 'last_contributor_success_at', 'rotate' => 'last_contributor_check_at'],
     ];
 
     /**
@@ -174,7 +175,7 @@ class CollectionPriority
     {
         $shares = [];
         foreach (self::TIERS as $tier) {
-            $shares[$tier] = $domain === 'issues'
+            $shares[$tier] = in_array($domain, ['issues', 'contributors'], true)
                 ? (int) $settings['tiers'][$tier]['issue_share']
                 : (int) $settings['tiers'][$tier]['share'];
         }

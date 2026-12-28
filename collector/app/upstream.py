@@ -97,6 +97,50 @@ class FixtureTransport:
         name = "webxr-changed.html" if self.settings.fixture_scenario == "webxr_changed" else self.settings.webxr_fixture
         return (self.root / name).read_text(encoding="utf-8")
 
+    def contributors(self, external_id: str, page: int, per_page: int) -> UpstreamResult:
+        self._maybe_fail()
+        if self.settings.fixture_scenario == "contributors_unavailable":
+            return UpstreamResult({"unavailable": True}, remaining=4987, reset_at=utcnow() + timedelta(hours=1), status_code=200)
+        if self.settings.fixture_scenario == "contributors_computing":
+            return UpstreamResult([], remaining=4987, reset_at=utcnow() + timedelta(hours=1), status_code=202)
+        catalog = json.loads((self.root / "github-contributors.json").read_text())
+        rows = catalog.get(str(external_id), [])
+        if rows == [] and str(external_id) == "91014":
+            return UpstreamResult([], remaining=4987, reset_at=utcnow() + timedelta(hours=1), status_code=204)
+        start = (page - 1) * per_page
+        page_rows = rows[start : start + per_page]
+        return UpstreamResult(
+            page_rows,
+            remaining=4987,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=start + per_page < len(rows),
+        )
+
+    def account(self, account_external_id: str) -> UpstreamResult:
+        self._maybe_fail()
+        for item in self._all_repositories():
+            owner = item.get("owner") if isinstance(item.get("owner"), dict) else {}
+            if str(owner.get("id") or "") == str(account_external_id):
+                return UpstreamResult(owner, remaining=4986, reset_at=utcnow() + timedelta(hours=1))
+        contributors = json.loads((self.root / "github-contributors.json").read_text())
+        for rows in contributors.values():
+            for row in rows:
+                if str(row.get("id") or "") == str(account_external_id):
+                    return UpstreamResult(row, remaining=4986, reset_at=utcnow() + timedelta(hours=1))
+        raise CollectorError("not_found", "GitHub did not return this account.", status_code=404, retryable=False)
+
+    def account_repositories(self, login: str, page: int, per_page: int) -> UpstreamResult:
+        self._maybe_fail()
+        items = [item for item in self._all_repositories() if (item.get("owner") or {}).get("login") == login]
+        start = (page - 1) * per_page
+        page_items = items[start : start + per_page]
+        return UpstreamResult(
+            page_items,
+            remaining=4985,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=start + per_page < len(items),
+        )
+
     def search_issues(self, query: str) -> UpstreamResult:
         self._maybe_fail("search")
         if self.settings.fixture_scenario == "incomplete_issues":
@@ -170,7 +214,13 @@ class FixtureTransport:
                 payload = dict(payload)
                 payload["full_name"] = "signal-yard/xr-hud"
                 payload["name"] = "xr-hud"
-                payload["owner"] = {"login": "signal-yard", "id": 1}
+                payload["owner"] = {
+                    "login": "signal-yard",
+                    "id": 92009,
+                    "type": "Organization",
+                    "html_url": "https://github.com/signal-yard",
+                    "avatar_url": "https://avatars.githubusercontent.com/u/92009?v=4",
+                }
                 payload["html_url"] = "https://github.com/signal-yard/xr-hud"
         return payload
 
@@ -215,6 +265,19 @@ class LiveTransport:
     def search_issues(self, query: str) -> UpstreamResult:
         return self._github("/search/issues", {"q": query, "per_page": 1})
 
+    def contributors(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
+        return self._github(
+            f"/repos/{full_name}/contributors",
+            {"per_page": per_page, "page": page, "anon": "true"},
+            allow_empty=True,
+        )
+
+    def account(self, account_external_id: str) -> UpstreamResult:
+        return self._github(f"/user/{account_external_id}")
+
+    def account_repositories(self, login: str, page: int, per_page: int) -> UpstreamResult:
+        return self._github(f"/users/{login}/repos", {"per_page": per_page, "page": page, "type": "owner"})
+
     def webxr_html(self) -> str:
         if not self.settings.webxr_live_enabled:
             raise CollectorError(
@@ -248,7 +311,7 @@ class LiveTransport:
             raise CollectorError("upstream_unavailable", "The WebXR source exceeded the size limit.", status_code=502, retryable=False)
         return response.text
 
-    def _github(self, path: str, params: dict[str, Any] | None = None) -> UpstreamResult:
+    def _github(self, path: str, params: dict[str, Any] | None = None, allow_empty: bool = False) -> UpstreamResult:
         cache_key = _cache_key(path, params)
         cached = self._conditional.get(cache_key)
         headers = {
@@ -303,6 +366,13 @@ class LiveTransport:
             )
         if response.status_code == 404:
             raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        if allow_empty and response.status_code in {202, 204}:
+            return UpstreamResult(
+                [] if response.status_code == 204 else None,
+                remaining=remaining,
+                reset_at=reset_at,
+                status_code=response.status_code,
+            )
         if response.status_code >= 500:
             raise CollectorError("upstream_unavailable", "GitHub is unavailable.", status_code=502, retryable=True)
         if response.status_code == 304:

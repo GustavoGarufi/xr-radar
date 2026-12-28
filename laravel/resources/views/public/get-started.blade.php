@@ -9,13 +9,13 @@
 
     <section class="panel">
         <h2>What this catalog is</h2>
-        <p>Use XR Radar to find public XR projects, see whether they are moving, and inspect the observations behind the numbers. The catalog is the observed set of accepted public XR repositories. Discovery still has gaps: GitHub search is capped, some repositories lack XR topic tags, and creator-driven sources wait for account identity. It is not a complete census of XR software.</p>
+        <p>Use XR Radar to find public XR projects, see whether they are moving, and inspect the observations behind the numbers. The catalog is the observed set of accepted public XR repositories. Discovery still has gaps: GitHub search is capped, some repositories lack XR topic tags, and creator or contributor leads still need XR relevance evidence. It is not a complete census of XR software.</p>
         <ul class="get-started-notes">
             <li>Counts come from stored GitHub metadata. XR Radar does not run project code.</li>
             <li>A project can belong to more than one category, topic, or language. Totals count unique projects unless a table says otherwise.</li>
             <li>The public directory shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of that view. Visibility is never used to infer a license.</li>
             <li>Maintenance signals such as recent pushes, stars, forks, and open issues are not a quality score.</li>
-            <li>Star and Watch stay in this browser. They are not GitHub stars or watches, and they do not need a GitHub login.</li>
+            <li>Star, Watch, and creator Follow stay in this browser. Follow is keyed by a durable account ID. They are not GitHub stars, watches, or follows, and they do not need a GitHub login.</li>
         </ul>
     </section>
 
@@ -53,7 +53,17 @@
                     <li>Language mix uses stored GitHub language byte counts. Percentages are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.</li>
                     <li>Stars and forks plot stored observations for 7, 30, 90, or 365 days. Gaps stay visible and are not filled. The observation table lists the same history, with missing values shown as gap.</li>
                     <li>Observed releases list published releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.</li>
+                    <li>The owner account links to a public account page when a durable GitHub account ID is stored. Original creator stays unknown unless it can be established. The maintainer list shows the owner and commit contributors only.</li>
+                    <li>Contributor lists disclose GitHub’s cache delay and any anonymous remainder. Empty or unavailable lists stay empty with a coverage reason. Commit counts are not a quality score.</li>
                     <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
+                </ul>
+            </li>
+            <li>
+                Open an account page from a project owner or contributor link.
+                <ul>
+                    <li>The account page lists publicly visible owned repositories and stored commit contributions.</li>
+                    <li>A renamed login keeps the same account ID. The same owner on two catalog repositories is one account.</li>
+                    <li>Follow stores that account ID in this browser. Follow is unavailable until an account ID exists.</li>
                 </ul>
             </li>
             <li>
@@ -61,6 +71,7 @@
                 <ul>
                     <li>Star marks a project you want to remember.</li>
                     <li>Watch marks a project you want to keep an eye on.</li>
+                    <li>Follow marks a creator or organization account you want to remember.</li>
                     <li>Those actions stay in this browser’s storage. Clearing site data removes the shortlist. They do not change GitHub, and they are not shared with other browsers or devices.</li>
                 </ul>
             </li>
@@ -81,7 +92,8 @@
     <section class="panel">
         <h2>How to read the numbers</h2>
         <ul class="get-started-notes">
-            <li>The catalog is the observed set of accepted public XR repositories, not a complete XR census. Remaining discovery gaps include GitHub’s 1,000-result search cap, repositories that never matched a configured query, and creator or contributor sources that are not enabled yet.</li>
+            <li>The catalog is the observed set of accepted public XR repositories, not a complete XR census. Remaining discovery gaps include GitHub’s 1,000-result search cap and repositories that never matched a configured query. Creator and contributor discovery still require XR relevance evidence. A follow or a prior contribution is a lead, not automatic catalog membership.</li>
+            <li>Contributor statistics can be a few hours old. Anonymous authors stay separate from identified accounts. Missing contributor lists stay empty with a coverage reason.</li>
             <li>Missing values stay blank, show as a dash, or appear as a gap. They are not filled in as zero.</li>
             <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>
             <li>Release, language, and issue freshness use their own success timestamps. A project can be fresh for metadata and still waiting on languages, releases, or issue counts.</li>

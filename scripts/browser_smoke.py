@@ -78,10 +78,30 @@ def main() -> int:
     directory = fetch("/projects")
     if "Projects" not in directory and "directory" not in directory.lower():
         raise SystemExit("Directory did not render")
+    if "Follow" not in started and "creator Follow" not in started:
+        raise SystemExit("Get started is missing creator follow help")
+    project_html = ""
+    try:
+        import json
+        import urllib.request as request
+        payload = json.loads(request.urlopen(BASE + "/api/v1/projects?per_page=1", timeout=20).read().decode("utf-8"))
+        first = (payload.get("data") or [None])[0]
+        if first and first.get("id"):
+            project_html = fetch("/projects/" + str(first["id"]))
+            if "Maintainers and commit contributors" not in project_html:
+                raise SystemExit("Project page is missing the contributor list")
+            if first.get("owner_account_id"):
+                account_html = fetch("/accounts/" + str(first["owner_account_id"]))
+                if "Owned repositories" not in account_html:
+                    raise SystemExit("Account page did not render")
+    except SystemExit:
+        raise
+    except Exception as exc:
+        raise SystemExit("Account or project smoke failed: " + str(exc))
     login = chrome_dump("/admin/login")
     if "Sign in" not in login and "Login" not in login and "email" not in login.lower():
         raise SystemExit("Admin login page did not render")
-    print("Browser smoke checks passed for overview, directory and admin login.")
+    print("Browser smoke checks passed for overview, directory, project, account and admin login.")
     return 0
 
 

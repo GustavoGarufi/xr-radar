@@ -23,14 +23,15 @@
 - Added configurable priority tiers, reserved run shares, general-catalog rotation, and archived last-good preservation. Followed projects stay empty until Milestone 4. Per-run limits remain. No catalog-size ceiling.
 - Expanded discovery with a candidate queue, relevance evidence, rejection reasons, keyword/technology/recent/date-partition/untagged/curated sources, and public copy for the observed accepted catalog. Creator and contributor sources stay unimplemented until Milestone 4.
 - Added Filament collection controls and an operations dashboard. Operators can pause collection and change intervals, tiers, per-domain limits and core/search budgets without a code edit.
+- Persisted durable GitHub accounts, owner IDs, contributor snapshots, public account pages, and local creator follows. Creator and contributor discovery still require XR relevance.
 
 ## Outstanding
 
-- People tables and issue/PR history.
+- Issue/PR history.
 
 ## Current operating facts
 
-- The six collector operations are search, repository, languages, releases, issues and WebXR.
+- Collector operations are search, repository, languages, releases, issues, contributors, account-repositories and WebXR.
 - `/v1/issues` resolves the repository by GitHub ID, then searches the current `full_name`.
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.

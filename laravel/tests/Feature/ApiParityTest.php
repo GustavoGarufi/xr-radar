@@ -269,7 +269,7 @@ class ApiParityTest extends TestCase
 
         $this->get('/get-started')
             ->assertOk()
-            ->assertSee('Star and Watch stay in this browser')
+            ->assertSee('Star, Watch, and creator Follow stay in this browser')
             ->assertSee('Clearing site data removes the shortlist.')
             ->assertDontSee('Open the API');
         $this->get('/projects/'.$this->project('help-target', '5303')->id)

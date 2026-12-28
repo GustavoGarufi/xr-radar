@@ -16,6 +16,7 @@ class DomainSchedule
         'releases' => 'releases',
         'languages' => 'languages',
         'issues' => 'issues',
+        'contributors' => 'contributors',
         'webxr' => 'webxr',
     ];
 

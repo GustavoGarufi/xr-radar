@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\GithubAccount;
 use App\Models\Observation;
 use App\Models\Project;
+use App\Models\RepositoryContributor;
 use App\Models\ProjectLanguage;
 use App\Models\Release;
 use App\Models\SourceSnapshot;
@@ -162,7 +164,89 @@ class CatalogQuery
 
     public function project(int $id): Project
     {
-        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages'])->findOrFail($id);
+        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages', 'ownerAccount', 'creatorAccount'])->findOrFail($id);
+    }
+
+    public function account(int $id): GithubAccount
+    {
+        $account = GithubAccount::query()->withPublicCatalogPresence()->findOrFail($id);
+
+        return $account;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function projectContributors(Project $project): array
+    {
+        $project->loadMissing(['ownerAccount', 'creatorAccount']);
+        $latestDay = RepositoryContributor::query()
+            ->where('project_id', $project->id)
+            ->max('observed_on');
+        $latestDate = $latestDay ? CarbonImmutable::parse($latestDay)->toDateString() : null;
+        $rows = collect();
+        if ($latestDate) {
+            $rows = RepositoryContributor::query()
+                ->with('account')
+                ->where('project_id', $project->id)
+                ->whereDate('observed_on', $latestDate)
+                ->orderByDesc('contributions')
+                ->orderBy('id')
+                ->get();
+        }
+
+        return [
+            'project' => $project,
+            'owner' => $project->ownerAccount,
+            'creator' => $project->creatorAccount,
+            'creator_established' => $project->creator_account_id !== null,
+            'observed_on' => $latestDate,
+            'contributors' => $rows,
+            'anonymous_remainder' => $project->anonymous_contributor_remainder,
+            'coverage_reason' => $project->contributor_coverage_reason,
+            'incomplete' => (bool) $project->contributor_list_incomplete,
+            'never_collected' => $project->contributorsNeverCollected(),
+            'stale' => $project->contributorsAreStale(),
+            'last_success_at' => $project->last_contributor_success_at,
+            'cache_delay' => 'GitHub contributor statistics can be a few hours old.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function accountProfile(GithubAccount $account): array
+    {
+        $owned = $account->ownedProjects()->publiclyVisible()->orderBy('full_name')->get();
+        $latest = RepositoryContributor::query()
+            ->selectRaw('project_id, max(observed_on) as observed_on')
+            ->where('account_id', $account->id)
+            ->groupBy('project_id');
+        $visibleIds = Project::query()->publiclyVisible()->pluck('id');
+        $latestByProject = RepositoryContributor::query()
+            ->whereIn('project_id', $visibleIds)
+            ->selectRaw('project_id, max(observed_on) as latest_on')
+            ->groupBy('project_id')
+            ->pluck('latest_on', 'project_id');
+        $contributed = RepositoryContributor::query()
+            ->with('project')
+            ->where('account_id', $account->id)
+            ->whereIn('project_id', $visibleIds)
+            ->orderByDesc('contributions')
+            ->get()
+            ->filter(function (RepositoryContributor $row) use ($latestByProject) {
+                $latestDay = $latestByProject[$row->project_id] ?? null;
+
+                return $latestDay && $row->observed_on->toDateString() === CarbonImmutable::parse($latestDay)->toDateString();
+            })
+            ->values();
+
+        return [
+            'account' => $account,
+            'owned' => $owned,
+            'contributed' => $contributed,
+            'maintainers_note' => 'This view lists repository ownership and commit contributions only. It is not a quality score.',
+        ];
     }
 
     public function trending(): Collection

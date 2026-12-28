@@ -9,6 +9,8 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::get('/projects/{id}', [V1Controller::class, 'project'])->whereNumber('id');
     Route::get('/projects/{id}/observations', [V1Controller::class, 'observations'])->whereNumber('id');
     Route::get('/projects/{id}/releases', [V1Controller::class, 'releases'])->whereNumber('id');
+    Route::get('/projects/{id}/contributors', [V1Controller::class, 'contributors'])->whereNumber('id');
+    Route::get('/accounts/{id}', [V1Controller::class, 'account'])->whereNumber('id');
     Route::get('/trending', [V1Controller::class, 'trending']);
     Route::get('/categories', [V1Controller::class, 'categories']);
     Route::get('/aggregations', [V1Controller::class, 'aggregations']);

@@ -12,6 +12,10 @@ from app.errors import (
 )
 from app.schemas import (
     HealthResponse,
+    AccountRepositoriesRequest,
+    AccountRepositoriesResponse,
+    ContributorsRequest,
+    ContributorsResponse,
     IssuesRequest,
     IssuesResponse,
     LanguagesRequest,
@@ -120,6 +124,29 @@ def releases(payload: ReleasesRequest, collector: CollectorService = Depends(ser
 def issues(payload: IssuesRequest, collector: CollectorService = Depends(service)) -> IssuesResponse:
     try:
         return collector.issues(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/contributors", response_model=ContributorsResponse, dependencies=[Depends(require_token)])
+def contributors(payload: ContributorsRequest, collector: CollectorService = Depends(service)) -> ContributorsResponse:
+    try:
+        return collector.contributors(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/account-repositories", response_model=AccountRepositoriesResponse, dependencies=[Depends(require_token)])
+def account_repositories(
+    payload: AccountRepositoriesRequest,
+    collector: CollectorService = Depends(service),
+) -> AccountRepositoriesResponse:
+    try:
+        return collector.account_repositories(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)
