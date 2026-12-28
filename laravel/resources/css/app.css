@@ -538,6 +538,16 @@ html[data-theme="dark"] .pager .pager-btn.is-current {
     width: 100% !important;
     height: auto !important;
 }
+.trend-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1rem 0;
+}
+.trend-card h3 {
+    margin: 0;
+    font-size: 1rem;
+}
 .language-mix table {
     width: 100%;
     table-layout: auto;

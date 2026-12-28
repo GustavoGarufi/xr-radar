@@ -25,10 +25,11 @@
 - Added Filament collection controls and an operations dashboard. Operators can pause collection and change intervals, tiers, per-domain limits and core/search budgets without a code edit.
 - Persisted durable GitHub accounts, owner IDs, contributor snapshots, public account pages, and local creator follows. Creator and contributor discovery still require XR relevance.
 - Collected issue and pull request history from GitHub list endpoints, stored distinct reporter, closer, author, merger and reviewer roles, sampled reviews, community profile snapshots, contribution opportunities from GitHub labels, project health signals, and participation counters. Search stays a cheap sampled open-count job. Directory search matches name, owner and description without regard to letter case.
+- Added shared-owner and shared-contributor relationships, stored-fact comparison, and daily language and category trend series. Shared owners and shared commit contributors stay labeled separately. Comparison refuses unpublished IDs. Missing observation days stay gaps.
 
 ## Outstanding
 
-- Shared-contributor relationships, repository comparison, and technology trend series.
+- Local library, saved searches, activity feeds, and documented compatibility facts.
 
 ## Current operating facts
 

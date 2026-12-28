@@ -34,6 +34,7 @@
                 <a href="{{ route('overview') }}" @if(request()->routeIs('overview')) aria-current="page" @endif>Overview</a>
                 <a href="{{ route('directory') }}" @if(request()->routeIs('directory')) aria-current="page" @endif>Directory</a>
                 <a href="{{ route('aggregations') }}" @if(request()->routeIs('aggregations')) aria-current="page" @endif>Aggregations</a>
+                <a href="{{ route('compare') }}" @if(request()->routeIs('compare')) aria-current="page" @endif>Compare</a>
                 <a href="{{ route('get-started') }}" @if(request()->routeIs('get-started')) aria-current="page" @endif>Get started</a>
                 <a href="/admin">Admin</a>
                 <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode">

@@ -10,7 +10,7 @@
         <h2>Coverage</h2>
         @include('public.partials.info-tip', [
             'label' => 'About aggregation coverage',
-            'text' => 'These counts use the public catalog only. Language breakdowns are projects with a stored GitHub language byte list. Until that list is collected, tables fall back to the stored primary language. The same figures are available at /api/v1/aggregations.',
+            'text' => 'These counts use the public catalog only. Language breakdowns are projects with a stored GitHub language byte list. Until that list is collected, tables fall back to the stored primary language. Dated language and category series use stored daily observations and leave missing days as gaps. The same figures are available at /api/v1/aggregations, /api/v1/aggregations/languages, and /api/v1/aggregations/categories.',
         ])
     </div>
     <section class="metrics" aria-label="Aggregation coverage">
@@ -121,6 +121,20 @@
             </table>
         </div>
     </section>
+
+    @include('public.partials.trend-series', [
+        'title' => 'Language trends',
+        'prefix' => 'language',
+        'trends' => $languageTrends,
+        'help' => 'Language trend charts use daily catalog_language_observations built from stored language snapshots. A project with several languages increments each language once. Days with no language snapshot stay gaps. Absolute growth, proportional share, newly created cohort, and activity inside a consistent historical cohort are separate series. Charts describe the observed catalog. /api/v1/aggregations/languages returns the same contributing-project counts.',
+    ])
+
+    @include('public.partials.trend-series', [
+        'title' => 'Category trends',
+        'prefix' => 'category',
+        'trends' => $categoryTrends,
+        'help' => 'Category trend charts use daily catalog_category_observations. Category totals can overlap, matching overview copy. Missing days stay gaps. Absolute growth, proportional share, newly created cohort, and activity inside a consistent historical cohort are separate series. Charts describe the observed catalog. /api/v1/aggregations/categories returns the same contributing-project counts.',
+    ])
 
     <section class="panel">
         <div class="surface-head">

@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, and Aggregations. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, Aggregations, and Compare. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
@@ -58,6 +58,7 @@
                     <li>Issue and pull request tabs list stored GitHub history. Pull requests are never stored as issues. Coverage and the last since cursor are shown. A capped sync stays incomplete.</li>
                     <li>Contribution opportunities are open issues with published GitHub labels such as good first issue or help wanted.</li>
                     <li>The health tab lists archive state, push recency, community files, issue age, and responsiveness separately. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected.</li>
+                    <li>Related through shared owners lists other visible projects with the same owner account. Related through shared contributors lists visible projects that share a stored commit contributor. Those relationships are labeled separately. Incomplete contributor coverage is marked. Hidden, private, and unrecognized-license projects never appear.</li>
                     <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
                 </ul>
             </li>
@@ -66,6 +67,7 @@
                 <ul>
                     <li>The account page lists publicly visible owned repositories, stored commit contributions, and participation counters from stored roles. Missing coverage stays blank. These are not a quality ranking.</li>
                     <li>A renamed login keeps the same account ID. The same owner on two catalog repositories is one account.</li>
+                    <li>The repository graph is a table of owned repositories and commit contributions. Shared owners and commit contributors stay labeled separately. It is not a follower graph.</li>
                     <li>Follow stores that account ID in this browser. Follow is unavailable until an account ID exists.</li>
                 </ul>
             </li>
@@ -87,6 +89,14 @@
                     <li>Most-starred projects lists the ten most-starred public projects with languages, license, stars, and forks.</li>
                     <li>Language and license pairs count how often a language appears with a recognized license. A project can contribute to more than one pair.</li>
                     <li>Until a language byte list is collected, language tables fall back to the stored primary language.</li>
+                    <li>Language and category trend charts keep four separate series: absolute growth, proportional share, newly created cohort, and activity inside a consistent historical cohort. Missing days stay gaps. The charts describe the observed catalog.</li>
+                </ul>
+            </li>
+            <li>
+                <a href="{{ route('compare') }}">Compare projects</a> with stored facts.
+                <ul>
+                    <li>Enter up to four catalog project IDs. Comparison uses stored facts only and makes no GitHub request.</li>
+                    <li>Missing metrics stay blank. Hidden, private, unrecognized-license, and unknown IDs are refused.</li>
                 </ul>
             </li>
         </ol>

@@ -64,6 +64,37 @@
 
     <section class="panel">
         <div class="surface-head">
+            <h2>Repository graph</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About the repository graph',
+                'text' => 'This table lists publicly visible owned repositories and stored commit contributions. Shared owners and commit contributors stay labeled separately. Hidden, private, and unrecognized-license projects never appear. It is not a follower graph. /api/v1/accounts/{id}/repositories returns the same rows.',
+            ])
+        </div>
+        <p class="hint">{{ $repositoryGraph['sample_note'] }}</p>
+        <table class="sortable-table">
+            <caption>Owned repositories and commit contributions</caption>
+            <thead><tr>
+                <th data-sort-type="text">Project</th>
+                <th data-sort-type="text">Relationship</th>
+                <th data-sort-type="number">Commits</th>
+            </tr></thead>
+            <tbody>
+            @forelse($repositoryGraph['repositories'] as $row)
+                <tr>
+                    <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                    <td>{{ $row['role_label'] }}</td>
+                    <td class="tabular" data-sort-value="{{ $row['contributions'] ?? '' }}">{{ $row['contributions'] ?? '—' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="3">No publicly visible repositories are stored for this account.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        {{ $repositoryGraph['repositories']->onEachSide(1)->links('public.pagination') }}
+    </section>
+
+    <section class="panel">
+        <div class="surface-head">
             <h2>Participation</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About participation',

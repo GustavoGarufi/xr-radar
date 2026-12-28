@@ -23,6 +23,8 @@ Each domain keeps independent freshness, retry, and next-due state in `collectio
 | `contributors` | `contributors` | 180 minutes | core identity lookup plus contributor pages |
 | `webxr` | `webxr` | 1440 minutes | none of the GitHub budgets |
 
+`radar:observe-catalog` records daily `catalog_language_observations` from stored language snapshots and `catalog_category_observations` from current category membership. Days with no language snapshot stay gaps. The scheduler runs `radar:observe-catalog --history` at 05:30 UTC. Refresh and language runs also rewrite that UTC day's catalog observations after they finish.
+
 A completed batch in one domain does not mark another domain fresh. Failed or partial runs keep last-good catalog data, record retry state on that domain, and become due again after a conservative backoff. Occurrence keys are interval stamps such as `schedule:refresh:initial`, not one key per UTC day.
 
 Pause one domain with `php artisan radar:pause metadata`, or pause and resume from Filament **Operations**. Other domains keep dispatching unless the operator pauses all collection. Resume with `php artisan radar:resume metadata` or the matching Filament action. Discovery settings `schedule=manual` or `enabled=false` skip scheduled discovery only. Manual Filament and `radar:collect` runs still work while a domain is paused.

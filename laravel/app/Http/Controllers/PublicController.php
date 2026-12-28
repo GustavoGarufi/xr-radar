@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\CatalogAnalytics;
 use App\Services\CatalogQuery;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PublicController extends Controller
 {
-    public function __construct(private CatalogQuery $catalog) {}
+    public function __construct(
+        private CatalogQuery $catalog,
+        private CatalogAnalytics $analytics,
+    ) {}
 
     public function overview(): View
     {
@@ -48,7 +52,19 @@ class PublicController extends Controller
 
     public function aggregations(): View
     {
-        return view('public.aggregations', $this->catalog->aggregations());
+        return view('public.aggregations', [
+            ...$this->catalog->aggregations(),
+            'languageTrends' => $this->analytics->languageTrends(),
+            'categoryTrends' => $this->analytics->categoryTrends(),
+        ]);
+    }
+
+    public function compare(Request $request): View
+    {
+        $ids = $this->parseCompareIds($request->query('ids'));
+        $comparison = $this->analytics->compare($ids);
+
+        return view('public.compare', $comparison);
     }
 
     public function project(int $id): View
@@ -122,6 +138,11 @@ class PublicController extends Controller
             'pullView' => $this->catalog->projectPulls($project),
             'opportunityView' => $this->catalog->projectOpportunities($project),
             'healthView' => $this->catalog->projectHealth($project),
+            'relatedView' => $this->analytics->relatedProjects(
+                $project,
+                max(1, (int) request('related_page', 1)),
+                20,
+            ),
         ]);
     }
 
@@ -129,7 +150,28 @@ class PublicController extends Controller
     {
         $account = $this->catalog->account($id);
 
-        return view('public.account', $this->catalog->accountProfile($account));
+        return view('public.account', [
+            ...$this->catalog->accountProfile($account),
+            'repositoryGraph' => $this->analytics->accountRepositories(
+                $account,
+                max(1, (int) request('page', 1)),
+                20,
+            ),
+        ]);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function parseCompareIds(mixed $raw): array
+    {
+        if (is_array($raw)) {
+            $parts = $raw;
+        } else {
+            $parts = preg_split('/[,\s]+/', (string) $raw) ?: [];
+        }
+
+        return array_values(array_filter(array_map('intval', $parts), fn (int $id) => $id > 0));
     }
 
     private function languageShareBaseline($languageHistory, ?string $currentDate): ?array

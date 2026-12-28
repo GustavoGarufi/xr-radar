@@ -431,6 +431,43 @@ if (languageEl && languageCanvas) {
     });
 }
 
+const trendColors = ['#0f5f5c', '#c46b2c', '#3d5a80', '#7a4e2d', '#4f6f52', '#8c3a4a'];
+const drawTrendChart = (prefix, key) => {
+    const dataEl = document.getElementById(`${prefix}-${key}-data`);
+    const canvas = document.getElementById(`${prefix}-${key}-chart`);
+    if (! dataEl || ! canvas) {
+        return;
+    }
+    const rows = JSON.parse(dataEl.textContent);
+    const days = [...new Set(rows.map((row) => row.observed_on))];
+    const totals = {};
+    rows.forEach((row) => {
+        totals[row.name] = (totals[row.name] || 0) + Number(row.project_count || 0);
+    });
+    const names = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b)).slice(0, 6);
+    new Chart(canvas, {
+        type: 'line',
+        data: {
+            labels: days,
+            datasets: names.map((name, index) => ({
+                label: name,
+                data: days.map((day) => {
+                    const match = rows.find((row) => row.observed_on === day && row.name === name);
+                    return match ? match.value : null;
+                }),
+                borderColor: trendColors[index % trendColors.length],
+                spanGaps: false,
+            })),
+        },
+        options: { plugins: { legend: { position: 'bottom' } } },
+    });
+};
+['language', 'category'].forEach((prefix) => {
+    ['absolute_growth', 'proportional_share', 'newly_created_cohort', 'historical_cohort'].forEach((key) => {
+        drawTrendChart(prefix, key);
+    });
+});
+
 const projectEl = document.getElementById('project-data');
 const projectCanvas = document.getElementById('project-chart');
 if (projectEl && projectCanvas) {

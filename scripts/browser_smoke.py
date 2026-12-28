@@ -78,6 +78,14 @@ def main() -> int:
     directory = fetch("/projects")
     if "Projects" not in directory and "directory" not in directory.lower():
         raise SystemExit("Directory did not render")
+    aggregations = fetch("/aggregations")
+    if "Language trends" not in aggregations or "Category trends" not in aggregations:
+        raise SystemExit("Aggregations is missing trend series")
+    if "Absolute growth" not in aggregations or "Proportional share" not in aggregations:
+        raise SystemExit("Aggregations is missing separate trend series")
+    compare = fetch("/compare")
+    if "Compare" not in compare or "Project IDs" not in compare:
+        raise SystemExit("Compare page did not render")
     if "Follow" not in started and "creator Follow" not in started:
         raise SystemExit("Get started is missing creator follow help")
     project_html = ""
@@ -90,6 +98,11 @@ def main() -> int:
             project_html = fetch("/projects/" + str(first["id"]))
             if "Maintainers and commit contributors" not in project_html:
                 raise SystemExit("Project page is missing the contributor list")
+            if "Related through shared owners" not in project_html or "Related through shared contributors" not in project_html:
+                raise SystemExit("Project page is missing related edges")
+            compare_html = fetch("/compare?ids=" + str(first["id"]))
+            if first.get("full_name") and first["full_name"] not in compare_html:
+                raise SystemExit("Compare page did not show the visible project")
             issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
             if "Contribution opportunities" not in issues_html:
                 raise SystemExit("Project issues tab did not render")
@@ -112,7 +125,7 @@ def main() -> int:
     login = chrome_dump("/admin/login")
     if "Sign in" not in login and "Login" not in login and "email" not in login.lower():
         raise SystemExit("Admin login page did not render")
-    print("Browser smoke checks passed for overview, directory, project tabs, account and admin login.")
+    print("Browser smoke checks passed for overview, directory, related, compare, aggregations, project tabs, account and admin login.")
     return 0
 
 

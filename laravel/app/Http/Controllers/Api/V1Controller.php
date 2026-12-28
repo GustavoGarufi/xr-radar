@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\GithubAccount;
+use App\Services\CatalogAnalytics;
 use App\Services\CatalogQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -11,7 +12,10 @@ use Illuminate\Http\Request;
 
 class V1Controller extends Controller
 {
-    public function __construct(private CatalogQuery $catalog) {}
+    public function __construct(
+        private CatalogQuery $catalog,
+        private CatalogAnalytics $analytics,
+    ) {}
 
     public function overview(): JsonResponse
     {
@@ -323,9 +327,68 @@ class V1Controller extends Controller
         return $payload;
     }
 
+    public function related(Request $request, int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $page = max(1, (int) $request->integer('page', 1));
+        $perPage = min(100, max(1, (int) $request->integer('per_page', 20)));
+        $view = $this->analytics->relatedProjects($project, $page, $perPage);
+
+        return response()->json([
+            'data' => [
+                'project_id' => $project->id,
+                'shared_owners' => $view['shared_owners']->items(),
+                'shared_contributors' => $view['shared_contributors']->items(),
+                'source_contributor_incomplete' => $view['source_contributor_incomplete'],
+                'source_contributor_never_collected' => $view['source_contributor_never_collected'],
+                'sample_note' => $view['sample_note'],
+            ],
+            'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'shared_owners_total' => $view['shared_owners']->total(),
+                'shared_contributors_total' => $view['shared_contributors']->total(),
+            ],
+        ]);
+    }
+
+    public function compare(Request $request): JsonResponse
+    {
+        $raw = $request->query('ids', '');
+        $parts = is_array($raw) ? $raw : (preg_split('/[,\s]+/', (string) $raw) ?: []);
+        $ids = array_values(array_filter(array_map('intval', $parts), fn (int $id) => $id > 0));
+        $comparison = $this->analytics->compare($ids);
+
+        return response()->json([
+            'data' => $comparison['projects'],
+            'limit' => $comparison['limit'],
+            'sample_note' => $comparison['sample_note'] ?? 'Comparison uses stored catalog facts only. Missing metrics stay blank. Unpublished IDs are refused.',
+        ]);
+    }
+
+    public function accountRepositories(Request $request, int $id): JsonResponse
+    {
+        $account = $this->catalog->account($id);
+        $page = max(1, (int) $request->integer('page', 1));
+        $perPage = min(100, max(1, (int) $request->integer('per_page', 20)));
+        $view = $this->analytics->accountRepositories($account, $page, $perPage);
+
+        return response()->json([
+            'data' => $view['repositories']->items(),
+            'sample_note' => $view['sample_note'],
+            'meta' => [
+                'page' => $view['repositories']->currentPage(),
+                'per_page' => $view['repositories']->perPage(),
+                'total' => $view['repositories']->total(),
+            ],
+        ]);
+    }
+
     public function aggregations(): JsonResponse
     {
         $data = $this->catalog->aggregations();
+        $languages = $this->analytics->languageTrends();
+        $categories = $this->analytics->categoryTrends();
 
         return response()->json([
             'visible_projects' => $data['visible_projects'],
@@ -334,6 +397,50 @@ class V1Controller extends Controller
             'licenses' => $data['licenses'],
             'language_license_pairs' => $data['language_license_pairs'],
             'starred' => collect($data['starred'])->map(fn ($project) => $this->projectPayload($project))->values(),
+            'language_contributing_project_count' => $languages['latest_contributing_project_count'],
+            'category_contributing_project_count' => $categories['latest_contributing_project_count'],
+            'generated_at' => radar_now()->toIso8601String(),
+        ]);
+    }
+
+    public function aggregationLanguages(): JsonResponse
+    {
+        $present = $this->catalog->aggregations();
+        $trends = $this->analytics->languageTrends();
+
+        return response()->json([
+            'visible_projects' => $present['visible_projects'],
+            'languages_with_breakdown' => $present['languages_with_breakdown'],
+            'languages' => $present['languages'],
+            'contributing_project_count' => $trends['latest_contributing_project_count'],
+            'days' => $trends['days'],
+            'missing_days_filled' => false,
+            'drawable' => $trends['drawable'],
+            'minimum_contributing_projects' => $trends['minimum_contributing_projects'],
+            'latest' => $trends['latest'],
+            'series' => $trends['series'],
+            'observed_catalog_note' => $trends['observed_catalog_note'],
+            'series_note' => $trends['series_note'],
+            'generated_at' => radar_now()->toIso8601String(),
+        ]);
+    }
+
+    public function aggregationCategories(): JsonResponse
+    {
+        $trends = $this->analytics->categoryTrends();
+
+        return response()->json([
+            'visible_projects' => $this->catalog->visible()->count(),
+            'categories' => $this->catalog->categoryBreakdown(),
+            'contributing_project_count' => $trends['latest_contributing_project_count'],
+            'days' => $trends['days'],
+            'missing_days_filled' => false,
+            'drawable' => $trends['drawable'],
+            'minimum_contributing_projects' => $trends['minimum_contributing_projects'],
+            'latest' => $trends['latest'],
+            'series' => $trends['series'],
+            'observed_catalog_note' => $trends['observed_catalog_note'],
+            'series_note' => $trends['series_note'],
             'generated_at' => radar_now()->toIso8601String(),
         ]);
     }

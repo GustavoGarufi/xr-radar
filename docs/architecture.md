@@ -34,7 +34,7 @@ The private contract covers these collection operations:
 | `POST /v1/account-repositories` | Account GitHub ID, then current login | Public repositories owned by that account |
 | `POST /v1/webxr` | Approved source URL | Publication title and date |
 
-Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `issue_history`, `pulls`, `community`, `contributors` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `/api/v1` exposes overview, projects, observations, releases, contributors, issues, pulls, opportunities, health, accounts, participation, trending, categories, aggregations, lookout and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields.
+Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `issue_history`, `pulls`, `community`, `contributors` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `radar:observe-catalog` records daily language and category observations from stored facts. `/api/v1` exposes overview, projects, observations, releases, contributors, issues, pulls, opportunities, health, related projects, compare, accounts, participation, account repositories, trending, categories, aggregations, language and category trend series, lookout and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields.
 
 ## Runtime defaults
 

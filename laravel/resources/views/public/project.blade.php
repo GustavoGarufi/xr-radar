@@ -19,6 +19,7 @@
             <p>Owner: {{ $project->owner }} · Original creator not established</p>
         @endif
         @include('public.partials.local-actions', ['project' => $project])
+        <p><a href="{{ route('compare', ['ids' => $project->id]) }}">Compare this project</a></p>
         <p class="hint">Star, watch, and creator follow are stored in this browser. Follow requires a durable account ID. GitHub login is not required.</p>
         <nav class="range project-tabs" aria-label="Project sections">
             <a href="{{ route('project', $project->id) }}" @if(($tab ?? 'overview') === 'overview') aria-current="page" @endif>Overview</a>
@@ -251,6 +252,71 @@
                 </tbody>
             </table>
         @endif
+    </section>
+
+    <section class="panel">
+        <div class="surface-head">
+            <h2>Related through shared owners</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About shared owners',
+                'text' => 'These publicly visible projects share this repository owner account ID. Shared owners are labeled separately from shared commit contributors. Hidden, private, and unrecognized-license projects never appear. /api/v1/projects/{id}/related returns the same edges.',
+            ])
+        </div>
+        <p class="hint">Shared owner means the same durable owner account. This is not a quality ranking.</p>
+        <table class="sortable-table">
+            <caption>Projects with the same owner</caption>
+            <thead><tr>
+                <th data-sort-type="text">Project</th>
+                <th data-sort-type="text">Relationship</th>
+            </tr></thead>
+            <tbody>
+            @forelse($relatedView['shared_owners'] as $row)
+                <tr>
+                    <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                    <td>{{ $row['role_label'] }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="2">No other publicly visible project shares this owner.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        {{ $relatedView['shared_owners']->onEachSide(1)->links('public.pagination') }}
+    </section>
+
+    <section class="panel">
+        <div class="surface-head">
+            <h2>Related through shared contributors</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About shared commit contributors',
+                'text' => 'These publicly visible projects share at least one stored commit contributor from the latest snapshot. Shared commit contributors are labeled separately from shared owners. A pair is marked incomplete when contributor coverage is missing, stale, or capped. No follower graph is collected. /api/v1/projects/{id}/related returns the same edges.',
+            ])
+        </div>
+        <p class="hint">{{ $relatedView['sample_note'] }}</p>
+        @if($relatedView['source_contributor_incomplete'])
+            <p class="hint">Contributor coverage for this project is incomplete. Related contributor edges stay marked incomplete.</p>
+        @endif
+        <table class="sortable-table">
+            <caption>Projects that share commit contributors</caption>
+            <thead><tr>
+                <th data-sort-type="text">Project</th>
+                <th data-sort-type="text">Relationship</th>
+                <th data-sort-type="number">Shared accounts</th>
+                <th data-sort-type="text">Coverage</th>
+            </tr></thead>
+            <tbody>
+            @forelse($relatedView['shared_contributors'] as $row)
+                <tr>
+                    <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                    <td>{{ $row['role_label'] }}</td>
+                    <td class="tabular" data-sort-value="{{ $row['shared_account_count'] }}">{{ $row['shared_account_count'] }}</td>
+                    <td>{{ $row['incomplete'] ? 'Incomplete' : 'Stored snapshot' }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="4">No publicly visible project shares a stored commit contributor with this repository.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        {{ $relatedView['shared_contributors']->onEachSide(1)->links('public.pagination') }}
     </section>
 
     @if(($tab ?? 'overview') === 'issues')

@@ -36,7 +36,8 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('Follow these steps in order')
             ->assertDontSee('>API</a>', false);
         $overview = $this->get('/')->assertOk()->getContent();
-        $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Get started</a>'));
+        $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Compare</a>'));
+        $this->assertTrue(strpos($overview, '>Compare</a>') < strpos($overview, '>Get started</a>'));
         $this->assertStringNotContainsString('>API</a>', $overview);
     }
 

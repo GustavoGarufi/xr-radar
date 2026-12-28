@@ -40,6 +40,7 @@ class CollectionService
         private CandidateQueue $candidates,
         private AccountImporter $accounts,
         private IssueHistoryImporter $issueHistory,
+        private CatalogObservationRecorder $catalogObservations,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -1286,6 +1287,9 @@ class CollectionService
         }
         $run->save();
         $this->schedule->recordRun($run);
+        if (in_array($run->job, ['refresh', 'languages'], true) && in_array($run->status, ['succeeded', 'partial'], true)) {
+            $this->catalogObservations->recordDay($run->as_of?->utc()->toDateString() ?: radar_now()->toDateString());
+        }
     }
 
     private function addUnit(CollectionRun $run, string $operation, string $target, array $payload): void
