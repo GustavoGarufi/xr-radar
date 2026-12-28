@@ -18,10 +18,10 @@
 - Documented setup, administrator provisioning, backup/restore, deployment, source policy, troubleshooting and the portfolio walkthrough.
 - Added explicit `projects.provenance` isolation, metadata freshness that ignores discovery timestamps, issue identity lookup by GitHub ID, same-day language snapshots, and `/api/v1` parity for languages, issues, aggregations, lookout and freshness.
 - Kept SQLite PHPUnit and added disposable PostgreSQL integration coverage. Tests never use the live `radar` database.
+- Started genuine historical collection for the current eligible live catalog: refresh, releases, languages, paced issues, and same-day observations. Existing history was preserved. Missing days stayed gaps.
 
 ## Outstanding
 
-- Genuine historical collection for the current eligible live catalog, still inside the current daily scheduler, bounded discovery and per-run caps.
 - Expanded continuous collection, wider discovery, people tables and issue/PR history after the foundation milestone.
 
 ## Current operating facts

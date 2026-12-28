@@ -30,7 +30,13 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('bounded topic sample')
             ->assertSee('Never refreshed is reported separately from stale')
             ->assertSee('Collected open issues exclude pull requests.')
-            ->assertSee('GitHub’s repository open-issue count includes pull requests');
+            ->assertSee('GitHub’s repository open-issue count includes pull requests')
+            ->assertSee('What this catalog is')
+            ->assertSee('Follow these steps in order')
+            ->assertDontSee('>API</a>', false);
+        $overview = $this->get('/')->assertOk()->getContent();
+        $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Get started</a>'));
+        $this->assertStringNotContainsString('>API</a>', $overview);
     }
 
     public function test_public_help_is_page_specific(): void

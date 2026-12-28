@@ -19,6 +19,8 @@ The scheduler still runs one daily job per domain:
 
 `radar:recover` runs every minute. Expanded continuous collection is not enabled. Discovery stays a bounded topic sample. Per-run caps remain: request budget 400, issue limit 150, language limit 150 unless discovery settings override languages, refresh and releases.
 
+Live historical collection for the current eligible catalog uses those same daily jobs and caps. Refresh rotates never-refreshed and oldest-success projects first. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
+
 ## Leases, budgets and recovery
 
 - Units are claimed with a database lease and attempt token.

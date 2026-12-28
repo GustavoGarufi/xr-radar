@@ -269,8 +269,9 @@ class ApiParityTest extends TestCase
 
         $this->get('/get-started')
             ->assertOk()
-            ->assertSee('language breakdowns, collected open-issue and open-bug counts, aggregations, lookout, and freshness')
-            ->assertSee('Star and Watch stay in this browser and are not in the public API.');
+            ->assertSee('Star and Watch stay in this browser')
+            ->assertSee('Clearing site data removes the shortlist.')
+            ->assertDontSee('Open the API');
         $this->get('/projects/'.$this->project('help-target', '5303')->id)
             ->assertOk()
             ->assertSee('/api/v1/projects/{id} returns the same collected issue counts.')

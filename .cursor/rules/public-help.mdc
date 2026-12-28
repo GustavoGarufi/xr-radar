@@ -7,7 +7,7 @@ alwaysApply: true
 
 XR Radar is a data catalog. New visitors need a how-to guide, and that guide must stay current as features grow.
 
-- Keep **Get started** as its own public tab and page. It explains the first path: Overview, Directory, project page, local Star/Watch, Aggregations, and the public API.
+- Keep **Get started** as its own public tab and page, after Aggregations in the navbar. It explains the first path: Overview, Directory, project page, local Star/Watch, and Aggregations.
 - Put a small **ⓘ** icon on each table, graph, metric group, list, and similar surface where an explanation makes sense.
 - Open info icons on mouse hover and keyboard focus. Support tap, and close with Escape.
 - When a public surface, metric, filter, chart, or local action changes, update that surface's info-icon copy in the same change.

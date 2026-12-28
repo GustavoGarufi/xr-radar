@@ -4,31 +4,91 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. Use this page for the first path through the site. Each table, graph, and similar surface also has a small info icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for repositories that entered through bounded topic discovery, then shows those stored facts on Overview, Directory, project pages, and Aggregations. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+    </section>
+
+    <section class="panel">
+        <h2>What this catalog is</h2>
+        <p>Use XR Radar to find public XR projects, see whether they are moving, and inspect the observations behind the numbers. The catalog is a sample of repositories that matched enabled GitHub topics. It is not a complete census of XR software.</p>
+        <ul class="get-started-notes">
+            <li>Counts come from stored GitHub metadata. XR Radar does not run project code.</li>
+            <li>A project can belong to more than one category, topic, or language. Totals count unique projects unless a table says otherwise.</li>
+            <li>The public directory shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of that view. Visibility is never used to infer a license.</li>
+            <li>Maintenance signals such as recent pushes, stars, forks, and open issues are not a quality score.</li>
+            <li>Star and Watch stay in this browser. They are not GitHub stars or watches, and they do not need a GitHub login.</li>
+        </ul>
     </section>
 
     <section class="panel">
         <h2>First path</h2>
+        <p>Follow these steps in order the first time you use the catalog. Each step opens a public page. You can return here from the Get started tab after Aggregations.</p>
         <ol class="get-started-steps">
-            <li><a href="{{ route('overview') }}">Open Overview</a> to see catalog totals, new projects, and seven-day star gains.</li>
-            <li><a href="{{ route('directory') }}">Use Directory</a> to search by name, topic, language, or license. Filters stay in the URL.</li>
-            <li>Open a project to inspect stars, forks, languages, releases, observations, and issue counts.</li>
-            <li>Use Star or Watch on a project to keep a local shortlist in this browser. Those actions are not GitHub stars or watches.</li>
-            <li><a href="{{ route('aggregations') }}">Open Aggregations</a> for language, license, and star summaries of the public catalog.</li>
-            <li><a href="/api/v1/overview">Open the API</a> for the same public catalog as JSON, including language breakdowns, collected open-issue and open-bug counts, aggregations, lookout, and freshness. Star and Watch stay in this browser and are not in the public API.</li>
+            <li>
+                <a href="{{ route('overview') }}">Open Overview</a> for the catalog snapshot.
+                <ul>
+                    <li>Catalog metrics count visible projects, discoveries in the last 7 days, projects pushed in the last 30 days, and recent releases.</li>
+                    <li>New projects to look out for lists the top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push.</li>
+                    <li>Recent discoveries are the newest projects added to this catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.</li>
+                    <li>Seven-day star change ranks positive gains only. Declines stay on the project page. A ranking needs two observations seven UTC days apart, with the latest sample at most 48 hours old. If history is too short, the list stays empty instead of inventing a trend.</li>
+                    <li>Categories count a project once in each matching category and once in the overall total. Open a category to filter Directory.</li>
+                    <li>Daily discoveries chart the last 30 UTC days. A day with no discoveries stays at zero.</li>
+                    <li>Source status shows GitHub refresh coverage and the separate WebXR reference snapshot.</li>
+                </ul>
+            </li>
+            <li>
+                <a href="{{ route('directory') }}">Use Directory</a> to find a project.
+                <ul>
+                    <li>Search matches project name, owner, and description.</li>
+                    <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date.</li>
+                    <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
+                    <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
+                    <li>The table shows languages, recognized license, stars, last push, and first seen. Never refreshed and stale labels appear when metadata freshness needs attention. Missing star counts stay blank.</li>
+                </ul>
+            </li>
+            <li>
+                Open a project to inspect the stored record.
+                <ul>
+                    <li>Project metrics show stars, forks, license, archive state, collected open issues, collected open bugs, and a difficulty hint. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. It is not a quality score.</li>
+                    <li>Signals list first seen, GitHub created, last push, last observation, last successful refresh, metadata freshness, and the separate release, language, and issue check times.</li>
+                    <li>Language mix uses stored GitHub language byte counts. Percentages are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.</li>
+                    <li>Stars and forks plot stored observations for 7, 30, 90, or 365 days. Gaps stay visible and are not filled. The observation table lists the same history, with missing values shown as gap.</li>
+                    <li>Observed releases list published releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.</li>
+                    <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
+                </ul>
+            </li>
+            <li>
+                Use Star or Watch on Overview lookout rows or on a project page to keep a local shortlist in this browser.
+                <ul>
+                    <li>Star marks a project you want to remember.</li>
+                    <li>Watch marks a project you want to keep an eye on.</li>
+                    <li>Those actions stay in this browser’s storage. Clearing site data removes the shortlist. They do not change GitHub, and they are not shared with other browsers or devices.</li>
+                </ul>
+            </li>
+            <li>
+                <a href="{{ route('aggregations') }}">Open Aggregations</a> for catalog-wide summaries of the public list.
+                <ul>
+                    <li>Coverage counts visible projects, projects with a stored language byte list, languages observed, and licenses observed.</li>
+                    <li>Most-used languages count a project once for each language GitHub reported for it. Stars and forks are summed across those projects.</li>
+                    <li>Most common licenses count a project once for its recognized SPDX license.</li>
+                    <li>Most-starred projects lists the ten most-starred public projects with languages, license, stars, and forks.</li>
+                    <li>Language and license pairs count how often a language appears with a recognized license. A project can contribute to more than one pair.</li>
+                    <li>Until a language byte list is collected, language tables fall back to the stored primary language.</li>
+                </ul>
+            </li>
         </ol>
     </section>
 
     <section class="panel">
         <h2>How to read the numbers</h2>
         <ul class="get-started-notes">
-            <li>Counts come from stored GitHub metadata. Discovery is a bounded topic sample, not a complete XR census.</li>
-            <li>A project can belong to more than one category or language. Totals count unique projects unless a table says otherwise.</li>
-            <li>Missing values stay blank or show as a gap. They are not filled in as zero.</li>
-            <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale. Release, language, and issue freshness use their own success timestamps.</li>
-            <li>The public directory shows recognized SPDX licenses only. Visibility is never used to infer a license.</li>
-            <li>Collected open issues exclude pull requests. GitHub’s repository open-issue count includes pull requests and is a different stored figure. Maintenance signals such as recent pushes, stars, and open issues are not a quality score.</li>
-            <li>Look for the ⓘ icon beside a table, graph, metric group, or list when you need the rule behind that surface.</li>
+            <li>Discovery is a bounded topic sample, not a complete XR census. A repository that never matched an enabled topic will not appear here.</li>
+            <li>Missing values stay blank, show as a dash, or appear as a gap. They are not filled in as zero.</li>
+            <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>
+            <li>Release, language, and issue freshness use their own success timestamps. A project can be fresh for metadata and still waiting on languages, releases, or issue counts.</li>
+            <li>Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. GitHub’s repository open-issue count includes pull requests and is a different stored figure. Issue counts stay blank until collection succeeds.</li>
+            <li>Seven-day rankings and project charts need real observation days. Missing days stay gaps. XR Radar does not invent history to fill a chart.</li>
+            <li>Look for the ⓘ icon beside a table, graph, metric group, or list when you need the rule behind that surface. The icon opens on hover, keyboard focus, or tap, and closes with Escape.</li>
+            <li>The moon or sun button in the header switches light and dark mode for this browser.</li>
         </ul>
     </section>
 @endsection
