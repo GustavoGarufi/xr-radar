@@ -16,7 +16,48 @@ class CatalogAndCollectionTest extends TestCase
 
     public function test_overview_renders(): void
     {
-        $this->get('/')->assertOk()->assertSee('XR Radar');
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('XR Radar')
+            ->assertSee('New projects to look out for')
+            ->assertSee('Get started')
+            ->assertSee('About seven-day star change')
+            ->assertSee('Ranks positive star gains only.');
+        $this->get('/get-started')
+            ->assertOk()
+            ->assertSee('Get started')
+            ->assertSee('First path')
+            ->assertSee('bounded topic sample');
+    }
+
+    public function test_public_help_is_page_specific(): void
+    {
+        $project = Project::query()->create([
+            'provider' => 'github',
+            'external_id' => '91001',
+            'owner' => 'demo',
+            'name' => 'help-guide',
+            'full_name' => 'demo/help-guide',
+            'html_url' => 'https://github.com/demo/help-guide',
+            'license_spdx' => 'MIT',
+            'license_status' => 'recognized',
+            'visibility' => 'public',
+            'first_seen_at' => now('UTC'),
+        ]);
+
+        $this->get('/projects')
+            ->assertOk()
+            ->assertSee('Get started')
+            ->assertSee('About directory filters')
+            ->assertSee('Search matches project name, owner, and description.');
+        $this->get('/aggregations')
+            ->assertOk()
+            ->assertSee('About most-used languages')
+            ->assertSee('A project is counted once for each language GitHub reported for it.');
+        $this->get('/projects/'.$project->id)
+            ->assertOk()
+            ->assertSee('About project metrics')
+            ->assertSee('Difficulty is a labeled hint from open issues, stars, and recent pushes.');
     }
 
     public function test_hidden_project_is_absent_from_public_views(): void

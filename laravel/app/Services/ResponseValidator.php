@@ -60,6 +60,45 @@ class ResponseValidator
         return $body;
     }
 
+    public function languages(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Language response identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Language item list is invalid.', false);
+        }
+        foreach ($body['items'] as $item) {
+            if (! is_array($item) || ! is_string($item['name'] ?? null) || $item['name'] === '') {
+                throw new CollectorException('invalid_contract', 'Language name is invalid.', false);
+            }
+            if (! isset($item['bytes']) || ! is_int($item['bytes']) || $item['bytes'] < 0) {
+                throw new CollectorException('invalid_contract', 'Language bytes must be a non-negative integer.', false);
+            }
+        }
+
+        return $body;
+    }
+
+    public function issues(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id'] || ($body['full_name'] ?? null) !== $expected['full_name']) {
+            throw new CollectorException('identity_mismatch', 'Issue response identity did not match.', false);
+        }
+        foreach (['open_issues', 'open_bugs'] as $count) {
+            if (! array_key_exists($count, $body)) {
+                throw new CollectorException('invalid_contract', 'Issue response is missing '.$count.'.', false);
+            }
+            if ($body[$count] !== null && ! is_int($body[$count])) {
+                throw new CollectorException('invalid_contract', 'Issue counts must be integers or null.', false);
+            }
+        }
+
+        return $body;
+    }
+
     public function webxr(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);

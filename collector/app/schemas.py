@@ -27,6 +27,12 @@ class RepositoryRequest(StrictModel):
     external_id: str = Field(pattern=r"^[0-9]+$")
 
 
+class LanguagesRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+
+
 class ReleasesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -37,6 +43,13 @@ class ReleasesRequest(StrictModel):
 class WebxrRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
+
+
+class IssuesRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    full_name: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", min_length=3, max_length=200)
 
 
 class Quota(StrictModel):
@@ -65,6 +78,11 @@ class RepositoryRecord(StrictModel):
     fork: bool
     visibility: Literal["public", "private", "internal"]
     default_branch: str | None
+
+
+class LanguageRecord(StrictModel):
+    name: str = Field(min_length=1, max_length=100)
+    bytes: int = Field(ge=0)
 
 
 class ReleaseRecord(StrictModel):
@@ -102,6 +120,16 @@ class RepositoryResponse(StrictModel):
     quota: Quota
 
 
+class LanguagesResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    items: list[LanguageRecord]
+    quota: Quota
+
+
 class ReleasesResponse(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -122,6 +150,17 @@ class WebxrResponse(StrictModel):
     published_on: str
     source_url: str
     publisher: str
+
+
+class IssuesResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    open_issues: int | None
+    open_bugs: int | None
+    quota: Quota
 
 
 class HealthResponse(StrictModel):

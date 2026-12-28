@@ -18,7 +18,9 @@ docker compose exec web php artisan radar:demo
 
 Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`.
 
-The `web` container migrates on boot when `RUN_MIGRATIONS=true`. Workers wait for database and collector health checks.
+If port 8080 is already allocated, set `WEB_PORT` in `.env` to a free host port.
+
+The `web` container migrates on boot when `RUN_MIGRATIONS=true`. Workers and the scheduler wait until `web` is healthy so they start after migrations.
 
 ## Host tests
 
@@ -27,6 +29,8 @@ cd collector && python -m pip install -r requirements-dev.txt && pytest
 python scripts/check_contract.py
 cd laravel && composer install && npm ci && npm run build && php artisan test
 ```
+
+Screenshot capture is documented in [screenshots.md](screenshots.md).
 
 ## Live collection
 

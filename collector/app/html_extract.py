@@ -1,22 +1,23 @@
 from datetime import date
 
 from bs4 import BeautifulSoup
+from bs4.element import Tag
 
 from app.errors import CollectorError
 
 
 def extract_webxr_metadata(html: str, source_url: str) -> dict[str, str]:
     soup = BeautifulSoup(html, "lxml")
-    header = soup.find("header")
-    if header is None:
+    root = _publication_root(soup)
+    if root is None:
         raise CollectorError(
             "source_changed",
             "WebXR header markup was not found.",
             status_code=409,
             retryable=False,
         )
-    heading = header.find("h1")
-    time_el = header.find("time")
+    heading = root.find("h1")
+    time_el = _publication_time(root)
     title = heading.get_text(" ", strip=True) if heading else ""
     published = None
     if time_el is not None:
@@ -43,3 +44,26 @@ def extract_webxr_metadata(html: str, source_url: str) -> dict[str, str]:
         "source_url": source_url,
         "publisher": "W3C",
     }
+
+
+def _publication_root(soup: BeautifulSoup) -> Tag | None:
+    header = soup.find("header")
+    if isinstance(header, Tag):
+        return header
+    head = soup.find("div", class_="head")
+    if isinstance(head, Tag):
+        return head
+    return None
+
+
+def _publication_time(root: Tag) -> Tag | None:
+    state = root.find(id="w3c-state")
+    if isinstance(state, Tag):
+        timed = state.find("time")
+        if isinstance(timed, Tag):
+            return timed
+    updated = root.find("time", class_="dt-updated")
+    if isinstance(updated, Tag):
+        return updated
+    timed = root.find("time")
+    return timed if isinstance(timed, Tag) else None

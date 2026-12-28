@@ -23,10 +23,10 @@ services:
     environment:
       COLLECTOR_MODE: ${COLLECTOR_MODE:-fixture}
       COLLECTOR_SERVICE_TOKEN: ${COLLECTOR_SERVICE_TOKEN:-dev-collector-token-change-me}
-      COLLECTOR_CLOCK: ${COLLECTOR_CLOCK:-2026-12-20T12:00:00Z}
+      COLLECTOR_CLOCK: ${COLLECTOR_CLOCK:-}
       FIXTURES_DIR: /fixtures
       FIXTURE_SCENARIO: ${FIXTURE_SCENARIO:-default}
-      WEBXR_LIVE_ENABLED: "false"
+      WEBXR_LIVE_ENABLED: "true"
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -44,7 +44,7 @@ services:
       COLLECTOR_URL: http://collector:8000
       RUN_MIGRATIONS: "true"
     ports:
-      - "8080:8000"
+      - "${WEB_PORT:-8080}:8000"
     depends_on:
       db:
         condition: service_healthy
@@ -70,6 +70,8 @@ services:
         condition: service_healthy
       collector:
         condition: service_healthy
+      web:
+        condition: service_healthy
 
   scheduler:
     build:
@@ -84,6 +86,8 @@ services:
       db:
         condition: service_healthy
       collector:
+        condition: service_healthy
+      web:
         condition: service_healthy
 
 volumes:

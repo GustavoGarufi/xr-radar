@@ -7,6 +7,13 @@
         <p class="lede">Discovery uses bounded GitHub topic samples. Counts are unique projects. A repository can belong to more than one category.</p>
     </section>
 
+    <div class="surface-head">
+        <h2>Catalog metrics</h2>
+        @include('public.partials.info-tip', [
+            'label' => 'About catalog metrics',
+            'text' => 'These totals count unique public projects. Discoveries are projects first seen in the last 7 days. Recently active means a push in the last 30 days. Recent releases counts published releases from the last 30 days.',
+        ])
+    </div>
     <section class="metrics" aria-label="Catalog metrics">
         <a class="metric" href="{{ route('directory') }}">
             <span>Visible projects</span>
@@ -26,37 +33,75 @@
         </a>
     </section>
 
+    <section class="panel">
+        <div class="panel-head">
+            <div class="surface-head">
+                <h2>New projects to look out for</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About new projects to look out for',
+                    'text' => 'Top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push. Star and Watch stay in this browser.',
+                ])
+            </div>
+        </div>
+        <p class="hint">Top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push. Counts come from the live catalog.</p>
+        @forelse($lookout as $project)
+            <div class="lookout-row">
+                <a class="lookout-project" href="{{ route('project', $project->id) }}">
+                    <strong>{{ $project->full_name }}</strong>
+                    <small class="lookout-desc">{{ $project->description ?: 'No description provided.' }}</small>
+                </a>
+                <span class="lookout-stars tabular">{{ $project->stars ?? '—' }} stars</span>
+                <span class="lookout-date tabular">{{ radar_date($project->github_created_at?->utc()) }}</span>
+                @include('public.partials.local-actions', ['project' => $project])
+            </div>
+        @empty
+            <p class="empty">No visible projects were created on GitHub in the last 90 days.</p>
+        @endforelse
+    </section>
+
     <div class="grid-2">
-        <section class="panel">
+        <section class="panel compact-list-panel">
             <div class="panel-head">
-                <h2>Recent discoveries</h2>
+                <div class="surface-head">
+                    <h2>Recent discoveries</h2>
+                    @include('public.partials.info-tip', [
+                        'label' => 'About recent discoveries',
+                        'text' => 'These are the newest public projects added to the catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.',
+                    ])
+                </div>
                 <a href="{{ route('directory', ['sort' => 'first_seen']) }}">Open directory</a>
             </div>
             @forelse($recent_discovery_list as $project)
-                <a class="row-link" href="{{ route('project', $project->id) }}">
-                    <span>
+                <a class="row-link compact-list-row" href="{{ route('project', $project->id) }}">
+                    <span class="compact-list-main">
                         <strong>{{ $project->full_name }}</strong>
-                        <small>{{ $project->description ?: 'No description provided.' }}</small>
+                        <small class="compact-list-desc">{{ $project->description ?: 'No description provided.' }}</small>
                     </span>
-                    <span class="tabular">{{ $project->first_seen_at?->utc()->toDateString() }}</span>
+                    <span class="compact-list-meta tabular">{{ radar_date($project->first_seen_at?->utc()) }}</span>
                 </a>
             @empty
                 <p class="empty">No public discoveries yet. Run the offline demo or a collection job.</p>
             @endforelse
         </section>
 
-        <section class="panel">
+        <section class="panel compact-list-panel">
             <div class="panel-head">
-                <h2>Seven-day star change</h2>
+                <div class="surface-head">
+                    <h2>Seven-day star change</h2>
+                    @include('public.partials.info-tip', [
+                        'label' => 'About seven-day star change',
+                        'text' => 'Ranks positive star gains only. Declines stay on the project page. Requires two observations seven UTC days apart, with the latest sample at most 48 hours old.',
+                    ])
+                </div>
             </div>
             <p class="hint">Ranks positive star gains only. Declines stay on the project page. Requires two observations seven UTC days apart, with the latest sample at most 48 hours old.</p>
             @forelse($trending as $row)
-                <a class="row-link" href="{{ route('project', $row['project']->id) }}">
-                    <span>
+                <a class="row-link compact-list-row" href="{{ route('project', $row['project']->id) }}">
+                    <span class="compact-list-main">
                         <strong>{{ $row['project']->full_name }}</strong>
-                        <small>{{ $row['from'] }} → {{ $row['to'] }}</small>
+                        <small class="compact-list-dates">{{ radar_date($row['from']) }} → {{ radar_date($row['to']) }}</small>
                     </span>
-                    <span class="tabular gain">+{{ $row['star_gain'] }} stars</span>
+                    <span class="compact-list-meta tabular gain">+{{ $row['star_gain'] }} stars</span>
                 </a>
             @empty
                 <p class="empty">Insufficient history for a ranking. Missing endpoints are left unranked.</p>
@@ -66,7 +111,13 @@
 
     <div class="grid-2">
         <section class="panel">
-            <h2>Categories</h2>
+            <div class="surface-head">
+                <h2>Categories</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About categories',
+                    'text' => 'A project is counted once in each matching category and once in the overall total. Open a category to filter the directory.',
+                ])
+            </div>
             <p class="hint">A project is counted once in each matching category and once in the overall total.</p>
             <ul class="category-list">
                 @foreach($categories as $category)
@@ -78,14 +129,26 @@
             </ul>
         </section>
         <section class="panel">
-            <h2>Daily discoveries</h2>
+            <div class="surface-head">
+                <h2>Daily discoveries</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About daily discoveries',
+                    'text' => 'The chart counts public projects first seen on each of the last 30 UTC days. A day with no discoveries stays at zero.',
+                ])
+            </div>
             <canvas id="history-chart" height="160" aria-label="Daily discovery counts"></canvas>
-            <table class="sr-table">
+            <table class="sr-table sortable-table">
                 <caption>Daily discoveries for the last 30 days</caption>
-                <thead><tr><th>Date</th><th>Discoveries</th></tr></thead>
+                <thead><tr>
+                    <th data-sort-type="date">Date</th>
+                    <th data-sort-type="number">Discoveries</th>
+                </tr></thead>
                 <tbody>
                 @foreach($history as $point)
-                    <tr><td>{{ $point['date'] }}</td><td>{{ $point['discoveries'] }}</td></tr>
+                    <tr>
+                        <td data-sort-value="{{ $point['date'] }}">{{ radar_date($point['date']) }}</td>
+                        <td data-sort-value="{{ $point['discoveries'] }}">{{ $point['discoveries'] }}</td>
+                    </tr>
                 @endforeach
                 </tbody>
             </table>
@@ -93,7 +156,13 @@
     </div>
 
     <section class="panel">
-        <h2>Source status</h2>
+        <div class="surface-head">
+            <h2>Source status</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About source status',
+                'text' => 'GitHub metadata shows the last successful acquisition and how many projects are stale. The WebXR reference is a separate source snapshot and does not change project counts.',
+            ])
+        </div>
         <div class="source-grid">
             <div>
                 <h3>GitHub metadata</h3>
@@ -103,7 +172,7 @@
             <div>
                 <h3>WebXR reference</h3>
                 @if($webxr?->title)
-                    <p>{{ $webxr->title }} · {{ $webxr->published_on?->toDateString() }}</p>
+                    <p>{{ $webxr->title }} · {{ radar_date($webxr->published_on) }}</p>
                     <p><a href="{{ $webxr->source_url }}">W3C publication</a> · {{ $webxr->publisher }}</p>
                     <p>Freshness: {{ $webxr->acquired_at?->utc()->toIso8601String() }}</p>
                 @else

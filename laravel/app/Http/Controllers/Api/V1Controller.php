@@ -30,10 +30,11 @@ class V1Controller extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'topic' => ['nullable', 'string', 'max:50'],
             'category' => ['nullable', 'string', 'max:50'],
-            'language' => ['nullable', 'string', 'max:50'],
+            'language' => ['nullable', 'string', 'max:100'],
             'license' => ['nullable', 'string', 'max:50'],
             'activity' => ['nullable', 'in:recent,unknown'],
-            'sort' => ['nullable', 'in:first_seen,pushed,stars,growth'],
+            'sort' => ['nullable', 'in:first_seen,pushed,stars,growth,name,language,license'],
+            'dir' => ['nullable', 'in:asc,desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $page = $this->catalog->directory($filters);

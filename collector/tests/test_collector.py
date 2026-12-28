@@ -74,6 +74,20 @@ def test_repository_private_and_missing(client, auth_header):
     assert missing.json()["error"]["code"] == "not_found"
 
 
+def test_languages_fixture_breakdown(client, auth_header):
+    response = client.post(
+        "/v1/languages",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    names = [item["name"] for item in body["items"]]
+    assert names[0] == "TypeScript"
+    assert "JavaScript" in names
+    assert body["items"][0]["bytes"] >= body["items"][1]["bytes"]
+
+
 def test_releases_exclude_drafts(client, auth_header):
     response = client.post(
         "/v1/releases",
@@ -88,6 +102,20 @@ def test_releases_exclude_drafts(client, auth_header):
     assert "503" in ids
 
 
+def test_issues_fixture_counts(client, auth_header):
+    response = client.post(
+        "/v1/issues",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "full_name": "orbitkit/webxr-engine"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["full_name"] == "orbitkit/webxr-engine"
+    assert body["open_issues"] == 22
+    assert body["open_bugs"] == 0
+    assert body["quota"]["resource"] == "search"
+
+
 def test_webxr_fixture(client, auth_header):
     response = client.post(
         "/v1/webxr",
@@ -98,6 +126,27 @@ def test_webxr_fixture(client, auth_header):
     body = response.json()
     assert body["title"] == "Example WebXR specification"
     assert body["published_on"] == "2026-06-01"
+
+
+def test_webxr_live_head_markup_ignores_body_date():
+    from app.html_extract import extract_webxr_metadata
+
+    html = """
+    <html><body>
+      <div class="head">
+        <h1 id="title">WebXR Device API</h1>
+        <p id="w3c-state">W3C Candidate Recommendation Draft,
+          <time class="dt-updated" datetime="2026-12-04">4 December 2026</time>
+        </p>
+      </div>
+      <div class="body">
+        <p>Previous version <time datetime="2024-01-15">15 January 2024</time></p>
+      </div>
+    </body></html>
+    """
+    metadata = extract_webxr_metadata(html, "https://www.w3.org/TR/webxr/")
+    assert metadata["title"] == "WebXR Device API"
+    assert metadata["published_on"] == "2026-12-04"
 
 
 def test_webxr_changed_layout(monkeypatch, auth_header):
@@ -121,5 +170,5 @@ def test_webxr_changed_layout(monkeypatch, auth_header):
 
 def test_openapi_lists_contract_operations(client):
     schema = client.get("/openapi.json").json()
-    for path in ["/health", "/v1/search", "/v1/repository", "/v1/releases", "/v1/webxr"]:
+    for path in ["/health", "/v1/search", "/v1/repository", "/v1/languages", "/v1/releases", "/v1/issues", "/v1/webxr"]:
         assert path in schema["paths"]

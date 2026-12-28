@@ -6,11 +6,36 @@
         <p class="lede">Search public projects with a recognized SPDX license. Filters stay in the URL.</p>
     </section>
 
+    <div class="surface-head">
+        <h2>Filters</h2>
+        @include('public.partials.info-tip', [
+            'label' => 'About directory filters',
+            'text' => 'Search matches project name, owner, and description. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date.',
+        ])
+    </div>
     <form class="filters" method="get" action="{{ route('directory') }}">
         <label>Search <input type="search" name="q" value="{{ $filters['q'] ?? '' }}"></label>
-        <label>Topic <input type="text" name="topic" value="{{ $filters['topic'] ?? '' }}" placeholder="webxr"></label>
-        <label>Language <input type="text" name="language" value="{{ $filters['language'] ?? '' }}"></label>
-        <label>License <input type="text" name="license" value="{{ $filters['license'] ?? '' }}"></label>
+        @include('public.partials.fuzzy-filter', [
+            'name' => 'topic',
+            'label' => 'Topic',
+            'placeholder' => 'Any topic',
+            'value' => $filters['topic'] ?? '',
+            'options' => $topicOptions ?? [],
+        ])
+        @include('public.partials.fuzzy-filter', [
+            'name' => 'language',
+            'label' => 'Language',
+            'placeholder' => 'Any language',
+            'value' => $filters['language'] ?? '',
+            'options' => $languageOptions ?? [],
+        ])
+        @include('public.partials.fuzzy-filter', [
+            'name' => 'license',
+            'label' => 'License',
+            'placeholder' => 'Any license',
+            'value' => $filters['license'] ?? '',
+            'options' => $licenseOptions ?? [],
+        ])
         <label>Activity
             <select name="activity">
                 <option value="">Any</option>
@@ -21,26 +46,66 @@
         <label>Sort
             <select name="sort">
                 <option value="first_seen" @selected(($filters['sort'] ?? 'first_seen') === 'first_seen')>First seen</option>
+                <option value="name" @selected(($filters['sort'] ?? '') === 'name')>Project name</option>
+                <option value="language" @selected(($filters['sort'] ?? '') === 'language')>Language</option>
+                <option value="license" @selected(($filters['sort'] ?? '') === 'license')>License</option>
                 <option value="pushed" @selected(($filters['sort'] ?? '') === 'pushed')>Latest push</option>
                 <option value="stars" @selected(($filters['sort'] ?? '') === 'stars')>Stars</option>
             </select>
         </label>
+        @if(! empty($filters['dir']))
+            <input type="hidden" name="dir" value="{{ $filters['dir'] }}">
+        @endif
         <button type="submit">Apply</button>
     </form>
+
+    @php
+        $activeFilters = [];
+        foreach (['q' => 'Search', 'topic' => 'Topic', 'category' => 'Category', 'language' => 'Language', 'license' => 'License', 'activity' => 'Activity', 'discovered_after' => 'Discovered after'] as $key => $label) {
+            if (! empty($filters[$key])) {
+                $value = $filters[$key];
+                if ($key === 'activity') {
+                    $value = $value === 'recent' ? 'Pushed in 30 days' : 'Unknown activity';
+                }
+                $activeFilters[] = ['key' => $key, 'label' => $label, 'value' => $value];
+            }
+        }
+    @endphp
+    @if($activeFilters !== [])
+        <div class="filter-pills" aria-label="Active filters">
+            @foreach($activeFilters as $pill)
+                @php
+                    $remaining = collect($filters)->except([$pill['key'], 'page'])->filter(fn ($value) => $value !== null && $value !== '')->all();
+                @endphp
+                <a class="filter-pill" href="{{ route('directory', $remaining) }}">
+                    <span>{{ $pill['label'] }}: {{ $pill['value'] }}</span>
+                    <span aria-hidden="true">×</span>
+                    <span class="sr-table">Remove {{ $pill['label'] }} filter</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     @if($projects->isEmpty())
         <p class="empty">No projects match these filters. Clear a filter or wait for the next collection run.</p>
     @else
+        <div class="surface-head">
+            <h2>Projects</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About the project table',
+                'text' => 'The public list shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of this view. Stale means the last successful repository refresh is older than the freshness window. Missing star counts stay blank.',
+            ])
+        </div>
         <div class="table-wrap desktop-only">
             <table>
                 <thead>
                     <tr>
-                        <th>Project</th>
-                        <th>Language</th>
-                        <th>License</th>
-                        <th>Stars</th>
-                        <th>Last push</th>
-                        <th>First seen</th>
+                        @include('public.partials.sort-header', ['column' => 'name', 'label' => 'Project', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'language', 'label' => 'Languages', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'license', 'label' => 'License', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'stars', 'label' => 'Stars', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'pushed', 'label' => 'Last push', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'first_seen', 'label' => 'First seen', 'filters' => $filters])
                     </tr>
                 </thead>
                 <tbody>
@@ -49,12 +114,13 @@
                         <td>
                             <a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a>
                             @if($project->metadataIsStale()) <span class="stale">Stale</span> @endif
+                            @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
                         </td>
-                        <td>{{ $project->language ?: '—' }}</td>
+                        <td>@include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])</td>
                         <td>{{ $project->license_spdx }}</td>
                         <td class="tabular">{{ $project->stars ?? '—' }}</td>
-                        <td>{{ $project->pushed_at?->utc()->toDateString() ?: 'Unknown' }}</td>
-                        <td>{{ $project->first_seen_at?->utc()->toDateString() }}</td>
+                        <td>{{ radar_date($project->pushed_at?->utc(), 'Unknown') }}</td>
+                        <td>{{ radar_date($project->first_seen_at?->utc()) }}</td>
                     </tr>
                 @endforeach
                 </tbody>
@@ -62,13 +128,15 @@
         </div>
         <div class="card-list mobile-only">
             @foreach($projects as $project)
-                <a class="project-card" href="{{ route('project', $project->id) }}">
-                    <strong>{{ $project->full_name }}</strong>
+                <article class="project-card">
+                    <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
                     <span>{{ $project->description ?: 'No description provided.' }}</span>
+                    @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
+                    @include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])
                     <small>{{ $project->stars ?? '—' }} stars · {{ $project->license_spdx }}</small>
-                </a>
+                </article>
             @endforeach
         </div>
-        {{ $projects->links() }}
+        {{ $projects->onEachSide(1)->links('public.pagination') }}
     @endif
 @endsection

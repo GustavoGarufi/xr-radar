@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\DiscoverySettings\Schemas;
 
+use App\Models\Topic;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -14,6 +15,12 @@ class DiscoverySettingForm
     public static function configure(Schema $schema): Schema
     {
         return $schema->components([
+            CheckboxList::make('search_topics')
+                ->label('Search topics')
+                ->options(fn (): array => Topic::query()->orderBy('slug')->pluck('slug', 'slug')->all())
+                ->required()
+                ->helperText('Discovery searches only the enabled topics.')
+                ->columns(2),
             CheckboxList::make('modes')
                 ->options([
                     'new' => 'New',

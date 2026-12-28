@@ -74,6 +74,8 @@ class Operations extends Page implements HasTable
                         'discovery' => 'Discovery',
                         'refresh' => 'Refresh',
                         'releases' => 'Releases',
+                        'languages' => 'Languages',
+                        'issues' => 'Issues',
                         'webxr' => 'WebXR',
                     ])->required(),
                 ])
@@ -83,8 +85,16 @@ class Operations extends Page implements HasTable
                         'discovery' => $collection->startDiscovery(trigger: 'manual'),
                         'refresh' => $collection->startRefresh(trigger: 'manual'),
                         'releases' => $collection->startReleases(trigger: 'manual'),
+                        'languages' => $collection->startLanguages(trigger: 'manual'),
+                        'issues' => $collection->startIssues(trigger: 'manual'),
                         'webxr' => $collection->startWebxr(trigger: 'manual'),
+                        default => null,
                     };
+                    if (! $run) {
+                        Notification::make()->title('Unknown job')->danger()->send();
+
+                        return;
+                    }
                     $collection->dispatchRun($run);
                     Notification::make()->title('Started '.$data['job'].' run')->success()->send();
                 }),

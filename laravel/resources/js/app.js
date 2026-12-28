@@ -1,5 +1,133 @@
 import Chart from 'chart.js/auto';
 
+const localStoreKey = (kind) => `xr-radar-local-${kind}`;
+const readLocalIds = (kind) => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(localStoreKey(kind)) || '[]');
+        return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch (error) {
+        return [];
+    }
+};
+const writeLocalIds = (kind, ids) => {
+    try {
+        localStorage.setItem(localStoreKey(kind), JSON.stringify([...new Set(ids.map(String))]));
+    } catch (error) {
+        // Persistence is best-effort if storage is blocked.
+    }
+};
+const syncLocalButtons = () => {
+    document.querySelectorAll('[data-local-action]').forEach((button) => {
+        const wrap = button.closest('[data-project-id]');
+        const id = wrap?.getAttribute('data-project-id');
+        const kind = button.getAttribute('data-local-action');
+        if (! id || ! kind) {
+            return;
+        }
+        const active = readLocalIds(kind).includes(String(id));
+        const label = active ? (kind === 'star' ? 'Starred' : 'Watching') : (kind === 'star' ? 'Star' : 'Watch');
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
+    });
+};
+document.querySelectorAll('[data-local-action]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const wrap = button.closest('[data-project-id]');
+        const id = wrap?.getAttribute('data-project-id');
+        const kind = button.getAttribute('data-local-action');
+        if (! id || ! kind) {
+            return;
+        }
+        const ids = readLocalIds(kind);
+        const next = ids.includes(String(id)) ? ids.filter((value) => value !== String(id)) : [...ids, String(id)];
+        writeLocalIds(kind, next);
+        syncLocalButtons();
+    });
+});
+syncLocalButtons();
+
+const closeInfoTips = (except = null) => {
+    document.querySelectorAll('[data-info-tip]').forEach((tip) => {
+        if (tip === except) {
+            return;
+        }
+        tip.classList.remove('is-open');
+        tip.querySelector('.info-tip-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+};
+document.querySelectorAll('[data-info-tip]').forEach((tip) => {
+    const trigger = tip.querySelector('.info-tip-trigger');
+    if (! trigger) {
+        return;
+    }
+    const setOpen = (open) => {
+        tip.classList.toggle('is-open', open);
+        trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) {
+            closeInfoTips(tip);
+        }
+    };
+    tip.addEventListener('mouseenter', () => setOpen(true));
+    tip.addEventListener('mouseleave', () => setOpen(false));
+    trigger.addEventListener('focus', () => setOpen(true));
+    tip.addEventListener('focusout', (event) => {
+        if (! tip.contains(event.relatedTarget)) {
+            setOpen(false);
+        }
+    });
+    trigger.addEventListener('click', (event) => {
+        event.preventDefault();
+        setOpen(! tip.classList.contains('is-open'));
+    });
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        closeInfoTips();
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest('[data-info-tip]')) {
+            active.blur();
+        }
+    }
+});
+document.addEventListener('click', (event) => {
+    if (! event.target.closest('[data-info-tip]')) {
+        closeInfoTips();
+    }
+});
+
+const themeToggle = document.querySelector('[data-theme-toggle]');
+const applyTheme = (theme) => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
+    Chart.defaults.color = ink || '#1c1915';
+    if (themeToggle) {
+        const dark = theme === 'dark';
+        themeToggle.setAttribute('aria-pressed', dark ? 'true' : 'false');
+        themeToggle.setAttribute('aria-label', dark ? 'Light mode' : 'Dark mode');
+    }
+    if (typeof Chart.getChart === 'function') {
+        document.querySelectorAll('canvas').forEach((canvas) => {
+            const chart = Chart.getChart(canvas);
+            if (chart) {
+                chart.update();
+            }
+        });
+    }
+};
+applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+if (themeToggle) {
+    themeToggle.addEventListener('click', () => {
+        const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        try {
+            localStorage.setItem('xr-radar-theme', next);
+        } catch (error) {
+            // Persistence is best-effort if storage is blocked.
+        }
+        applyTheme(next);
+    });
+}
+
 const historyEl = document.getElementById('history-data');
 const historyCanvas = document.getElementById('history-chart');
 if (historyEl && historyCanvas) {
@@ -17,6 +145,272 @@ if (historyEl && historyCanvas) {
         options: {
             plugins: { legend: { display: false } },
             scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        },
+    });
+}
+
+function cellValue(row, index) {
+    const cell = row.children[index];
+    if (! cell) {
+        return '';
+    }
+    return (cell.dataset.sortValue ?? cell.textContent ?? '').trim();
+}
+
+function compareValues(a, b, type, dir) {
+    const emptyA = a === '' || a === '—' || a === 'gap';
+    const emptyB = b === '' || b === '—' || b === 'gap';
+    if (emptyA && emptyB) {
+        return 0;
+    }
+    if (emptyA) {
+        return 1;
+    }
+    if (emptyB) {
+        return -1;
+    }
+    let result = 0;
+    if (type === 'number') {
+        result = Number(a) - Number(b);
+    } else {
+        result = a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true });
+    }
+    return dir === 'desc' ? -result : result;
+}
+
+document.querySelectorAll('table.sortable-table').forEach((table) => {
+    const headers = [...table.querySelectorAll('thead th')];
+    const body = table.tBodies[0];
+    if (! body) {
+        return;
+    }
+    const original = [...body.rows].map((row) => row.cloneNode(true));
+    headers.forEach((header, index) => {
+        const type = header.dataset.sortType || 'text';
+        const firstDir = type === 'text' ? 'asc' : 'desc';
+        header.tabIndex = 0;
+        header.setAttribute('role', 'button');
+        const indicator = document.createElement('span');
+        indicator.className = 'sort-indicator';
+        indicator.setAttribute('aria-hidden', 'true');
+        header.appendChild(indicator);
+
+        const apply = () => {
+            const state = header.dataset.sortState || 'default';
+            headers.forEach((other) => {
+                other.dataset.sortState = 'default';
+                other.setAttribute('aria-sort', 'none');
+                const mark = other.querySelector('.sort-indicator');
+                if (mark) {
+                    mark.textContent = '';
+                }
+            });
+            if (state === 'default') {
+                header.dataset.sortState = firstDir;
+            } else if (state === firstDir) {
+                header.dataset.sortState = firstDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                header.dataset.sortState = 'default';
+            }
+            const next = header.dataset.sortState;
+            body.replaceChildren();
+            if (next === 'default') {
+                original.forEach((row) => body.appendChild(row.cloneNode(true)));
+                header.setAttribute('aria-sort', 'none');
+                indicator.textContent = '';
+                return;
+            }
+            const rows = original.map((row) => row.cloneNode(true));
+            rows.sort((left, right) => compareValues(cellValue(left, index), cellValue(right, index), type, next));
+            rows.forEach((row) => body.appendChild(row));
+            header.setAttribute('aria-sort', next === 'asc' ? 'ascending' : 'descending');
+            indicator.textContent = next === 'asc' ? '↑' : '↓';
+        };
+
+        header.addEventListener('click', apply);
+        header.addEventListener('keydown', (event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                apply();
+            }
+        });
+    });
+});
+
+function fuzzyScore(query, value) {
+    const needle = query.trim().toLowerCase();
+    const haystack = value.toLowerCase();
+    if (! needle) {
+        return 1;
+    }
+    if (haystack === needle) {
+        return 100;
+    }
+    if (haystack.startsWith(needle)) {
+        return 80;
+    }
+    if (haystack.includes(needle)) {
+        return 60;
+    }
+    let index = 0;
+    for (const char of haystack) {
+        if (char === needle[index]) {
+            index += 1;
+        }
+        if (index === needle.length) {
+            return 40;
+        }
+    }
+    return 0;
+}
+
+document.querySelectorAll('[data-fuzzy-filter]').forEach((combo) => {
+    const hidden = combo.querySelector('[data-fuzzy-value]');
+    const input = combo.querySelector('[data-fuzzy-input]');
+    const list = combo.querySelector('[data-fuzzy-list]');
+    const empty = combo.querySelector('[data-fuzzy-empty]');
+    const form = combo.closest('form');
+    if (! hidden || ! input || ! list || ! form) {
+        return;
+    }
+    const options = [...list.querySelectorAll('[role="option"]')];
+    let activeIndex = -1;
+
+    const visibleOptions = () => options.filter((option) => ! option.hidden);
+
+    const setActive = (index) => {
+        const visible = visibleOptions();
+        visible.forEach((option) => option.classList.remove('is-active'));
+        if (index < 0 || index >= visible.length) {
+            activeIndex = -1;
+            input.removeAttribute('aria-activedescendant');
+            return;
+        }
+        activeIndex = index;
+        const current = visible[index];
+        current.classList.add('is-active');
+        if (! current.id) {
+            current.id = `${list.id}-option-${options.indexOf(current)}`;
+        }
+        input.setAttribute('aria-activedescendant', current.id);
+        current.scrollIntoView({ block: 'nearest' });
+    };
+
+    const close = () => {
+        list.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        setActive(-1);
+    };
+
+    const render = () => {
+        const query = input.value;
+        const ranked = options
+            .map((option) => ({ option, score: fuzzyScore(query, option.dataset.value || option.textContent || '') }))
+            .filter((row) => row.score > 0)
+            .sort((left, right) => right.score - left.score || left.option.textContent.localeCompare(right.option.textContent));
+        options.forEach((option) => {
+            option.hidden = true;
+            option.classList.remove('is-active');
+        });
+        ranked.forEach((row) => {
+            row.option.hidden = false;
+            list.appendChild(row.option);
+        });
+        if (empty) {
+            empty.hidden = ranked.length > 0;
+            list.appendChild(empty);
+        }
+        list.hidden = false;
+        input.setAttribute('aria-expanded', 'true');
+        setActive(ranked.length ? 0 : -1);
+    };
+
+    const apply = (value) => {
+        hidden.value = value;
+        input.value = value;
+        close();
+        form.submit();
+    };
+
+    input.addEventListener('focus', render);
+    input.addEventListener('input', () => {
+        hidden.value = '';
+        render();
+    });
+    input.addEventListener('keydown', (event) => {
+        const visible = visibleOptions();
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            if (list.hidden) {
+                render();
+                return;
+            }
+            setActive(Math.min(visible.length - 1, activeIndex + 1));
+        } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setActive(Math.max(0, activeIndex - 1));
+        } else if (event.key === 'Enter') {
+            if (! list.hidden && activeIndex >= 0 && visible[activeIndex]) {
+                event.preventDefault();
+                apply(visible[activeIndex].dataset.value);
+            }
+        } else if (event.key === 'Escape') {
+            close();
+        }
+    });
+    options.forEach((option) => {
+        option.addEventListener('mousedown', (event) => {
+            event.preventDefault();
+            apply(option.dataset.value);
+        });
+    });
+    document.addEventListener('click', (event) => {
+        if (! combo.contains(event.target)) {
+            close();
+        }
+    });
+    form.addEventListener('submit', () => {
+        const typed = input.value.trim();
+        if (typed === '') {
+            hidden.value = '';
+            return;
+        }
+        const exact = options.find((option) => (option.dataset.value || '').toLowerCase() === typed.toLowerCase());
+        hidden.value = exact ? exact.dataset.value : typed;
+    });
+});
+
+const languageEl = document.getElementById('language-data');
+const languageCanvas = document.getElementById('language-chart');
+if (languageEl && languageCanvas) {
+    const rows = JSON.parse(languageEl.textContent);
+    const palette = ['#0f5f5c', '#c46b2c', '#3d5a80', '#8a4b12', '#5c6b4a', '#7a4e7a', '#b08968', '#2f6f8f', '#9c6644', '#4a6fa5'];
+    new Chart(languageCanvas, {
+        type: 'doughnut',
+        data: {
+            labels: rows.map((row) => row.name),
+            datasets: [{
+                data: rows.map((row) => row.bytes),
+                backgroundColor: rows.map((_, index) => palette[index % palette.length]),
+                cutout: '58%',
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: { position: 'bottom' },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => {
+                            const bytes = Number(context.raw) || 0;
+                            const total = context.dataset.data.reduce((sum, value) => sum + Number(value || 0), 0);
+                            const percent = total > 0 ? ((bytes / total) * 100).toFixed(1) : '0.0';
+                            return `${context.label}: ${percent}% (${bytes} bytes)`;
+                        },
+                    },
+                },
+            },
         },
     });
 }

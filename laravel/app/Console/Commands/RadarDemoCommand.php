@@ -58,6 +58,7 @@ class RadarDemoCommand extends Command
         \Illuminate\Support\Facades\DB::table('discovery_evidence')->delete();
         \Illuminate\Support\Facades\DB::table('observations')->delete();
         \Illuminate\Support\Facades\DB::table('releases')->delete();
+        \Illuminate\Support\Facades\DB::table('project_languages')->delete();
         \Illuminate\Support\Facades\DB::table('project_topic')->delete();
         \Illuminate\Support\Facades\DB::table('collection_units')->delete();
         \Illuminate\Support\Facades\DB::table('collection_runs')->delete();

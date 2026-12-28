@@ -15,23 +15,39 @@ class PublicController extends Controller
         return view('public.overview', $this->catalog->overview());
     }
 
+    public function getStarted(): View
+    {
+        return view('public.get-started');
+    }
+
     public function directory(Request $request): View
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'topic' => ['nullable', 'string', 'max:50'],
             'category' => ['nullable', 'string', 'max:50'],
-            'language' => ['nullable', 'string', 'max:50'],
+            'language' => ['nullable', 'string', 'max:100'],
             'license' => ['nullable', 'string', 'max:50'],
             'activity' => ['nullable', 'in:recent,unknown'],
             'discovered_after' => ['nullable', 'date'],
-            'sort' => ['nullable', 'in:first_seen,pushed,stars,growth'],
+            'sort' => ['nullable', 'in:first_seen,pushed,stars,growth,name,language,license'],
+            'dir' => ['nullable', 'in:asc,desc'],
         ]);
+
+        $options = $this->catalog->directoryFilterOptions();
 
         return view('public.directory', [
             'projects' => $this->catalog->directory($filters),
             'filters' => $filters,
+            'languageOptions' => $options['languages'],
+            'licenseOptions' => $options['licenses'],
+            'topicOptions' => $options['topics'],
         ]);
+    }
+
+    public function aggregations(): View
+    {
+        return view('public.aggregations', $this->catalog->aggregations());
     }
 
     public function project(int $id): View
@@ -44,11 +60,90 @@ class PublicController extends Controller
             $observations = $observations->filter(fn ($row) => $row->observed_on->toDateString() >= $from)->values();
         }
 
+        $languageRows = $project->languages;
+        $languageTotal = (int) $languageRows->sum('bytes');
+        $latestObservation = $project->observations->sortByDesc(fn ($row) => $row->observed_on->toDateString())->first();
+        $latestObservationId = $latestObservation?->id;
+        $languageHistory = $project->observations
+            ->map(function ($observation) use ($latestObservationId) {
+                $rows = $observation->languageSnapshots;
+                $total = (int) $rows->sum('bytes');
+                if ($total <= 0) {
+                    return null;
+                }
+
+                $isCurrent = $latestObservationId === $observation->id;
+
+                return [
+                    'date' => $observation->observed_on->toDateString(),
+                    'label' => $isCurrent ? 'Current observation' : 'Observation',
+                    'languages' => $rows->map(fn ($row) => [
+                        'name' => $row->name,
+                        'bytes' => (int) $row->bytes,
+                        'percent' => round(((int) $row->bytes / $total) * 100, 1),
+                    ])->values(),
+                ];
+            })
+            ->filter()
+            ->values();
+        $baseline = $this->languageShareBaseline($languageHistory, $latestObservation?->observed_on?->toDateString());
+        $languageMix = $languageTotal > 0
+            ? $languageRows->map(function ($row) use ($languageTotal, $baseline) {
+                $percent = round(((int) $row->bytes / $languageTotal) * 100, 1);
+                $change = null;
+                if ($baseline !== null) {
+                    $previous = $baseline['shares'][$row->name] ?? 0.0;
+                    $delta = round($percent - $previous, 1);
+                    $change = $delta === 0.0 ? 0.0 : $delta;
+                }
+
+                return [
+                    'name' => $row->name,
+                    'bytes' => (int) $row->bytes,
+                    'percent' => $percent,
+                    'change' => $change,
+                ];
+            })->values()
+            : collect();
+
         return view('public.project', [
             'project' => $project,
             'observations' => $observations,
             'range' => $range,
             'change' => $this->catalog->sevenDayChange($project),
+            'languageMix' => $languageMix,
+            'languageHistory' => $languageHistory,
+            'languageBaseline' => $baseline,
+            'difficulty' => $project->difficultySignal(),
         ]);
+    }
+
+    private function languageShareBaseline($languageHistory, ?string $currentDate): ?array
+    {
+        if ($currentDate === null) {
+            return null;
+        }
+
+        $earlier = $languageHistory
+            ->filter(fn ($snapshot) => $snapshot['date'] < $currentDate)
+            ->sortBy('date')
+            ->values();
+        if ($earlier->isEmpty()) {
+            return null;
+        }
+
+        $windowStart = radar_now()->subDays(30)->toDateString();
+        $inWindow = $earlier->filter(fn ($snapshot) => $snapshot['date'] >= $windowStart)->values();
+        $chosen = $inWindow->isNotEmpty() ? $inWindow->first() : $earlier->last();
+        $shares = [];
+        foreach ($chosen['languages'] as $row) {
+            $shares[$row['name']] = (float) $row['percent'];
+        }
+
+        return [
+            'date' => $chosen['date'],
+            'label' => $inWindow->isNotEmpty() ? 'Last 30 days' : 'Previous update',
+            'shares' => $shares,
+        ];
     }
 }

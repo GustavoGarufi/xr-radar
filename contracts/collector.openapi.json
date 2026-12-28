@@ -99,6 +99,40 @@
         }
       }
     },
+    "/v1/languages": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "listLanguages",
+        "summary": "Resolve repository by ID and fetch the GitHub languages breakdown",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LanguagesRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observed repository language byte counts",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LanguagesResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/releases": {
       "post": {
         "tags": ["collection"],
@@ -119,6 +153,40 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ReleasesResponse" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" },
+          "429": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" },
+          "504": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/issues": {
+      "post": {
+        "tags": ["collection"],
+        "operationId": "countIssues",
+        "summary": "Count open GitHub issues and bug-labeled issues for one repository",
+        "security": [{ "ServiceToken": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/IssuesRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Official GitHub issue search counts",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/IssuesResponse" }
               }
             }
           },
@@ -378,6 +446,68 @@
           "unit_id": { "$ref": "#/components/schemas/Uuid" },
           "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
           "repository": { "$ref": "#/components/schemas/RepositoryRecord" },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "LanguageRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "bytes"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "bytes": { "type": "integer", "minimum": 0 }
+        }
+      },
+      "IssuesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "external_id", "full_name"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "full_name": { "type": "string", "minLength": 3, "maxLength": 200 }
+        }
+      },
+      "IssuesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "acquired_at", "external_id", "full_name", "open_issues", "open_bugs", "quota"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "full_name": { "type": "string" },
+          "open_issues": { "type": ["integer", "null"], "minimum": 0 },
+          "open_bugs": { "type": ["integer", "null"], "minimum": 0 },
+          "quota": { "$ref": "#/components/schemas/Quota" }
+        }
+      },
+      "LanguagesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "external_id"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" }
+        }
+      },
+      "LanguagesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["run_id", "unit_id", "acquired_at", "external_id", "full_name", "items", "quota"],
+        "properties": {
+          "run_id": { "$ref": "#/components/schemas/Uuid" },
+          "unit_id": { "$ref": "#/components/schemas/Uuid" },
+          "acquired_at": { "$ref": "#/components/schemas/UtcDateTime" },
+          "external_id": { "$ref": "#/components/schemas/ExternalId" },
+          "full_name": { "type": "string" },
+          "items": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/LanguageRecord" }
+          },
           "quota": { "$ref": "#/components/schemas/Quota" }
         }
       },

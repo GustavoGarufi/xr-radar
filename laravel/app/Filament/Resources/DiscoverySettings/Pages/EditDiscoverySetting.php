@@ -4,6 +4,7 @@ namespace App\Filament\Resources\DiscoverySettings\Pages;
 
 use App\Filament\Resources\DiscoverySettings\DiscoverySettingResource;
 use App\Models\DiscoverySetting;
+use App\Models\Topic;
 use App\Services\AdminService;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ class EditDiscoverySetting extends EditRecord
         return array_merge($data, $payload, [
             'enabled' => $payload['enabled'] ?? true,
             'schedule' => $payload['schedule'] ?? 'daily',
+            'search_topics' => Topic::query()->where('enabled', true)->orderBy('slug')->pluck('slug')->all(),
             'reason' => '',
         ]);
     }

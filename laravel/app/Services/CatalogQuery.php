@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Category;
 use App\Models\Observation;
 use App\Models\Project;
+use App\Models\ProjectLanguage;
 use App\Models\Release;
 use App\Models\SourceSnapshot;
+use App\Models\Topic;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,6 +38,7 @@ class CatalogQuery
             'recently_active' => $recentlyActive,
             'recent_releases' => $recentReleases,
             'recent_discovery_list' => (clone $visible)->orderByDesc('first_seen_at')->limit(8)->get(),
+            'lookout' => $this->lookoutProjects(),
             'trending' => $this->trending(),
             'categories' => $this->categoryBreakdown(),
             'history' => $this->discoveryHistory(30),
@@ -46,7 +49,7 @@ class CatalogQuery
 
     public function directory(array $filters): LengthAwarePaginator
     {
-        $query = $this->visible()->with('topics');
+        $query = $this->visible()->with(['topics', 'languages']);
         if (! empty($filters['q'])) {
             $term = '%'.$filters['q'].'%';
             $query->where(function (Builder $inner) use ($term) {
@@ -62,7 +65,14 @@ class CatalogQuery
             $query->whereHas('topics.categories', fn (Builder $category) => $category->where('slug', $filters['category']));
         }
         if (! empty($filters['language'])) {
-            $query->where('language', $filters['language']);
+            $language = $filters['language'];
+            $query->where(function (Builder $inner) use ($language) {
+                $inner->whereHas('languages', fn (Builder $row) => $row->where('name', $language))
+                    ->orWhere(function (Builder $fallback) use ($language) {
+                        $fallback->whereNull('last_language_success_at')
+                            ->where('language', $language);
+                    });
+            });
         }
         if (! empty($filters['license'])) {
             $query->where('license_spdx', $filters['license']);
@@ -78,19 +88,80 @@ class CatalogQuery
         }
 
         $sort = $filters['sort'] ?? 'first_seen';
+        $dir = $filters['dir'] ?? null;
+        if (! in_array($dir, ['asc', 'desc'], true)) {
+            $dir = in_array($sort, ['name', 'language', 'license'], true) ? 'asc' : 'desc';
+        }
         match ($sort) {
-            'pushed' => $query->orderByDesc('pushed_at'),
-            'stars' => $query->orderByDesc('stars'),
-            'growth' => $query->orderByDesc('stars'),
-            default => $query->orderByDesc('first_seen_at'),
+            'name' => $query->orderBy('full_name', $dir)->orderBy('id'),
+            'language' => $query->orderByRaw('language is null')->orderBy('language', $dir)->orderBy('id'),
+            'license' => $query->orderBy('license_spdx', $dir)->orderBy('id'),
+            'pushed' => $query->orderByRaw('pushed_at is null')->orderBy('pushed_at', $dir)->orderBy('id'),
+            'stars', 'growth' => $query->orderByRaw('stars is null')->orderBy('stars', $dir)->orderBy('id'),
+            default => $query->orderBy('first_seen_at', $dir)->orderBy('id', $dir === 'desc' ? 'asc' : 'desc'),
         };
 
         return $query->paginate(min(100, (int) ($filters['per_page'] ?? 20)))->withQueryString();
     }
 
+    public function directoryFilterOptions(): array
+    {
+        $visibleIds = $this->visible()->select('id');
+        $fromBreakdown = ProjectLanguage::query()
+            ->whereIn('project_id', $visibleIds)
+            ->whereHas('project', fn (Builder $project) => $project->whereNotNull('last_language_success_at'))
+            ->whereNotNull('name')
+            ->where('name', '!=', '')
+            ->distinct()
+            ->orderBy('name')
+            ->pluck('name');
+        $fallback = $this->visible()
+            ->whereNull('last_language_success_at')
+            ->whereNotNull('language')
+            ->where('language', '!=', '')
+            ->distinct()
+            ->orderBy('language')
+            ->pluck('language');
+        $languages = $fromBreakdown
+            ->merge($fallback)
+            ->unique()
+            ->sort(fn ($left, $right) => strcasecmp((string) $left, (string) $right))
+            ->values()
+            ->all();
+        $licenses = $this->visible()
+            ->whereNotNull('license_spdx')
+            ->where('license_spdx', '!=', '')
+            ->distinct()
+            ->orderBy('license_spdx')
+            ->pluck('license_spdx')
+            ->all();
+
+        $topics = Topic::query()
+            ->orderBy('slug')
+            ->pluck('slug')
+            ->all();
+
+        return [
+            'languages' => $languages,
+            'licenses' => $licenses,
+            'topics' => $topics,
+        ];
+    }
+
+    public function lookoutProjects(): Collection
+    {
+        return $this->visible()
+            ->where('github_created_at', '>=', radar_now()->subDays(90))
+            ->orderByDesc('stars')
+            ->orderByDesc('pushed_at')
+            ->orderByDesc('github_created_at')
+            ->limit(5)
+            ->get();
+    }
+
     public function project(int $id): Project
     {
-        return $this->visible()->with(['topics.categories', 'observations', 'releases'])->findOrFail($id);
+        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages'])->findOrFail($id);
     }
 
     public function trending(): Collection
@@ -202,6 +273,81 @@ class CatalogQuery
                 'visible_projects' => (clone $visible)->count(),
             ],
             'webxr' => SourceSnapshot::query()->where('source', 'webxr')->first(),
+        ];
+    }
+
+    public function aggregations(): array
+    {
+        $visible = $this->visible()->with('languages')->get();
+        $languageProjects = [];
+        $languageStars = [];
+        $languageForks = [];
+        $licenseProjects = [];
+        $licenseStars = [];
+        $licenseForks = [];
+        $pairCounts = [];
+
+        foreach ($visible as $project) {
+            $languages = $project->displayLanguages();
+            $license = $project->license_spdx ?: 'Unknown';
+            $licenseProjects[$license] = ($licenseProjects[$license] ?? 0) + 1;
+            if ($project->stars !== null) {
+                $licenseStars[$license] = ($licenseStars[$license] ?? 0) + $project->stars;
+            }
+            if ($project->forks !== null) {
+                $licenseForks[$license] = ($licenseForks[$license] ?? 0) + $project->forks;
+            }
+            foreach ($languages as $language) {
+                $languageProjects[$language] = ($languageProjects[$language] ?? 0) + 1;
+                if ($project->stars !== null) {
+                    $languageStars[$language] = ($languageStars[$language] ?? 0) + $project->stars;
+                }
+                if ($project->forks !== null) {
+                    $languageForks[$language] = ($languageForks[$language] ?? 0) + $project->forks;
+                }
+                $pair = $language.' · '.$license;
+                $pairCounts[$pair] = ($pairCounts[$pair] ?? 0) + 1;
+            }
+        }
+
+        $rank = function (array $counts, array $stars, array $forks): array {
+            $rows = [];
+            foreach ($counts as $name => $count) {
+                $rows[] = [
+                    'name' => $name,
+                    'projects' => $count,
+                    'stars' => $stars[$name] ?? null,
+                    'forks' => $forks[$name] ?? null,
+                ];
+            }
+            usort($rows, function ($a, $b) {
+                return [$b['projects'], $b['stars'] ?? -1, $a['name']] <=> [$a['projects'], $a['stars'] ?? -1, $b['name']];
+            });
+
+            return $rows;
+        };
+
+        $pairs = [];
+        foreach ($pairCounts as $name => $count) {
+            $pairs[] = ['name' => $name, 'projects' => $count];
+        }
+        usort($pairs, fn ($a, $b) => [$b['projects'], $a['name']] <=> [$a['projects'], $b['name']]);
+
+        $starred = $visible
+            ->filter(fn (Project $project) => $project->stars !== null)
+            ->sort(function (Project $a, Project $b) {
+                return [$b->stars, $b->forks ?? -1, $a->id] <=> [$a->stars, $a->forks ?? -1, $b->id];
+            })
+            ->take(10)
+            ->values();
+
+        return [
+            'visible_projects' => $visible->count(),
+            'languages_with_breakdown' => $visible->filter(fn (Project $project) => $project->last_language_success_at !== null)->count(),
+            'languages' => $rank($languageProjects, $languageStars, $languageForks),
+            'licenses' => $rank($licenseProjects, $licenseStars, $licenseForks),
+            'language_license_pairs' => array_slice($pairs, 0, 15),
+            'starred' => $starred,
         ];
     }
 }

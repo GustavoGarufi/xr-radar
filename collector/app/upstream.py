@@ -90,6 +90,11 @@ class FixtureTransport:
                 payload["html_url"] = "https://github.com/signal-yard/xr-hud"
         return UpstreamResult(payload, remaining=4990, reset_at=utcnow() + timedelta(hours=1))
 
+    def languages(self, external_id: str) -> UpstreamResult:
+        self._maybe_fail()
+        payload = json.loads((self.root / "github-languages.json").read_text())
+        return UpstreamResult(payload.get(str(external_id), {}), remaining=4988, reset_at=utcnow() + timedelta(hours=1))
+
     def releases(self, full_name: str, per_page: int) -> UpstreamResult:
         self._maybe_fail()
         releases = json.loads((self.root / "github-releases.json").read_text())
@@ -105,6 +110,25 @@ class FixtureTransport:
     def webxr_html(self) -> str:
         name = "webxr-changed.html" if self.settings.fixture_scenario == "webxr_changed" else self.settings.webxr_fixture
         return (self.root / name).read_text(encoding="utf-8")
+
+    def search_issues(self, query: str) -> UpstreamResult:
+        self._maybe_fail()
+        full_name = _qualifier(query, "repo:")
+        repos = {item.get("full_name"): item for item in self._all_repositories()}
+        repo = repos.get(full_name)
+        if repo is None:
+            raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        if "label:bug" in query:
+            total = 0
+        else:
+            total = repo.get("open_issues_count")
+            if total is None:
+                total = 0
+        return UpstreamResult(
+            {"total_count": int(total), "incomplete_results": False, "items": []},
+            remaining=8,
+            reset_at=utcnow() + timedelta(minutes=1),
+        )
 
     def _catalog(self, as_of: datetime | None = None) -> list[dict[str, Any]]:
         search = json.loads((self.root / "github-search.json").read_text())
@@ -172,8 +196,14 @@ class LiveTransport:
     def repository(self, external_id: str) -> UpstreamResult:
         return self._github(f"/repositories/{external_id}")
 
+    def languages(self, full_name: str) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/languages")
+
     def releases(self, full_name: str, per_page: int) -> UpstreamResult:
         return self._github(f"/repos/{full_name}/releases", {"per_page": per_page, "page": 1})
+
+    def search_issues(self, query: str) -> UpstreamResult:
+        return self._github("/search/issues", {"q": query, "per_page": 1})
 
     def webxr_html(self) -> str:
         if not self.settings.webxr_live_enabled:

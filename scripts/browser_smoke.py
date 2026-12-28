@@ -46,6 +46,11 @@ def main() -> int:
         raise SystemExit("Overview did not render XR Radar")
     if "Seven-day star change" not in overview:
         raise SystemExit("Overview is missing the seven-day list")
+    if "Get started" not in overview or "info-tip-trigger" not in overview:
+        raise SystemExit("Overview is missing Get started or info icons")
+    started = fetch("/get-started")
+    if "First path" not in started:
+        raise SystemExit("Get started page did not render")
     directory = fetch("/projects")
     if "Projects" not in directory and "directory" not in directory.lower():
         raise SystemExit("Directory did not render")

@@ -55,7 +55,12 @@ docker compose exec web php artisan radar:recover --sync
 cd collector && pytest
 python scripts/check_contract.py
 cd laravel && npm ci && npm run build && php artisan test
+python scripts/capture_screenshots.py
 ```
+
+## Public help
+
+Every public page must keep a **Get started** tab that opens its own page with the first path through the catalog. Help is a small ⓘ icon on each table, graph, metric group, list, and similar surface where an explanation makes sense. Update that icon copy when the surface gains or changes a feature. Info icons open on mouse hover and keyboard focus, stay usable on tap, and close with Escape. New public features are incomplete until Get started and the matching info-icon copy are updated.
 
 ## Constraints
 

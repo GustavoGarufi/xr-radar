@@ -6,24 +6,44 @@
         <h1>{{ $project->full_name }}</h1>
         <p class="lede">{{ $project->description ?: 'No description provided.' }}</p>
         <p><a href="{{ $project->html_url }}" rel="noreferrer">Open on GitHub</a></p>
+        @include('public.partials.local-actions', ['project' => $project])
+        <p class="hint">Star and watch are stored in this browser for the local user. GitHub login is not required.</p>
     </section>
 
+    <div class="surface-head">
+        <h2>Project metrics</h2>
+        @include('public.partials.info-tip', [
+            'label' => 'About project metrics',
+            'text' => 'Stars, forks, and license come from stored GitHub observations. Open issues exclude pull requests. Open bugs are open issues labeled bug. Difficulty is a labeled hint from open issues, stars, and recent pushes. It is not a quality score. Missing counts stay blank.',
+        ])
+    </div>
     <section class="metrics">
         <div class="metric"><span>Stars</span><strong>{{ $project->stars ?? '—' }}</strong></div>
         <div class="metric"><span>Forks</span><strong>{{ $project->forks ?? '—' }}</strong></div>
         <div class="metric"><span>License</span><strong>{{ $project->license_spdx }}</strong></div>
         <div class="metric"><span>Archive</span><strong>{{ $project->archived ? 'Archived' : 'Active listing' }}</strong></div>
+        <div class="metric"><span>Open issues</span><strong>{{ $project->open_issue_count ?? '—' }}</strong></div>
+        <div class="metric"><span>Open bugs</span><strong>{{ $project->open_bug_count ?? '—' }}</strong></div>
+        <div class="metric"><span>Difficulty</span><strong>{{ $difficulty['label'] }}</strong></div>
     </section>
+    <p class="hint">Open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }}</p>
 
     <section class="panel">
-        <h2>Signals</h2>
+        <div class="surface-head">
+            <h2>Signals</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About project signals',
+                'text' => 'Recently active means a push within 30 days. These are maintenance signals, not a quality score. Seven-day change needs two valid star counts seven UTC days apart. Star and Watch stay in this browser.',
+            ])
+        </div>
         <dl class="facts">
             <div><dt>First seen</dt><dd>{{ $project->first_seen_at?->utc()->toIso8601String() }}</dd></div>
-            <div><dt>GitHub created</dt><dd>{{ $project->github_created_at?->utc()->toDateString() }}</dd></div>
+            <div><dt>GitHub created</dt><dd>{{ radar_date($project->github_created_at?->utc()) }}</dd></div>
             <div><dt>Last push</dt><dd>{{ $project->pushed_at?->utc()->toIso8601String() ?: 'Unknown activity' }}</dd></div>
             <div><dt>Last observation</dt><dd class="{{ $project->metadataIsStale() ? 'stale' : '' }}">{{ $project->last_observed_at?->utc()->toIso8601String() }}</dd></div>
             <div><dt>Last release check</dt><dd class="{{ $project->releasesAreStale() ? 'stale' : '' }}">{{ $project->last_release_check_at?->utc()->toIso8601String() ?: 'Not checked' }}</dd></div>
-            <div><dt>Topics</dt><dd>{{ $project->topics->pluck('slug')->join(', ') }}</dd></div>
+            <div><dt>Topics</dt><dd>@include('public.partials.topic-badges', ['project' => $project])</dd></div>
+            <div><dt>Languages</dt><dd>@include('public.partials.language-badges', ['project' => $project, 'showAll' => true])</dd></div>
         </dl>
         <p class="hint">Recently active means a push within 30 days. These are maintenance signals, not a quality score.</p>
         @if($change)
@@ -40,8 +60,88 @@
     </section>
 
     <section class="panel">
+        <div class="surface-head">
+            <h2>Language mix</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About language mix',
+                'text' => 'Percentages use the stored GitHub language byte counts. They are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.',
+            ])
+        </div>
+        @if($languageMix->isEmpty())
+            <p class="empty">No language byte breakdown is stored for this project.</p>
+        @else
+            <p class="hint">Percentages use the stored GitHub language byte counts. They are not estimated.</p>
+            @if($languageBaseline)
+                <p class="hint">Share change compares with the {{ strtolower($languageBaseline['label']) }} snapshot from {{ $languageBaseline['date'] }}.</p>
+            @else
+                <p class="hint">Share change stays blank until an earlier language snapshot exists.</p>
+            @endif
+            <div class="language-mix">
+                <div class="language-chart-box">
+                    <canvas id="language-chart" aria-label="Language mix donut chart"></canvas>
+                </div>
+                <table>
+                    <caption>Current language bytes</caption>
+                    <thead><tr><th>Language</th><th>Bytes</th><th>Share</th><th>Share change</th></tr></thead>
+                    <tbody>
+                    @foreach($languageMix as $row)
+                        <tr>
+                            <td>{{ $row['name'] }}</td>
+                            <td class="tabular">{{ number_format($row['bytes']) }}</td>
+                            <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
+                            <td class="tabular">
+                                @if($row['change'] === null || $row['change'] === 0.0)
+                                    —
+                                @elseif($row['change'] > 0)
+                                    <span class="share-up">+{{ number_format($row['change'], 1) }}</span>
+                                @else
+                                    <span class="share-down">{{ number_format($row['change'], 1) }}</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+        @if($languageHistory->isEmpty())
+            <p class="empty">No historic language snapshot is stored yet. A snapshot is saved when collection records a new observation.</p>
+        @else
+            <div class="surface-head">
+                <h3>Language mix history</h3>
+                @include('public.partials.info-tip', [
+                    'label' => 'About language mix history',
+                    'text' => 'Each snapshot is the language byte breakdown stored with that observation. A snapshot is saved when collection records a new observation.',
+                ])
+            </div>
+            <p class="hint">Each snapshot is the language byte breakdown stored with that observation.</p>
+            @foreach($languageHistory as $snapshot)
+                <table>
+                    <caption>{{ $snapshot['label'] }} · {{ $snapshot['date'] }}</caption>
+                    <thead><tr><th>Language</th><th>Bytes</th><th>Share</th></tr></thead>
+                    <tbody>
+                    @foreach($snapshot['languages'] as $row)
+                        <tr>
+                            <td>{{ $row['name'] }}</td>
+                            <td class="tabular">{{ number_format($row['bytes']) }}</td>
+                            <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            @endforeach
+        @endif
+    </section>
+
+    <section class="panel">
         <div class="panel-head">
-            <h2>Stars and forks</h2>
+            <div class="surface-head">
+                <h2>Stars and forks</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About stars and forks',
+                    'text' => 'The chart plots stored observations for the selected range. Gaps stay visible and are not filled. The observation table lists the same history, with missing values shown as gap.',
+                ])
+            </div>
             <nav class="range" aria-label="Chart range">
                 @foreach(['7','30','90','365'] as $days)
                     <a href="{{ route('project', ['id' => $project->id, 'range' => $days]) }}" @if($range === $days) aria-current="page" @endif>{{ $days }}d</a>
@@ -52,15 +152,19 @@
             <p class="empty">Insufficient history for a trend. Gaps stay visible and are not filled.</p>
         @endif
         <canvas id="project-chart" height="180" aria-label="Stars and forks over time"></canvas>
-        <table>
+        <table class="sortable-table">
             <caption>Observation history</caption>
-            <thead><tr><th>Date</th><th>Stars</th><th>Forks</th></tr></thead>
+            <thead><tr>
+                <th data-sort-type="date">Date</th>
+                <th data-sort-type="number">Stars</th>
+                <th data-sort-type="number">Forks</th>
+            </tr></thead>
             <tbody>
             @forelse($observations as $row)
                 <tr>
-                    <td>{{ $row->observed_on->toDateString() }}</td>
-                    <td class="tabular">{{ $row->stars ?? 'gap' }}</td>
-                    <td class="tabular">{{ $row->forks ?? 'gap' }}</td>
+                    <td data-sort-value="{{ $row->observed_on->toDateString() }}">{{ radar_date($row->observed_on) }}</td>
+                    <td class="tabular" data-sort-value="{{ $row->stars ?? '' }}">{{ $row->stars ?? 'gap' }}</td>
+                    <td class="tabular" data-sort-value="{{ $row->forks ?? '' }}">{{ $row->forks ?? 'gap' }}</td>
                 </tr>
             @empty
                 <tr><td colspan="3">No observations recorded.</td></tr>
@@ -70,7 +174,13 @@
     </section>
 
     <section class="panel">
-        <h2>Observed releases</h2>
+        <div class="surface-head">
+            <h2>Observed releases</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About observed releases',
+                'text' => 'History lists releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.',
+            ])
+        </div>
         <p class="hint">History lists releases seen on the first GitHub page. Drafts are excluded.</p>
         <ul class="release-list">
             @forelse($project->releases as $release)
@@ -78,7 +188,7 @@
                     <a href="{{ $release->html_url }}">{{ $release->tag_name }}</a>
                     <span>{{ $release->name }}</span>
                     @if($release->prerelease)<em>Prerelease</em>@endif
-                    <time>{{ $release->published_at?->utc()->toDateString() }}</time>
+                    <time>{{ radar_date($release->published_at?->utc()) }}</time>
                 </li>
             @empty
                 <li class="empty">No published releases observed.</li>
@@ -89,4 +199,7 @@
 
 @push('scripts')
 <script type="application/json" id="project-data">@json($observations->map(fn ($row) => ['date' => $row->observed_on->toDateString(), 'stars' => $row->stars, 'forks' => $row->forks])->values())</script>
+@if($languageMix->isNotEmpty())
+<script type="application/json" id="language-data">@json($languageMix)</script>
+@endif
 @endpush

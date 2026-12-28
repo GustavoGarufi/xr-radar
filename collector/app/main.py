@@ -12,6 +12,10 @@ from app.errors import (
 )
 from app.schemas import (
     HealthResponse,
+    IssuesRequest,
+    IssuesResponse,
+    LanguagesRequest,
+    LanguagesResponse,
     ReleasesRequest,
     ReleasesResponse,
     RepositoryRequest,
@@ -92,10 +96,30 @@ def repository(payload: RepositoryRequest, collector: CollectorService = Depends
         raise
 
 
+@app.post("/v1/languages", response_model=LanguagesResponse, dependencies=[Depends(require_token)])
+def languages(payload: LanguagesRequest, collector: CollectorService = Depends(service)) -> LanguagesResponse:
+    try:
+        return collector.languages(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
 @app.post("/v1/releases", response_model=ReleasesResponse, dependencies=[Depends(require_token)])
 def releases(payload: ReleasesRequest, collector: CollectorService = Depends(service)) -> ReleasesResponse:
     try:
         return collector.releases(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/issues", response_model=IssuesResponse, dependencies=[Depends(require_token)])
+def issues(payload: IssuesRequest, collector: CollectorService = Depends(service)) -> IssuesResponse:
+    try:
+        return collector.issues(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

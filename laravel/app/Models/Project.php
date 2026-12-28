@@ -26,6 +26,10 @@ class Project extends Model
             'last_refresh_attempt_at' => 'datetime',
             'last_release_check_at' => 'datetime',
             'last_release_success_at' => 'datetime',
+            'last_language_check_at' => 'datetime',
+            'last_language_success_at' => 'datetime',
+            'last_issue_check_at' => 'datetime',
+            'last_issue_success_at' => 'datetime',
             'hidden_at' => 'datetime',
             'source_observed_at' => 'datetime',
         ];
@@ -44,6 +48,22 @@ class Project extends Model
     public function releases(): HasMany
     {
         return $this->hasMany(Release::class)->orderByDesc('published_at');
+    }
+
+    public function languages(): HasMany
+    {
+        return $this->hasMany(ProjectLanguage::class)->orderBy('position')->orderByDesc('bytes');
+    }
+
+    public function displayLanguages(): array
+    {
+        if ($this->last_language_success_at) {
+            $names = $this->languages->pluck('name')->filter()->values()->all();
+
+            return $names;
+        }
+
+        return $this->language ? [$this->language] : [];
     }
 
     public function evidence(): HasMany
@@ -80,5 +100,40 @@ class Project extends Model
 
         return $this->last_release_success_at === null
             || $this->last_release_success_at->lt(radar_now()->subHours($hours));
+    }
+
+    public function difficultySignal(): array
+    {
+        if ($this->open_issue_count === null || $this->stars === null) {
+            return [
+                'level' => null,
+                'label' => 'Unknown',
+                'detail' => 'Issue counts have not been collected from GitHub yet.',
+            ];
+        }
+
+        $issues = (int) $this->open_issue_count;
+        $stars = (int) $this->stars;
+        $recent = $this->pushed_at !== null && $this->pushed_at->gte(radar_now()->subDays(30));
+        $load = $issues / max($stars, 1);
+
+        if ($issues >= 25 || $load >= 0.5 || (! $recent && $issues >= 10)) {
+            $level = 'higher';
+            $label = 'Higher';
+        } elseif ($issues <= 3 && $recent) {
+            $level = 'lower';
+            $label = 'Lower';
+        } else {
+            $level = 'moderate';
+            $label = 'Moderate';
+        }
+
+        $activity = $recent ? 'pushed in the last 30 days' : 'no push in the last 30 days';
+
+        return [
+            'level' => $level,
+            'label' => $label,
+            'detail' => $issues.' open issues, '.$stars.' stars, '.$activity.'.',
+        ];
     }
 }

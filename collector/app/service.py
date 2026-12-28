@@ -10,6 +10,10 @@ from app.html_extract import extract_webxr_metadata
 from app.normalize import normalize_release, normalize_repository
 from app.schemas import (
     Quota,
+    IssuesRequest,
+    IssuesResponse,
+    LanguagesRequest,
+    LanguagesResponse,
     ReleasesRequest,
     ReleasesResponse,
     RepositoryRequest,
@@ -106,6 +110,60 @@ class CollectorService:
             quota=Quota(resource="core", remaining=result.remaining, reset_at=result.reset_at),
         )
 
+    def languages(self, request: LanguagesRequest) -> LanguagesResponse:
+        repo_result = self.transport.repository(request.external_id)
+        try:
+            record = normalize_repository(repo_result.payload)
+        except (ValueError, TypeError, KeyError) as exc:
+            raise CollectorError(
+                "upstream_unavailable",
+                "GitHub returned a repository that could not be normalized.",
+                status_code=502,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            ) from exc
+        if record["external_id"] != request.external_id:
+            raise CollectorError(
+                "identity_mismatch",
+                "GitHub returned a different repository identity.",
+                status_code=409,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            )
+        if record["visibility"] != "public":
+            raise CollectorError(
+                "private_repository",
+                "GitHub reported that this repository is not public.",
+                status_code=403,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            )
+        language_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        language_result = self.transport.languages(language_key)
+        payload = language_result.payload if isinstance(language_result.payload, dict) else {}
+        items = []
+        for name, raw_bytes in payload.items():
+            if not isinstance(name, str) or not name.strip():
+                continue
+            if isinstance(raw_bytes, bool) or not isinstance(raw_bytes, int) or raw_bytes < 0:
+                continue
+            items.append({"name": name.strip()[:100], "bytes": raw_bytes})
+        items.sort(key=lambda item: (-item["bytes"], item["name"]))
+        remaining = language_result.remaining if language_result.remaining is not None else repo_result.remaining
+        reset_at = language_result.reset_at or repo_result.reset_at
+        return LanguagesResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            items=items,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
     def releases(self, request: ReleasesRequest) -> ReleasesResponse:
         repo_result = self.transport.repository(request.external_id)
         try:
@@ -162,6 +220,30 @@ class CollectorService:
             quota=Quota(resource="core", remaining=release_result.remaining, reset_at=release_result.reset_at),
         )
 
+    def issues(self, request: IssuesRequest) -> IssuesResponse:
+        issue_query = f"repo:{request.full_name} is:issue is:open"
+        bug_query = f"repo:{request.full_name} is:issue is:open label:bug"
+        issue_result = self.transport.search_issues(issue_query)
+        bug_result = self.transport.search_issues(bug_query)
+        open_issues = _search_total(issue_result.payload)
+        open_bugs = _search_total(bug_result.payload)
+        remaining_values = [value for value in (issue_result.remaining, bug_result.remaining) if value is not None]
+        reset_values = [value for value in (issue_result.reset_at, bug_result.reset_at) if value is not None]
+        return IssuesResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=request.external_id,
+            full_name=request.full_name,
+            open_issues=open_issues,
+            open_bugs=open_bugs,
+            quota=Quota(
+                resource="search",
+                remaining=min(remaining_values) if remaining_values else None,
+                reset_at=max(reset_values) if reset_values else None,
+            ),
+        )
+
     def webxr(self, request: WebxrRequest) -> WebxrResponse:
         html = self.transport.webxr_html()
         try:
@@ -176,6 +258,19 @@ class CollectorService:
             acquired_at=utcnow(),
             **metadata,
         )
+
+
+def _search_total(payload: Any) -> int | None:
+    if not isinstance(payload, dict):
+        raise CollectorError("invalid_contract", "GitHub issue search returned a malformed payload.", status_code=502, retryable=False)
+    if payload.get("incomplete_results"):
+        raise CollectorError("upstream_unavailable", "GitHub issue search returned incomplete results.", status_code=502, retryable=True)
+    total = payload.get("total_count")
+    if total is None:
+        return None
+    if isinstance(total, bool) or not isinstance(total, int) or total < 0:
+        raise CollectorError("invalid_contract", "GitHub issue search returned an invalid count.", status_code=502, retryable=False)
+    return total
 
 
 def build_search_query(request: SearchRequest) -> tuple[str, str | None]:

@@ -9,6 +9,7 @@ collector/.env
 __pycache__/
 *.py[cod]
 .venv/
+.venv-screenshots/
 venv/
 .pytest_cache/
 

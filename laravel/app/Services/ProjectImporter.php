@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DiscoveryEvidence;
 use App\Models\Observation;
+use App\Models\ObservationLanguageSnapshot;
 use App\Models\Project;
 use App\Models\Release;
 use App\Models\Topic;
@@ -88,6 +89,25 @@ class ProjectImporter
         $project->needs_review = true;
         $project->review_reason = 'github_private';
         $project->save();
+    }
+
+    public function importLanguages(Project $project, array $items, string $acquiredAt): void
+    {
+        DB::transaction(function () use ($project, $items, $acquiredAt) {
+            $project->languages()->delete();
+            foreach (array_values($items) as $index => $item) {
+                $project->languages()->create([
+                    'name' => $item['name'],
+                    'bytes' => $item['bytes'],
+                    'position' => $index,
+                ]);
+            }
+
+            $acquired = CarbonImmutable::parse($acquiredAt)->utc();
+            $project->last_language_check_at = $acquired;
+            $project->last_language_success_at = $acquired;
+            $project->save();
+        });
     }
 
     public function importReleases(Project $project, array $items, string $acquiredAt, bool $complete): void
@@ -186,11 +206,32 @@ class ProjectImporter
             return;
         }
 
-        Observation::query()->create([
+        $observation = Observation::query()->create([
             'project_id' => $project->id,
             'observed_on' => $day,
             ...$values,
         ]);
+        $this->snapshotLanguages($project, $observation);
+    }
+
+    private function snapshotLanguages(Project $project, Observation $observation): void
+    {
+        $project->load('languages');
+        if ($project->languages->isEmpty() || (int) $project->languages->sum('bytes') <= 0) {
+            return;
+        }
+        if ($observation->languageSnapshots()->exists()) {
+            return;
+        }
+
+        foreach ($project->languages as $index => $language) {
+            ObservationLanguageSnapshot::query()->create([
+                'observation_id' => $observation->id,
+                'name' => $language->name,
+                'bytes' => $language->bytes,
+                'position' => $language->position ?? $index,
+            ]);
+        }
     }
 
     private function syncTopics(Project $project, array $slugs): void

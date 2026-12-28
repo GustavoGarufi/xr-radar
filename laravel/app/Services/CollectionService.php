@@ -57,19 +57,8 @@ class CollectionService
 
             $run = $this->createRun('discovery', $trigger, $occurrence, $asOf, $settings->revision);
             $payload = $settings->payload;
-            $topics = Topic::query()->where('enabled', true)->orderBy('slug')->get();
-            foreach ($topics as $topic) {
-                foreach ($payload['modes'] as $mode) {
-                    $this->addUnit($run, 'search', $topic->slug.':'.$mode.':1', [
-                        'as_of' => $asOf->toIso8601String(),
-                        'topic' => $topic->slug,
-                        'mode' => $mode,
-                        'page' => 1,
-                        'per_page' => (int) $payload['per_page'],
-                        'created_within_days' => (int) $payload['created_within_days'],
-                        'pushed_within_days' => (int) $payload['pushed_within_days'],
-                    ]);
-                }
+            foreach ($this->discoverySearchUnits($asOf, $payload) as $unit) {
+                $this->addUnit($run, 'search', $unit['target'], $unit['payload']);
             }
 
             $run->units_total = $run->units()->count();
@@ -77,6 +66,44 @@ class CollectionService
 
             return $run;
         });
+    }
+
+    public function discoverySearchUnits(CarbonImmutable $asOf, ?array $payload = null): array
+    {
+        $payload ??= DiscoverySetting::query()->where('active', true)->firstOrFail()->payload;
+        $units = [];
+        $topics = Topic::query()->where('enabled', true)->orderBy('slug')->get();
+        foreach ($topics as $topic) {
+            foreach ($payload['modes'] as $mode) {
+                $units[] = [
+                    'target' => $topic->slug.':'.$mode.':1',
+                    'payload' => [
+                        'as_of' => $asOf->toIso8601String(),
+                        'topic' => $topic->slug,
+                        'mode' => $mode,
+                        'page' => 1,
+                        'per_page' => (int) $payload['per_page'],
+                        'created_within_days' => (int) $payload['created_within_days'],
+                        'pushed_within_days' => (int) $payload['pushed_within_days'],
+                    ],
+                    'query' => $this->discoverySearchQuery($topic->slug, (string) $mode, $asOf, $payload),
+                ];
+            }
+        }
+
+        return $units;
+    }
+
+    public function discoverySearchQuery(string $topic, string $mode, CarbonImmutable $asOf, array $payload): string
+    {
+        $parts = ['topic:'.$topic, 'is:public', 'fork:false', 'archived:false'];
+        if ($mode === 'new') {
+            $parts[] = 'created:>='.$asOf->copy()->subDays((int) $payload['created_within_days'])->toDateString();
+        } elseif ($mode === 'active') {
+            $parts[] = 'pushed:>='.$asOf->copy()->subDays((int) $payload['pushed_within_days'])->toDateString();
+        }
+
+        return implode(' ', $parts);
     }
 
     public function startRefresh(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
@@ -96,7 +123,7 @@ class CollectionService
             $this->assertNoOverlap('refresh');
             $run = $this->createRun('refresh', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = Project::query()
+            $projects = $this->refreshableProjects()
                 ->orderByRaw('last_successful_refresh_at is not null')
                 ->orderBy('last_successful_refresh_at')
                 ->orderBy('id')
@@ -133,7 +160,7 @@ class CollectionService
             $this->assertNoOverlap('releases');
             $run = $this->createRun('releases', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = Project::query()
+            $projects = $this->refreshableProjects()
                 ->orderByRaw('last_release_check_at is not null')
                 ->orderBy('last_release_check_at')
                 ->orderBy('id')
@@ -144,6 +171,82 @@ class CollectionService
                 $this->addUnit($run, 'releases', $project->external_id, [
                     'external_id' => $project->external_id,
                     'per_page' => 10,
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
+    public function startLanguages(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $settings = DiscoverySetting::query()->where('active', true)->first();
+        $limit = (int) ($settings?->payload['language_limit'] ?? 150);
+        $occurrence = $trigger === 'manual'
+            ? 'manual:languages:'.Str::uuid()
+            : 'schedule:languages:'.$asOf->toDateString();
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('languages');
+            $run = $this->createRun('languages', $trigger, $occurrence, $asOf, $settings?->revision);
+
+            $projects = $this->refreshableProjects()
+                ->where('visibility', 'public')
+                ->orderByRaw('last_language_check_at is not null')
+                ->orderBy('last_language_check_at')
+                ->orderBy('id')
+                ->limit($limit)
+                ->get();
+
+            foreach ($projects as $project) {
+                $this->addUnit($run, 'languages', $project->external_id, [
+                    'external_id' => $project->external_id,
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
+    public function startIssues(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $limit = (int) config('radar.issue_limit', 150);
+        $occurrence = $trigger === 'manual'
+            ? 'manual:issues:'.Str::uuid()
+            : 'schedule:issues:'.$asOf->toDateString();
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('issues');
+            $run = $this->createRun('issues', $trigger, $occurrence, $asOf, null);
+
+            $projects = $this->refreshableProjects()
+                ->publiclyVisible()
+                ->orderByRaw('last_issue_check_at is not null')
+                ->orderBy('last_issue_check_at')
+                ->orderBy('id')
+                ->limit($limit)
+                ->get();
+
+            foreach ($projects as $project) {
+                $this->addUnit($run, 'issues', $project->external_id, [
+                    'external_id' => $project->external_id,
+                    'full_name' => $project->full_name,
                 ]);
             }
 
@@ -263,6 +366,8 @@ class CollectionService
                 'search' => $this->handleSearch($unit, $payload, $token),
                 'repository' => $this->handleRepository($unit, $payload, $token),
                 'releases' => $this->handleReleases($unit, $payload, $token),
+                'languages' => $this->handleLanguages($unit, $payload, $token),
+                'issues' => $this->handleIssues($unit, $payload, $token),
                 'webxr' => $this->handleWebxr($unit, $payload, $token),
                 default => throw new CollectorException('invalid_contract', 'Unknown operation.', false),
             };
@@ -447,6 +552,76 @@ class CollectionService
         });
     }
 
+    private function handleLanguages(CollectionUnit $unit, array $payload, string $token): void
+    {
+        try {
+            $body = $this->validator->languages($this->collector->post('/v1/languages', $payload), $payload);
+        } catch (CollectorException $exception) {
+            $project = Project::query()->where('external_id', $payload['external_id'])->first();
+            if ($project && $exception->errorCode === 'not_found') {
+                $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            if ($project && $exception->errorCode === 'private_repository') {
+                $this->importer->markPrivate($project, CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            throw $exception;
+        }
+
+        DB::transaction(function () use ($unit, $token, $body, $payload) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = Project::query()->where('external_id', $payload['external_id'])->firstOrFail();
+            $this->importer->importLanguages($project, $body['items'], $fresh->run->as_of->toIso8601String());
+            $fresh->fill([
+                'status' => 'succeeded',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->save();
+        });
+    }
+
+    private function handleIssues(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $project = Project::query()->where('external_id', $payload['external_id'])->first();
+        if ($project) {
+            $project->last_issue_check_at = radar_now();
+            $project->save();
+        }
+
+        try {
+            $body = $this->validator->issues($this->collector->post('/v1/issues', $payload), $payload);
+        } catch (CollectorException $exception) {
+            if ($project && $exception->errorCode === 'not_found') {
+                $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            throw $exception;
+        }
+
+        DB::transaction(function () use ($unit, $token, $body, $payload) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = Project::query()->where('external_id', $payload['external_id'])->firstOrFail();
+            $project->fill([
+                'open_issue_count' => $body['open_issues'],
+                'open_bug_count' => $body['open_bugs'],
+                'last_issue_success_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $fresh->fill([
+                'status' => 'succeeded',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->save();
+        });
+    }
+
     private function handleWebxr(CollectionUnit $unit, array $payload, string $token): void
     {
         $snapshot = SourceSnapshot::query()->firstOrCreate(
@@ -599,6 +774,16 @@ class CollectionService
         ]);
     }
 
+    private function refreshableProjects()
+    {
+        $query = Project::query();
+        if (! config('radar.demo_mode')) {
+            $query->whereNotIn('external_id', config('radar.fixture_external_ids', []));
+        }
+
+        return $query;
+    }
+
     private function assertNoOverlap(string $job): void
     {
         $running = CollectionRun::query()->where('job', $job)->where('status', 'running')->lockForUpdate()->exists();
@@ -651,11 +836,11 @@ class CollectionService
 
     private function requestCost(string $operation): int
     {
-        return $operation === 'releases' ? 2 : 1;
+        return in_array($operation, ['releases', 'languages', 'issues'], true) ? 2 : 1;
     }
 
     private function quotaResource(string $operation): string
     {
-        return $operation === 'search' ? 'search' : 'core';
+        return in_array($operation, ['search', 'issues'], true) ? 'search' : 'core';
     }
 }

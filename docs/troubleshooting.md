@@ -1,5 +1,9 @@
 # Troubleshooting
 
+## Port 8080 is already allocated
+
+Set `WEB_PORT` in `.env` to a free host port, recreate the `web` container, and open `http://localhost:$WEB_PORT`.
+
 ## Containers cannot reach PostgreSQL
 
 If the web container times out connecting to `db`, the host may have an `iptables-legacy` FORWARD policy of DROP while Docker uses nftables. `sudo iptables-legacy -P FORWARD ACCEPT` restores container networking.

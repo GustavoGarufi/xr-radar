@@ -61,13 +61,15 @@ class AdminService
 
     public function saveDiscoverySettings(array $payload, string $reason, ?User $actor): DiscoverySetting
     {
+        $searchTopics = $payload['search_topics'] ?? null;
+        unset($payload['search_topics']);
         $payload = $this->validateDiscoveryPayload($payload);
         $reason = trim($reason);
         if ($reason === '') {
             throw ValidationException::withMessages(['reason' => 'A reason is required.']);
         }
 
-        return DB::transaction(function () use ($payload, $reason, $actor) {
+        return DB::transaction(function () use ($payload, $searchTopics, $reason, $actor) {
             $current = DiscoverySetting::query()->where('active', true)->lockForUpdate()->first();
             $before = $current?->payload;
             if ($current) {
@@ -80,9 +82,48 @@ class AdminService
                 'active' => true,
             ]);
             $this->audit($actor, 'discovery.update', 'discovery_setting', (string) $next->id, $before, $payload, $reason);
+            if (is_array($searchTopics)) {
+                $this->saveSearchTopics($searchTopics, $reason, $actor);
+            }
 
             return $next;
         });
+    }
+
+    public function saveSearchTopics(array $enabledSlugs, string $reason, ?User $actor): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required.']);
+        }
+
+        $enabled = [];
+        foreach ($enabledSlugs as $slug) {
+            $slug = strtolower(trim((string) $slug));
+            if ($slug !== '') {
+                $enabled[$slug] = true;
+            }
+        }
+        if ($enabled === []) {
+            throw ValidationException::withMessages(['search_topics' => 'Enable at least one search topic.']);
+        }
+
+        $topics = Topic::query()->orderBy('slug')->get();
+        $known = $topics->pluck('slug')->all();
+        $unknown = array_diff(array_keys($enabled), $known);
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['search_topics' => 'Search topics must already exist in the catalog.']);
+        }
+
+        $before = $topics->mapWithKeys(fn (Topic $topic) => [$topic->slug => (bool) $topic->enabled])->all();
+        foreach ($topics as $topic) {
+            $topic->enabled = isset($enabled[$topic->slug]);
+            $topic->save();
+        }
+        $after = Topic::query()->orderBy('slug')->get()
+            ->mapWithKeys(fn (Topic $topic) => [$topic->slug => (bool) $topic->enabled])
+            ->all();
+        $this->audit($actor, 'topics.update', 'topic', 'search', $before, $after, $reason);
     }
 
     public function saveCategory(Category $category, string $name, array $topicSlugs, string $reason, ?User $actor): Category
@@ -130,6 +171,7 @@ class AdminService
             'project.hide' => $this->reverseHide($event, $reason, $actor),
             'project.restore' => $this->reverseRestore($event, $reason, $actor),
             'discovery.update' => $this->reverseDiscovery($event, $reason, $actor),
+            'topics.update' => $this->reverseSearchTopics($event, $reason, $actor),
             'category.update' => $this->reverseCategory($event, $reason, $actor),
             default => throw ValidationException::withMessages(['event' => 'This audit event cannot be reversed.']),
         };
@@ -198,6 +240,23 @@ class AdminService
             throw ValidationException::withMessages(['event' => 'A later edit conflicts with this reversal.']);
         }
         $this->hideProject($project, $reason, $actor);
+    }
+
+    private function reverseSearchTopics(AuditEvent $event, string $reason, ?User $actor): void
+    {
+        $current = Topic::query()->orderBy('slug')->get()
+            ->mapWithKeys(fn (Topic $topic) => [$topic->slug => (bool) $topic->enabled])
+            ->all();
+        if ($current !== $event->after) {
+            throw ValidationException::withMessages(['event' => 'A later edit conflicts with this reversal.']);
+        }
+        $enabled = [];
+        foreach (($event->before ?? []) as $slug => $isEnabled) {
+            if ($isEnabled) {
+                $enabled[] = $slug;
+            }
+        }
+        $this->saveSearchTopics($enabled, $reason, $actor);
     }
 
     private function reverseDiscovery(AuditEvent $event, string $reason, ?User $actor): void
