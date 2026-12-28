@@ -23,9 +23,9 @@ A completed batch in one domain does not mark another domain fresh. Failed or pa
 
 Pause one domain with `php artisan radar:pause metadata`. Other domains keep dispatching. Resume with `php artisan radar:resume metadata`. Discovery settings `schedule=manual` or `enabled=false` skip scheduled discovery only.
 
-Default per-run budgets stay conservative: core 400 and search 400. Search jobs cannot consume the core budget. Operators can raise measured limits later with `RADAR_CORE_BUDGET` and `RADAR_SEARCH_BUDGET`. Per-run caps remain: issue limit 150, language limit 150 unless discovery settings override languages, refresh and releases.
+Default per-run budgets stay conservative: core 400 and search 400. Search jobs cannot consume the core budget. Operators can raise measured limits later with `RADAR_CORE_BUDGET` and `RADAR_SEARCH_BUDGET`. Per-run caps remain: issue limit 150, language limit 150 unless discovery settings override languages, refresh and releases. Those caps bound a run. They are not a catalog-size ceiling.
 
-Discovery stays a bounded topic sample. Refresh still rotates never-refreshed and oldest-success projects first. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
+Discovery stays a bounded topic sample. Each metadata, release, language and issue run selects due work by configurable priority tiers: followed (empty until Milestone 4), emerging, established active, general catalog, then inactive or archived. Tiers allocate scarce run capacity. They do not exclude the rest of the eligible catalog from eventual collection. Higher tiers refresh sooner. The general catalog still rotates oldest attempt first. Archived projects keep last-good history and receive no reserved issue share. A smaller daily observation cohort may be used for high-frequency analytics and does not restrict wider-catalog collection. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
 
 ## Restart recovery
 
@@ -42,7 +42,7 @@ After a restart, `radar:recover` reclaims expired leases and dispatches delayed 
 - Authenticated issue search is paced under 30 requests/minute.
 - Issue runs skip projects whose `last_issue_success_at` is inside the 48-hour freshness window.
 - The collector sends GitHub `If-None-Match` when it has an ETag. An authenticated `304 Not Modified` reuses the cached payload and does not count against the primary rate limit.
-- Laravel retries use exponential backoff with jitter. `radar:recover` reclaims expired leases and dispatches delayed units.
+- Laravel retries use three attempts, exponential backoff with jitter, and non-retryable error classes. `radar:recover` reclaims expired leases and dispatches delayed units.
 
 ## Freshness and provenance
 

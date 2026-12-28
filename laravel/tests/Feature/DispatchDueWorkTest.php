@@ -98,8 +98,8 @@ class DispatchDueWorkTest extends TestCase
     {
         $this->collectorConfig();
         config(['radar.core_budget' => 1, 'radar.search_budget' => 400]);
-        $first = $this->project('partial-a', '4104', ['stars' => 9, 'last_successful_refresh_at' => '2026-12-19T12:00:00Z']);
-        $second = $this->project('partial-b', '4105', ['stars' => 4, 'last_successful_refresh_at' => '2026-12-18T12:00:00Z']);
+        $first = $this->project('partial-a', '4104', ['stars' => 9, 'last_successful_refresh_at' => '2026-12-17T12:00:00Z']);
+        $second = $this->project('partial-b', '4105', ['stars' => 4, 'last_successful_refresh_at' => '2026-12-16T12:00:00Z']);
         $this->fakeCollector();
         $this->pauseAllExcept(['metadata']);
 
@@ -144,6 +144,9 @@ class DispatchDueWorkTest extends TestCase
             'last_issue_success_at' => '2026-12-20T11:00:00Z',
             'open_issue_count' => 2,
             'open_bug_count' => 0,
+            'github_created_at' => '2025-01-01T12:00:00Z',
+            'pushed_at' => '2026-12-15T12:00:00Z',
+            'archived' => false,
         ]);
         $this->fakeCollector();
         $this->pauseAllExcept(['issues']);
@@ -286,6 +289,9 @@ class DispatchDueWorkTest extends TestCase
             'visibility' => 'public',
             'stars' => 1,
             'first_seen_at' => '2026-12-13T12:00:00Z',
+            'github_created_at' => '2025-01-01T12:00:00Z',
+            'pushed_at' => '2026-12-15T12:00:00Z',
+            'archived' => false,
         ], $extra));
     }
 }

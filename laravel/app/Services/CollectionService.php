@@ -35,6 +35,7 @@ class CollectionService
         private ProjectImporter $importer,
         private CatalogSeeder $seeder,
         private DomainSchedule $schedule,
+        private CollectionPriority $priority,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -120,12 +121,7 @@ class CollectionService
             $this->assertNoOverlap('refresh');
             $run = $this->createRun('refresh', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = $this->refreshableProjects()
-                ->orderByRaw('last_successful_refresh_at is not null')
-                ->orderBy('last_successful_refresh_at')
-                ->orderBy('id')
-                ->limit($limit)
-                ->get();
+            $projects = $this->priority->select($this->refreshableProjects(), 'metadata', $limit, $asOf);
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'repository', $project->external_id, [
@@ -155,12 +151,7 @@ class CollectionService
             $this->assertNoOverlap('releases');
             $run = $this->createRun('releases', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = $this->refreshableProjects()
-                ->orderByRaw('last_release_check_at is not null')
-                ->orderBy('last_release_check_at')
-                ->orderBy('id')
-                ->limit($limit)
-                ->get();
+            $projects = $this->priority->select($this->refreshableProjects(), 'releases', $limit, $asOf);
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'releases', $project->external_id, [
@@ -180,7 +171,7 @@ class CollectionService
     {
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
-        $limit = (int) ($settings?->payload['language_limit'] ?? 150);
+        $limit = (int) ($settings?->payload['language_limit'] ?? config('radar.language_limit', 150));
         $occurrence = $this->occurrenceKey('languages', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
@@ -191,13 +182,12 @@ class CollectionService
             $this->assertNoOverlap('languages');
             $run = $this->createRun('languages', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = $this->refreshableProjects()
-                ->where('visibility', 'public')
-                ->orderByRaw('last_language_check_at is not null')
-                ->orderBy('last_language_check_at')
-                ->orderBy('id')
-                ->limit($limit)
-                ->get();
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->where('visibility', 'public'),
+                'languages',
+                $limit,
+                $asOf,
+            );
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'languages', $project->external_id, [
@@ -226,18 +216,12 @@ class CollectionService
             $this->assertNoOverlap('issues');
             $run = $this->createRun('issues', $trigger, $occurrence, $asOf, null);
 
-            $freshAfter = radar_now()->subHours((int) config('radar.freshness_hours'));
-            $projects = $this->refreshableProjects()
-                ->publiclyVisible()
-                ->where(function ($query) use ($freshAfter) {
-                    $query->whereNull('last_issue_success_at')
-                        ->orWhere('last_issue_success_at', '<', $freshAfter);
-                })
-                ->orderByRaw('last_issue_check_at is not null')
-                ->orderBy('last_issue_check_at')
-                ->orderBy('id')
-                ->limit($limit)
-                ->get();
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->publiclyVisible(),
+                'issues',
+                $limit,
+                $asOf,
+            );
 
             foreach ($projects as $project) {
                 $this->addUnit($run, 'issues', $project->external_id, [

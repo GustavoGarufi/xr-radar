@@ -29,7 +29,23 @@ return [
         'webxr' => ['job' => 'webxr', 'interval_minutes' => (int) env('RADAR_WEBXR_INTERVAL_MINUTES', 1440)],
     ],
     'issue_limit' => 150,
+    'language_limit' => 150,
     'issue_search_per_minute' => 29,
+    'collection_tiers' => [
+        'emerging_window_days' => (int) env('RADAR_EMERGING_WINDOW_DAYS', 90),
+        'active_window_days' => (int) env('RADAR_ACTIVE_WINDOW_DAYS', 30),
+        'inactive_window_days' => (int) env('RADAR_INACTIVE_WINDOW_DAYS', 180),
+        'observation_cohort_limit' => (int) env('RADAR_OBSERVATION_COHORT_LIMIT', 40),
+        // Followed projects join this set after Milestone 4 identity exists.
+        'followed_external_ids' => [],
+        'tiers' => [
+            'followed' => ['share' => 20, 'issue_share' => 20, 'freshness_hours' => 24],
+            'emerging' => ['share' => 25, 'issue_share' => 30, 'freshness_hours' => 24],
+            'established_active' => ['share' => 30, 'issue_share' => 30, 'freshness_hours' => 48],
+            'general' => ['share' => 20, 'issue_share' => 20, 'freshness_hours' => 168],
+            'inactive_archived' => ['share' => 5, 'issue_share' => 0, 'freshness_hours' => 720],
+        ],
+    ],
     'lease_seconds' => 45,
     'worker_timeout' => 30,
     'run_deadline_seconds' => 900,

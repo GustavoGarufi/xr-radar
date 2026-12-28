@@ -56,6 +56,8 @@ Unavailable counts stay `null`. They are never coerced to zero.
 
 Metadata is fresh only after `last_successful_refresh_at` inside the 48-hour window. Discovery and `last_observed_at` do not count as refreshes. Never-refreshed projects are reported separately from stale ones in the overview, project pages, Filament and `/api/v1/sources`. Releases, languages and issues use their own success timestamps.
 
+Collection runs select due projects by priority tier. Followed projects rank first once follows exist. Emerging, established active, general catalog, and inactive or archived projects follow. Tier shares allocate a run limit. Unused slots spill so the eligible catalog still rotates. Per-run limits and request budgets are operational caps, not a maximum catalog size.
+
 ## Trending
 
 Seven-day ranking requires two valid observations on UTC dates seven days apart, with the latest sample at most 48 hours old. Only positive star gains are ranked. Declines remain visible on the project page and in `/api/v1/projects/{id}`.

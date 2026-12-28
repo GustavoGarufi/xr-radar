@@ -379,6 +379,9 @@ class IssueCollectionTest extends TestCase
             'provenance' => Project::PROVENANCE_LIVE,
             'stars' => 10,
             'first_seen_at' => '2026-12-13T12:00:00Z',
+            'github_created_at' => '2025-01-01T12:00:00Z',
+            'pushed_at' => '2026-12-15T12:00:00Z',
+            'archived' => false,
         ], $extras));
     }
 }

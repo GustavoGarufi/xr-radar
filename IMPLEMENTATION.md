@@ -20,10 +20,11 @@
 - Kept SQLite PHPUnit and added disposable PostgreSQL integration coverage. Tests never use the live `radar` database.
 - Started genuine historical collection for the current eligible live catalog: refresh, releases, languages, paced issues, and same-day observations. Existing history was preserved. Missing days stayed gaps.
 - Added interval due-work dispatch, independent domain freshness/retry state, configurable core vs search budgets, collector ETags, and unattended-operation docs. Wider discovery, Filament budget controls, people tables and issue/PR history stay later.
+- Added configurable priority tiers, reserved run shares, general-catalog rotation, and archived last-good preservation. Followed projects stay empty until Milestone 4. Per-run limits remain. No catalog-size ceiling.
 
 ## Outstanding
 
-- Priority queues, expanded discovery, Filament collection controls, people tables and issue/PR history.
+- Expanded discovery, Filament collection controls, people tables and issue/PR history.
 
 ## Current operating facts
 
@@ -32,7 +33,7 @@
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
-- Continuous due-work dispatch is on. Bounded topic discovery and current per-run caps remain. Default core and search budgets stay 400.
+- Continuous due-work dispatch is on. Collection selects due work by priority tier. Bounded topic discovery and current per-run caps remain. Default core and search budgets stay 400. No catalog-size ceiling.
 
 ## Blocked
 

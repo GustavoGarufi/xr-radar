@@ -30,7 +30,7 @@ npm run build
 php artisan test
 ```
 
-PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, the Get started page, and info-icon copy on public tables and graphs.
+PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, priority-tier ordering and rotation, the Get started page, and info-icon copy on public tables and graphs.
 
 ## PostgreSQL integration
 

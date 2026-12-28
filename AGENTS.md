@@ -54,6 +54,7 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
 - `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
 - Keep bounded topic discovery and current per-run caps. Do not add a catalog-size ceiling.
+- Select due collection work by priority tiers. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
 
 ## Commands
 
