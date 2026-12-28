@@ -19,6 +19,7 @@ from app.schemas import (
     ReleasesResponse,
     RepositoryRequest,
     RepositoryResponse,
+    RejectedSearchRecord,
     SearchRequest,
     SearchResponse,
     WebxrRequest,
@@ -33,29 +34,60 @@ class CollectorService:
         self.transport: FixtureTransport | LiveTransport = get_transport(settings)
 
     def search(self, request: SearchRequest) -> SearchResponse:
+        if request.page * request.per_page > 1000:
+            raise CollectorError(
+                "invalid_request",
+                "GitHub search returns at most 1,000 results.",
+                status_code=422,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            )
         query, sort = build_search_query(request)
         self._pace_search()
         result = self.transport.search(query, request.page, request.per_page, sort, request.as_of)
         payload = result.payload if isinstance(result.payload, dict) else {}
         raw_items = payload.get("items") or []
         accepted: list[dict[str, Any]] = []
+        rejected_rows: list[RejectedSearchRecord] = []
         rejected = 0
         for row in raw_items:
             try:
                 record = normalize_repository(row)
             except (ValueError, TypeError, KeyError):
                 rejected += 1
+                rejected_rows.append(RejectedSearchRecord(reason="malformed"))
                 continue
-            if record["visibility"] != "public" or record["fork"] or record["archived"]:
+            reason = None
+            if record["visibility"] != "public":
+                reason = "private"
+            elif record["fork"]:
+                reason = "fork"
+            elif record["archived"]:
+                reason = "archived"
+            if reason:
                 rejected += 1
+                rejected_rows.append(
+                    RejectedSearchRecord(
+                        external_id=record["external_id"],
+                        full_name=record["full_name"],
+                        owner=record["owner"],
+                        name=record["name"],
+                        description=record["description"],
+                        topics=record["topics"],
+                        reason=reason,
+                    )
+                )
                 continue
             accepted.append(record)
         if request.mode == "new":
             accepted.sort(key=lambda item: item["created_at"], reverse=True)
         elif request.mode == "active":
             accepted.sort(key=lambda item: item["pushed_at"] or item["created_at"], reverse=True)
-        capped = request.page >= 2 and result.link_next
-        has_more = result.link_next and request.page < 2
+        total = payload.get("total_count")
+        seen = request.page * request.per_page
+        capped = bool(isinstance(total, int) and total > 1000) or (seen >= 1000 and bool(result.link_next))
+        has_more = bool(result.link_next) and seen < 1000
         return SearchResponse(
             run_id=request.run_id,
             unit_id=request.unit_id,
@@ -65,12 +97,15 @@ class CollectorService:
             page=request.page,
             per_page=request.per_page,
             items=accepted,
+            rejected=rejected_rows,
             rejected_count=rejected,
             incomplete_results=bool(payload.get("incomplete_results")),
-            capped=capped or (request.page >= 2 and bool(payload.get("total_count", 0) > request.page * request.per_page)),
+            capped=capped,
             has_more=has_more,
-            github_total_count=payload.get("total_count"),
+            github_total_count=total if isinstance(total, int) else None,
             quota=Quota(resource="search", remaining=result.remaining, reset_at=result.reset_at),
+            source=request.source,
+            query=query,
         )
 
     def repository(self, request: RepositoryRequest) -> RepositoryResponse:
@@ -317,15 +352,28 @@ def _search_total(payload: Any) -> int | None:
 
 def build_search_query(request: SearchRequest) -> tuple[str, str | None]:
     as_of = request.as_of.date()
-    parts = [f"topic:{request.topic}", "is:public", "fork:false", "archived:false"]
     sort = None
     if request.mode == "new":
+        sort = None
+    elif request.mode == "active":
+        sort = "updated"
+    else:
+        sort = "stars"
+
+    if request.query:
+        query = request.query.strip()
+        for required in ("is:public", "fork:false", "archived:false"):
+            if required not in query.split():
+                query = f"{query} {required}"
+        return query, sort
+
+    parts = [f"topic:{request.topic}", "is:public", "fork:false", "archived:false"]
+    if request.range_start and request.range_end:
+        parts.append(f"created:{request.range_start}..{request.range_end}")
+    elif request.mode == "new":
         start = as_of - timedelta(days=request.created_within_days)
         parts.append(f"created:>={start.isoformat()}")
     elif request.mode == "active":
         start = as_of - timedelta(days=request.pushed_within_days)
         parts.append(f"pushed:>={start.isoformat()}")
-        sort = "updated"
-    else:
-        sort = "stars"
     return " ".join(parts), sort

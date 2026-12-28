@@ -18,6 +18,17 @@ class ResponseValidator
         foreach ($body['items'] as $item) {
             $this->repository($item);
         }
+        if (! array_key_exists('rejected', $body)) {
+            $body['rejected'] = [];
+        }
+        if (! is_array($body['rejected'])) {
+            throw new CollectorException('invalid_contract', 'Search rejected list is invalid.', false);
+        }
+        foreach ($body['rejected'] as $row) {
+            if (! is_array($row) || ! is_string($row['reason'] ?? null) || $row['reason'] === '') {
+                throw new CollectorException('invalid_contract', 'Search rejected row is invalid.', false);
+            }
+        }
 
         return $body;
     }

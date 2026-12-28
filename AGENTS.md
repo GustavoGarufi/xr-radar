@@ -18,7 +18,7 @@ The checked-in contract originally contained only `GET /health`. Version 1.0.0 n
 
 Repository visibility:
 
-- Discovery keeps only `visibility=public`, non-fork, non-archived rows. Other rows increment `rejected_count`.
+- Discovery keeps only `visibility=public`, non-fork, non-archived rows. Other rows increment `rejected_count` and are stored on the candidate queue with a rejection reason.
 - Refresh by GitHub ID returns `403 private_repository` when GitHub reports private or internal visibility. Laravel sets `visibility=private` immediately and removes the project from every public view. An administrator cannot override that.
 - `404 not_found` or a timeout does **not** mean deletion. Laravel keeps the last good record, sets `needs_review`, and shows age.
 - License status comes from GitHub `license.spdx_id` against the pinned allowlist in `laravel/config/radar.php`. Visibility is never used to infer a license. Missing or unrecognized licenses stay out of the default public directory.
@@ -53,7 +53,8 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - Authenticated issue search is paced under 30 requests/minute.
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
 - `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
-- Keep bounded topic discovery and current per-run caps. Do not add a catalog-size ceiling.
+- Discovery uses topic, keyword, technology, recent, date-partition, untagged, and curated-list sources. Keep per-run caps. Do not add a catalog-size ceiling.
+- Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery stay unimplemented until Milestone 4 identity exists.
 - Select due collection work by priority tiers. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
 
 ## Commands

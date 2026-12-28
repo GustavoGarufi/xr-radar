@@ -4,12 +4,12 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for repositories that entered through bounded topic discovery, then shows those stored facts on Overview, Directory, project pages, and Aggregations. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, and Aggregations. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
         <h2>What this catalog is</h2>
-        <p>Use XR Radar to find public XR projects, see whether they are moving, and inspect the observations behind the numbers. The catalog is a sample of repositories that matched enabled GitHub topics. It is not a complete census of XR software.</p>
+        <p>Use XR Radar to find public XR projects, see whether they are moving, and inspect the observations behind the numbers. The catalog is the observed set of accepted public XR repositories. Discovery still has gaps: GitHub search is capped, some repositories lack XR topic tags, and creator-driven sources wait for account identity. It is not a complete census of XR software.</p>
         <ul class="get-started-notes">
             <li>Counts come from stored GitHub metadata. XR Radar does not run project code.</li>
             <li>A project can belong to more than one category, topic, or language. Totals count unique projects unless a table says otherwise.</li>
@@ -81,7 +81,7 @@
     <section class="panel">
         <h2>How to read the numbers</h2>
         <ul class="get-started-notes">
-            <li>Discovery is a bounded topic sample, not a complete XR census. A repository that never matched an enabled topic will not appear here.</li>
+            <li>The catalog is the observed set of accepted public XR repositories, not a complete XR census. Remaining discovery gaps include GitHub’s 1,000-result search cap, repositories that never matched a configured query, and creator or contributor sources that are not enabled yet.</li>
             <li>Missing values stay blank, show as a dash, or appear as a gap. They are not filled in as zero.</li>
             <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>
             <li>Release, language, and issue freshness use their own success timestamps. A project can be fresh for metadata and still waiting on languages, releases, or issue counts.</li>

@@ -21,6 +21,13 @@ class EditDiscoverySetting extends EditRecord
             'enabled' => $payload['enabled'] ?? true,
             'schedule' => $payload['schedule'] ?? 'daily',
             'search_topics' => Topic::query()->where('enabled', true)->orderBy('slug')->pluck('slug')->all(),
+            'keyword_queries' => implode("\n", $payload['keyword_queries'] ?? config('radar.discovery.keyword_queries')),
+            'technology_queries' => implode("\n", $payload['technology_queries'] ?? config('radar.discovery.technology_queries')),
+            'untagged_queries' => implode("\n", $payload['untagged_queries'] ?? config('radar.discovery.untagged_queries')),
+            'curated_repository_ids' => implode("\n", $payload['curated_repository_ids'] ?? []),
+            'extra_search_limit' => $payload['extra_search_limit'] ?? config('radar.discovery.extra_search_limit'),
+            'partition_limit' => $payload['partition_limit'] ?? config('radar.discovery.partition_limit'),
+            'curated_limit' => $payload['curated_limit'] ?? config('radar.discovery.curated_limit'),
             'reason' => '',
         ]);
     }

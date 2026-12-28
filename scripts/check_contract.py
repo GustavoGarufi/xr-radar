@@ -23,6 +23,7 @@ SCHEMA_KEYS = (
     "HealthResponse",
     "SearchRequest",
     "SearchResponse",
+    "RejectedSearchRecord",
     "RepositoryRequest",
     "RepositoryResponse",
     "LanguagesRequest",

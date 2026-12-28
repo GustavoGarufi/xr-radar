@@ -38,6 +38,15 @@ class CatalogSeeder
                     'release_limit' => 100,
                     'enabled' => true,
                     'schedule' => 'daily',
+                    'keyword_queries' => config('radar.discovery.keyword_queries'),
+                    'technology_queries' => config('radar.discovery.technology_queries'),
+                    'untagged_queries' => config('radar.discovery.untagged_queries'),
+                    'curated_repository_ids' => config('radar.demo_mode')
+                        ? ['91016']
+                        : config('radar.discovery.curated_repository_ids'),
+                    'extra_search_limit' => config('radar.discovery.extra_search_limit'),
+                    'partition_limit' => config('radar.discovery.partition_limit'),
+                    'curated_limit' => config('radar.discovery.curated_limit'),
                 ],
             ]);
         }

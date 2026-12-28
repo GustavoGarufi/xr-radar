@@ -38,14 +38,7 @@ class FixtureTransport:
     def search(self, query: str, page: int, per_page: int, sort: str | None, as_of: datetime | None = None) -> UpstreamResult:
         self._maybe_fail("search")
         catalog = self._catalog(as_of)
-        topic = _qualifier(query, "topic:")
-        items = [item for item in catalog if topic in (item.get("topics") or [])]
-        if "created:>=" in query:
-            cutoff = _date_qualifier(query, "created:>=")
-            items = [item for item in items if item.get("created_at") and item["created_at"][:10] >= cutoff]
-        if "pushed:>=" in query:
-            cutoff = _date_qualifier(query, "pushed:>=")
-            items = [item for item in items if item.get("pushed_at") and item["pushed_at"][:10] >= cutoff]
+        items = [item for item in catalog if _fixture_matches(item, query)]
         if sort == "stars":
             items.sort(key=lambda item: item.get("stargazers_count") or 0, reverse=True)
         elif sort == "updated":
@@ -343,6 +336,59 @@ def _qualifier(query: str, prefix: str) -> str:
         if part.startswith(prefix):
             return part[len(prefix) :]
     return ""
+
+
+def _fixture_matches(item: dict[str, Any], query: str) -> bool:
+    topics = [str(topic) for topic in (item.get("topics") or [])]
+    haystack = " ".join(
+        [
+            str(item.get("name") or ""),
+            str(item.get("full_name") or ""),
+            str(item.get("description") or ""),
+            " ".join(topics),
+        ]
+    ).lower()
+    topic = _qualifier(query, "topic:")
+    if topic and topic not in topics:
+        return False
+    excluded = _qualifier(query, "-topic:")
+    if excluded and excluded in topics:
+        return False
+    language = _qualifier(query, "language:")
+    if language and str(item.get("language") or "").lower() != language.lower():
+        return False
+    repo = _qualifier(query, "repo:")
+    if repo and str(item.get("full_name") or "") != repo:
+        return False
+    if "created:>=" in query:
+        cutoff = _date_qualifier(query, "created:>=")
+        if not item.get("created_at") or item["created_at"][:10] < cutoff:
+            return False
+    if "pushed:>=" in query:
+        cutoff = _date_qualifier(query, "pushed:>=")
+        if not item.get("pushed_at") or item["pushed_at"][:10] < cutoff:
+            return False
+    created_range = _qualifier(query, "created:")
+    if created_range and ".." in created_range:
+        start, end = created_range.split("..", 1)
+        created = (item.get("created_at") or "")[:10]
+        if not created or created < start[:10] or created > end[:10]:
+            return False
+    keywords = _fixture_keywords(query)
+    if keywords and not any(keyword in haystack for keyword in keywords):
+        return False
+    return True
+
+
+def _fixture_keywords(query: str) -> list[str]:
+    cleaned = query
+    for token in query.split():
+        if ":" in token or token in {"OR", "AND", "NOT"}:
+            cleaned = cleaned.replace(token, " ")
+    cleaned = cleaned.replace("(", " ").replace(")", " ").replace('"', " ")
+    words = [word.lower() for word in cleaned.split() if len(word) >= 2]
+    skip = {"in", "name", "description", "topics", "readme", "is", "public", "fork", "false", "archived"}
+    return [word for word in words if word not in skip]
 
 
 def _date_qualifier(query: str, prefix: str) -> str:

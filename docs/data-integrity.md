@@ -10,6 +10,8 @@ PostgreSQL constraints are the final integrity check.
 | Project languages | Unique `(project_id, name)` | Replace the current mix after a successful language collection. |
 | Language snapshots | Unique `(observation_id, name)` | Attach or replace the same-UTC-day snapshot when languages arrive after the observation exists. Do not invent snapshots for days with no observation. |
 | Discovery evidence | Unique project, run, topic and mode | One repository can match several topics without multiplying project rows. |
+| Discovery candidates | Unique `(provider, external_id)` | Accept or reject with stored relevance signals and reasons. Duplicate GitHub IDs do not create a second project. |
+| Discovery partitions | Unique source key and date range | Date slices continue later runs when a search exceeds GitHub’s 1,000-result cap. |
 | Runs | Unique interval occurrence stamp or manual request UUID | Overlapping runs of the same job are rejected. |
 | Domain schedule | Primary key `collection_domains.domain` | Freshness, retry and next due stay independent per domain. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |

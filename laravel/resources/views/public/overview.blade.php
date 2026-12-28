@@ -4,14 +4,14 @@
     <section class="hero">
         <p class="eyebrow">Public XR software catalog</p>
         <h1>Find a project, see whether it is moving, and inspect the observations behind the numbers.</h1>
-        <p class="lede">Discovery uses bounded GitHub topic samples. Counts are unique projects. A repository can belong to more than one category.</p>
+        <p class="lede">Counts describe the observed accepted catalog. Discovery still has remaining gaps and is not a complete XR census. A repository can belong to more than one category.</p>
     </section>
 
     <div class="surface-head">
         <h2>Catalog metrics</h2>
         @include('public.partials.info-tip', [
             'label' => 'About catalog metrics',
-            'text' => 'These totals count unique public projects. Discoveries are projects first seen in the last 7 days. Recently active means a push in the last 30 days. Recent releases counts published releases from the last 30 days.',
+            'text' => 'These totals count unique public projects in the observed accepted catalog. Discoveries are projects first seen in the last 7 days. Recently active means a push in the last 30 days. Recent releases counts published releases from the last 30 days. Discovery still has remaining gaps and is not a complete XR census.',
         ])
     </div>
     <section class="metrics" aria-label="Catalog metrics">
@@ -66,7 +66,7 @@
                     <h2>Recent discoveries</h2>
                     @include('public.partials.info-tip', [
                         'label' => 'About recent discoveries',
-                        'text' => 'These are the newest public projects added to the catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.',
+                        'text' => 'These are the newest accepted public projects added to the catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date. The list is the observed catalog, not every public XR repository.',
                     ])
                 </div>
                 <a href="{{ route('directory', ['sort' => 'first_seen']) }}">Open directory</a>

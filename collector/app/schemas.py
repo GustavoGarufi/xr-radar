@@ -15,10 +15,25 @@ class SearchRequest(StrictModel):
     as_of: datetime
     topic: str = Field(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", min_length=1, max_length=50)
     mode: Literal["new", "active", "popular"]
-    page: int = Field(ge=1, le=2)
+    page: int = Field(ge=1, le=40)
     per_page: int = Field(ge=1, le=25)
     created_within_days: int = Field(default=14, ge=1, le=90)
     pushed_within_days: int = Field(default=30, ge=1, le=90)
+    source: Literal[
+        "topic",
+        "keyword",
+        "technology",
+        "recent_created",
+        "recent_updated",
+        "date_partition",
+        "untagged",
+        "curated_list",
+    ] = "topic"
+    source_key: str | None = Field(default=None, min_length=1, max_length=160)
+    query: str | None = Field(default=None, min_length=1, max_length=256)
+    partition_id: int | None = Field(default=None, ge=1)
+    range_start: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    range_end: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 class RepositoryRequest(StrictModel):
@@ -95,6 +110,16 @@ class ReleaseRecord(StrictModel):
     created_at: datetime
 
 
+class RejectedSearchRecord(StrictModel):
+    external_id: str | None = None
+    full_name: str | None = None
+    owner: str | None = None
+    name: str | None = None
+    description: str | None = None
+    topics: list[str] = Field(default_factory=list)
+    reason: Literal["fork", "private", "archived", "malformed"]
+
+
 class SearchResponse(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -104,12 +129,24 @@ class SearchResponse(StrictModel):
     page: int
     per_page: int
     items: list[RepositoryRecord]
+    rejected: list[RejectedSearchRecord]
     rejected_count: int
     incomplete_results: bool
     capped: bool
     has_more: bool
     github_total_count: int | None
     quota: Quota
+    source: Literal[
+        "topic",
+        "keyword",
+        "technology",
+        "recent_created",
+        "recent_updated",
+        "date_partition",
+        "untagged",
+        "curated_list",
+    ]
+    query: str
 
 
 class RepositoryResponse(StrictModel):

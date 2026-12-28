@@ -57,6 +57,8 @@ class RadarDemoCommand extends Command
     private function resetCollectedData(): void
     {
         \Illuminate\Support\Facades\DB::table('discovery_evidence')->delete();
+        \Illuminate\Support\Facades\DB::table('discovery_candidates')->delete();
+        \Illuminate\Support\Facades\DB::table('discovery_partitions')->delete();
         \Illuminate\Support\Facades\DB::table('observations')->delete();
         \Illuminate\Support\Facades\DB::table('releases')->delete();
         \Illuminate\Support\Facades\DB::table('project_languages')->delete();
@@ -70,7 +72,7 @@ class RadarDemoCommand extends Command
 
     private function drain(CollectionService $collection, string $runId): void
     {
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < 40; $i++) {
             $pending = CollectionRun::query()->find($runId)?->units()
                 ->whereIn('status', ['pending', 'retry'])
                 ->pluck('id') ?? collect();

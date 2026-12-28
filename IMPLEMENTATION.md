@@ -21,10 +21,11 @@
 - Started genuine historical collection for the current eligible live catalog: refresh, releases, languages, paced issues, and same-day observations. Existing history was preserved. Missing days stayed gaps.
 - Added interval due-work dispatch, independent domain freshness/retry state, configurable core vs search budgets, collector ETags, and unattended-operation docs. Wider discovery, Filament budget controls, people tables and issue/PR history stay later.
 - Added configurable priority tiers, reserved run shares, general-catalog rotation, and archived last-good preservation. Followed projects stay empty until Milestone 4. Per-run limits remain. No catalog-size ceiling.
+- Expanded discovery with a candidate queue, relevance evidence, rejection reasons, keyword/technology/recent/date-partition/untagged/curated sources, and public copy for the observed accepted catalog. Creator and contributor sources stay unimplemented until Milestone 4.
 
 ## Outstanding
 
-- Expanded discovery, Filament collection controls, people tables and issue/PR history.
+- Filament collection controls, people tables and issue/PR history.
 
 ## Current operating facts
 
@@ -33,7 +34,7 @@
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
-- Continuous due-work dispatch is on. Collection selects due work by priority tier. Bounded topic discovery and current per-run caps remain. Default core and search budgets stay 400. No catalog-size ceiling.
+- Continuous due-work dispatch is on. Collection selects due work by priority tier. Discovery writes candidates, accepts only XR-relevant public repositories, and keeps per-run search caps. Default core and search budgets stay 400. No catalog-size ceiling.
 
 ## Blocked
 

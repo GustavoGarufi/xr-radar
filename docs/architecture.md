@@ -22,7 +22,7 @@ The private contract covers six collection operations:
 
 | Operation | Identity | Result |
 |---|---|---|
-| `POST /v1/search` | Topic, mode and page | Normalized public repositories |
+| `POST /v1/search` | Topic or expanded query, mode and page | Normalized public repositories and rejected rows with reasons |
 | `POST /v1/repository` | GitHub ID | Current repository metadata |
 | `POST /v1/languages` | GitHub ID, then current name | Language byte counts |
 | `POST /v1/releases` | GitHub ID, then current name | First public release page |
@@ -42,7 +42,7 @@ Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`,
 
 ## Publication policy
 
-A repository is a candidate after discovery. The default public directory shows projects with a recognized SPDX identifier from the allowlist in `laravel/config/radar.php`. Unknown, missing and unrecognized licenses stay available for private review. License classification comes from GitHub metadata. Visibility is never used to infer a license.
+A repository is a candidate after discovery. Laravel stores provenance, relevance signals, and rejection reasons on `discovery_candidates`, unique on `(provider, external_id)`. A repository becomes a project only when stored evidence supports XR classification. The default public directory shows projects with a recognized SPDX identifier from the allowlist in `laravel/config/radar.php`. Unknown, missing and unrecognized licenses stay available for private review. License classification comes from GitHub metadata. Visibility is never used to infer a license.
 
 Private or internal GitHub visibility removes a project from every public response immediately. An administrator cannot override that. A 404 or timeout keeps the last good record and flags it for review.
 

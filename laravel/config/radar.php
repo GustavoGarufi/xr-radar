@@ -31,6 +31,28 @@ return [
     'issue_limit' => 150,
     'language_limit' => 150,
     'issue_search_per_minute' => 29,
+    'discovery' => [
+        'extra_search_limit' => (int) env('RADAR_DISCOVERY_EXTRA_SEARCH_LIMIT', 8),
+        'partition_limit' => (int) env('RADAR_DISCOVERY_PARTITION_LIMIT', 4),
+        'curated_limit' => (int) env('RADAR_DISCOVERY_CURATED_LIMIT', 5),
+        'search_result_cap' => 1000,
+        'keyword_queries' => [
+            'webxr in:name,description',
+            'openxr in:name,description',
+        ],
+        'technology_queries' => [
+            '"unity xr" in:name,description',
+            'openxr language:C++',
+        ],
+        'untagged_queries' => [
+            'webxr in:name,description -topic:webxr',
+            'openxr in:name,description -topic:openxr',
+        ],
+        // Fixture demo IDs. Live stays empty until operators add public GitHub IDs.
+        'curated_repository_ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('RADAR_CURATED_REPOSITORY_IDS', ''))))),
+        // Creator and contributor discovery stay unimplemented until Milestone 4 identity exists.
+        'deferred_sources' => ['creator', 'contributor'],
+    ],
     'collection_tiers' => [
         'emerging_window_days' => (int) env('RADAR_EMERGING_WINDOW_DAYS', 90),
         'active_window_days' => (int) env('RADAR_ACTIVE_WINDOW_DAYS', 30),

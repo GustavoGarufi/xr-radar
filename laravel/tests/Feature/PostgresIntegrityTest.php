@@ -36,6 +36,8 @@ class PostgresIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('project_languages'));
         $this->assertTrue(Schema::hasTable('observation_language_snapshots'));
         $this->assertTrue(Schema::hasTable('collection_domains'));
+        $this->assertTrue(Schema::hasTable('discovery_candidates'));
+        $this->assertTrue(Schema::hasTable('discovery_partitions'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'core_budget_used'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'search_budget_used'));
     }
@@ -82,6 +84,28 @@ class PostgresIntegrityTest extends TestCase
             'published_at' => '2026-12-19T13:00:00Z',
         ]));
         $this->assertSame(1, Release::query()->count());
+
+        \App\Models\DiscoveryCandidate::query()->create([
+            'provider' => 'github',
+            'external_id' => '5001',
+            'provenance' => 'live',
+            'status' => 'accepted',
+            'source' => 'topic',
+            'source_key' => 'webxr:popular',
+            'first_seen_at' => '2026-12-20T12:00:00Z',
+            'last_seen_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\DiscoveryCandidate::query()->create([
+            'provider' => 'github',
+            'external_id' => '5001',
+            'provenance' => 'live',
+            'status' => 'rejected',
+            'source' => 'keyword',
+            'source_key' => 'keyword:webxr',
+            'first_seen_at' => '2026-12-20T12:00:00Z',
+            'last_seen_at' => '2026-12-20T12:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\DiscoveryCandidate::query()->count());
     }
 
     public function test_language_and_snapshot_uniqueness_hold_on_replay(): void

@@ -93,7 +93,7 @@
             <h2>Projects</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About the project table',
-                'text' => 'The public list shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of this view. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. Never refreshed is labeled separately from stale. Missing star counts stay blank. /api/v1/projects uses the same publication policy and language names.',
+                'text' => 'The public list shows recognized SPDX licenses from the observed accepted catalog. Missing or unrecognized licenses stay out of this view. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. Never refreshed is labeled separately from stale. Missing star counts stay blank. Discovery still has remaining gaps. /api/v1/projects uses the same publication policy and language names.',
             ])
         </div>
         <div class="table-wrap desktop-only">

@@ -381,10 +381,20 @@
           "as_of": { "$ref": "#/components/schemas/UtcDateTime" },
           "topic": { "$ref": "#/components/schemas/TopicSlug" },
           "mode": { "$ref": "#/components/schemas/SearchMode" },
-          "page": { "type": "integer", "minimum": 1, "maximum": 2 },
+          "page": { "type": "integer", "minimum": 1, "maximum": 40 },
           "per_page": { "type": "integer", "minimum": 1, "maximum": 25 },
           "created_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 14 },
-          "pushed_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 30 }
+          "pushed_within_days": { "type": "integer", "minimum": 1, "maximum": 90, "default": 30 },
+          "source": {
+            "type": "string",
+            "enum": ["topic", "keyword", "technology", "recent_created", "recent_updated", "date_partition", "untagged", "curated_list"],
+            "default": "topic"
+          },
+          "source_key": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 160 }, { "type": "null" }], "default": null },
+          "query": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 256 }, { "type": "null" }], "default": null },
+          "partition_id": { "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }], "default": null },
+          "range_start": { "anyOf": [{ "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, { "type": "null" }], "default": null },
+          "range_end": { "anyOf": [{ "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }, { "type": "null" }], "default": null }
         }
       },
       "SearchResponse": {
@@ -399,12 +409,15 @@
           "page",
           "per_page",
           "items",
+          "rejected",
           "rejected_count",
           "incomplete_results",
           "capped",
           "has_more",
           "github_total_count",
-          "quota"
+          "quota",
+          "source",
+          "query"
         ],
         "properties": {
           "run_id": { "$ref": "#/components/schemas/Uuid" },
@@ -419,12 +432,35 @@
             "maxItems": 25,
             "items": { "$ref": "#/components/schemas/RepositoryRecord" }
           },
+          "rejected": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/RejectedSearchRecord" }
+          },
           "rejected_count": { "type": "integer", "minimum": 0 },
           "incomplete_results": { "type": "boolean" },
           "capped": { "type": "boolean" },
           "has_more": { "type": "boolean" },
           "github_total_count": { "type": ["integer", "null"], "minimum": 0 },
-          "quota": { "$ref": "#/components/schemas/Quota" }
+          "quota": { "$ref": "#/components/schemas/Quota" },
+          "source": {
+            "type": "string",
+            "enum": ["topic", "keyword", "technology", "recent_created", "recent_updated", "date_partition", "untagged", "curated_list"]
+          },
+          "query": { "type": "string", "minLength": 1, "maxLength": 512 }
+        }
+      },
+      "RejectedSearchRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["reason"],
+        "properties": {
+          "external_id": { "anyOf": [{ "$ref": "#/components/schemas/ExternalId" }, { "type": "null" }], "default": null },
+          "full_name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+          "owner": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+          "name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+          "description": { "anyOf": [{ "type": "string" }, { "type": "null" }], "default": null },
+          "topics": { "type": "array", "items": { "type": "string" }, "default": [] },
+          "reason": { "type": "string", "enum": ["fork", "private", "archived", "malformed"] }
         }
       },
       "RepositoryRequest": {

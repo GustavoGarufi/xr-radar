@@ -6,11 +6,11 @@ use App\Jobs\ProcessCollectionUnit;
 use App\Models\AuditEvent;
 use App\Models\CollectionRun;
 use App\Models\CollectionUnit;
+use App\Models\DiscoveryPartition;
 use App\Models\DiscoverySetting;
 use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
-use App\Models\Topic;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +36,8 @@ class CollectionService
         private CatalogSeeder $seeder,
         private DomainSchedule $schedule,
         private CollectionPriority $priority,
+        private DiscoveryQueryBuilder $discoveryQueries,
+        private CandidateQueue $candidates,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -58,7 +60,7 @@ class CollectionService
             $run = $this->createRun('discovery', $trigger, $occurrence, $asOf, $settings->revision);
             $payload = $settings->payload;
             foreach ($this->discoverySearchUnits($asOf, $payload) as $unit) {
-                $this->addUnit($run, 'search', $unit['target'], $unit['payload']);
+                $this->addUnit($run, $unit['operation'] ?? 'search', $unit['target'], $unit['payload']);
             }
 
             $run->units_total = $run->units()->count();
@@ -70,40 +72,12 @@ class CollectionService
 
     public function discoverySearchUnits(CarbonImmutable $asOf, ?array $payload = null): array
     {
-        $payload ??= DiscoverySetting::query()->where('active', true)->firstOrFail()->payload;
-        $units = [];
-        $topics = Topic::query()->where('enabled', true)->orderBy('slug')->get();
-        foreach ($topics as $topic) {
-            foreach ($payload['modes'] as $mode) {
-                $units[] = [
-                    'target' => $topic->slug.':'.$mode.':1',
-                    'payload' => [
-                        'as_of' => $asOf->toIso8601String(),
-                        'topic' => $topic->slug,
-                        'mode' => $mode,
-                        'page' => 1,
-                        'per_page' => (int) $payload['per_page'],
-                        'created_within_days' => (int) $payload['created_within_days'],
-                        'pushed_within_days' => (int) $payload['pushed_within_days'],
-                    ],
-                    'query' => $this->discoverySearchQuery($topic->slug, (string) $mode, $asOf, $payload),
-                ];
-            }
-        }
-
-        return $units;
+        return $this->discoveryQueries->units($asOf, $payload);
     }
 
     public function discoverySearchQuery(string $topic, string $mode, CarbonImmutable $asOf, array $payload): string
     {
-        $parts = ['topic:'.$topic, 'is:public', 'fork:false', 'archived:false'];
-        if ($mode === 'new') {
-            $parts[] = 'created:>='.$asOf->copy()->subDays((int) $payload['created_within_days'])->toDateString();
-        } elseif ($mode === 'active') {
-            $parts[] = 'pushed:>='.$asOf->copy()->subDays((int) $payload['pushed_within_days'])->toDateString();
-        }
-
-        return implode(' ', $parts);
+        return $this->discoveryQueries->topicQuery($topic, $mode, $asOf, $this->discoveryQueries->withDefaults($payload));
     }
 
     public function startRefresh(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
@@ -450,14 +424,32 @@ class CollectionService
             }
             $created = 0;
             $updated = 0;
+            $rejected = 0;
+            $source = (string) ($payload['source'] ?? 'topic');
+            $sourceKey = (string) ($payload['source_key'] ?? (($payload['topic'] ?? 'topic').':'.($payload['mode'] ?? 'popular')));
+            $acquiredAt = $fresh->run->as_of->toIso8601String();
+            foreach ($body['rejected'] ?? [] as $row) {
+                $this->candidates->rejectObserved($row, $unit->run_id, $source, $sourceKey, $acquiredAt);
+                $rejected++;
+            }
             foreach ($body['items'] as $item) {
-                $result = $this->importer->importSearchItem($item, $unit->run_id, $payload['topic'], $payload['mode'], $fresh->run->as_of->toIso8601String());
+                $result = $this->candidates->consider(
+                    $item,
+                    $unit->run_id,
+                    $source,
+                    $sourceKey,
+                    (string) ($payload['topic'] ?? 'keyword'),
+                    (string) ($payload['mode'] ?? 'popular'),
+                    $acquiredAt,
+                );
                 $created += $result['created'] ? 1 : 0;
                 $updated += $result['updated'] ? 1 : 0;
+                $rejected += $result['accepted'] ? 0 : 1;
             }
+            $rejectedCount = max((int) $body['rejected_count'], $rejected);
             $fresh->fill([
                 'status' => 'succeeded',
-                'rejected_count' => (int) $body['rejected_count'],
+                'rejected_count' => $rejectedCount,
                 'incomplete_results' => (bool) $body['incomplete_results'],
                 'capped' => (bool) $body['capped'],
                 'finished_at' => CarbonImmutable::now('UTC'),
@@ -468,19 +460,24 @@ class CollectionService
             $run = $fresh->run;
             $run->projects_discovered += $created;
             $run->projects_updated += $updated;
-            $run->rejected_rows += (int) $body['rejected_count'];
+            $run->rejected_rows += $rejectedCount;
             $run->capped = $run->capped || (bool) $body['capped'];
-            $run->partial_coverage = $run->partial_coverage || (bool) $body['incomplete_results'] || (int) $body['rejected_count'] > 0;
+            $run->partial_coverage = $run->partial_coverage || (bool) $body['incomplete_results'] || $rejectedCount > 0;
             $run->save();
 
-            $maxPages = (int) (DiscoverySetting::query()->where('active', true)->first()?->payload['max_pages'] ?? 2);
-            if (! empty($body['has_more']) && (int) $payload['page'] < $maxPages) {
+            $this->rememberSearchPartitions($payload, $body, $run->id);
+
+            $settings = $this->discoveryQueries->withDefaults(DiscoverySetting::query()->where('active', true)->first()?->payload ?? []);
+            $maxPages = (int) ($settings['max_pages'] ?? 2);
+            $nextPage = (int) $payload['page'] + 1;
+            if (! empty($body['has_more']) && (int) $payload['page'] < $maxPages && ! $this->discoveryQueries->pageExceedsResultCap($nextPage, (int) $payload['per_page'])) {
                 $next = $payload;
-                $next['page'] = (int) $payload['page'] + 1;
-                $this->addUnit($run, 'search', $payload['topic'].':'.$payload['mode'].':'.$next['page'], $next);
+                $next['page'] = $nextPage;
+                $target = ($payload['source_key'] ?? $payload['topic']).':'.($payload['mode'] ?? 'popular').':'.$next['page'];
+                $this->addUnit($run, 'search', $target, $next);
                 $run->units_total = $run->units()->count();
                 $run->save();
-                $followUpId = $run->units()->where('target', $payload['topic'].':'.$payload['mode'].':'.$next['page'])->value('id');
+                $followUpId = $run->units()->where('target', $target)->value('id');
             }
         });
 
@@ -491,9 +488,39 @@ class CollectionService
 
     private function handleRepository(CollectionUnit $unit, array $payload, string $token): void
     {
+        $run = $unit->run()->first();
+        $discoveryCandidate = $run && $run->job === 'discovery';
+
         try {
-            $body = $this->collector->post('/v1/repository', $payload);
+            $body = $this->collector->post('/v1/repository', [
+                'run_id' => $payload['run_id'],
+                'unit_id' => $payload['unit_id'],
+                'external_id' => $payload['external_id'],
+            ]);
         } catch (CollectorException $exception) {
+            if ($discoveryCandidate) {
+                $reason = match ($exception->errorCode) {
+                    'private_repository' => 'private',
+                    'not_found' => 'not_found',
+                    default => null,
+                };
+                if ($reason !== null) {
+                    $this->candidates->rejectObserved([
+                        'external_id' => $payload['external_id'],
+                        'reason' => $reason,
+                    ], $unit->run_id, (string) ($payload['source'] ?? 'curated_list'), (string) ($payload['source_key'] ?? 'curated'), $run->as_of->toIso8601String());
+                    $unit->fill([
+                        'status' => 'succeeded',
+                        'rejected_count' => 1,
+                        'finished_at' => CarbonImmutable::now('UTC'),
+                    ])->save();
+                    $run->rejected_rows += 1;
+                    $run->partial_coverage = true;
+                    $run->save();
+
+                    return;
+                }
+            }
             $project = $this->projectForCurrentProvenance($payload['external_id']);
             if ($project && $exception->errorCode === 'not_found') {
                 $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
@@ -507,9 +534,33 @@ class CollectionService
         $this->validator->echoIdsPublic($body, $payload);
         $this->validator->repository($body['repository'], $payload['external_id']);
 
-        DB::transaction(function () use ($unit, $token, $body) {
+        DB::transaction(function () use ($unit, $token, $body, $payload, $discoveryCandidate) {
             $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
             if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            if ($discoveryCandidate) {
+                $result = $this->candidates->consider(
+                    $body['repository'],
+                    $fresh->run_id,
+                    (string) ($payload['source'] ?? 'curated_list'),
+                    (string) ($payload['source_key'] ?? 'curated'),
+                    (string) ($payload['topic'] ?? 'curated'),
+                    (string) ($payload['mode'] ?? 'popular'),
+                    $fresh->run->as_of->toIso8601String(),
+                );
+                $fresh->fill([
+                    'status' => 'succeeded',
+                    'rejected_count' => $result['accepted'] ? 0 : 1,
+                    'finished_at' => CarbonImmutable::now('UTC'),
+                ])->save();
+                $run = $fresh->run;
+                $run->projects_discovered += $result['created'] ? 1 : 0;
+                $run->projects_updated += $result['updated'] ? 1 : 0;
+                $run->rejected_rows += $result['accepted'] ? 0 : 1;
+                $run->partial_coverage = $run->partial_coverage || ! $result['accepted'];
+                $run->save();
+
                 return;
             }
             $project = $this->projectForCurrentProvenance($body['repository']['external_id']);
@@ -911,6 +962,7 @@ class CollectionService
     {
         return match ($operation) {
             'search' => ['core' => 0, 'search' => 1],
+            'repository' => ['core' => 1, 'search' => 0],
             'releases', 'languages' => ['core' => 2, 'search' => 0],
             'issues' => ['core' => 1, 'search' => 2],
             'webxr' => ['core' => 0, 'search' => 0],
@@ -945,6 +997,79 @@ class CollectionService
         }
 
         return $this->quotaResource($operation);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  array<string, mixed>  $body
+     */
+    private function rememberSearchPartitions(array $payload, array $body, string $runId): void
+    {
+        $total = $body['github_total_count'] ?? null;
+        if (! is_int($total) || $total <= DiscoveryQueryBuilder::SEARCH_RESULT_CAP) {
+            if (! empty($payload['partition_id'])) {
+                DiscoveryPartition::query()->whereKey($payload['partition_id'])->update([
+                    'status' => 'complete',
+                    'github_total_count' => is_int($total) ? $total : null,
+                    'last_run_id' => $runId,
+                ]);
+            }
+
+            return;
+        }
+
+        $query = (string) ($payload['query'] ?? '');
+        $sourceKey = (string) ($payload['source_key'] ?? (($payload['topic'] ?? 'topic').':'.($payload['mode'] ?? 'popular')));
+        $asOf = CarbonImmutable::parse($payload['as_of'] ?? radar_now())->utc();
+
+        if (! empty($payload['range_start']) && ! empty($payload['range_end'])) {
+            foreach ($this->discoveryQueries->splitRange((string) $payload['range_start'], (string) $payload['range_end']) as $slice) {
+                DiscoveryPartition::query()->firstOrCreate(
+                    [
+                        'source_key' => $sourceKey,
+                        'range_start' => $slice['start'],
+                        'range_end' => $slice['end'],
+                    ],
+                    [
+                        'source' => 'date_partition',
+                        'query_base' => $query,
+                        'mode' => (string) ($payload['mode'] ?? 'popular'),
+                        'topic' => (string) ($payload['topic'] ?? 'date-partition'),
+                        'status' => 'pending',
+                        'github_total_count' => $total,
+                        'last_run_id' => $runId,
+                    ],
+                );
+            }
+            if (! empty($payload['partition_id'])) {
+                DiscoveryPartition::query()->whereKey($payload['partition_id'])->update([
+                    'status' => 'split',
+                    'github_total_count' => $total,
+                    'last_run_id' => $runId,
+                ]);
+            }
+
+            return;
+        }
+
+        foreach ($this->discoveryQueries->yearSlices($asOf) as $slice) {
+            DiscoveryPartition::query()->firstOrCreate(
+                [
+                    'source_key' => $sourceKey,
+                    'range_start' => $slice['start'],
+                    'range_end' => $slice['end'],
+                ],
+                [
+                    'source' => 'date_partition',
+                    'query_base' => $query !== '' ? $query : $this->discoverySearchQuery((string) ($payload['topic'] ?? 'webxr'), (string) ($payload['mode'] ?? 'popular'), $asOf, []),
+                    'mode' => (string) ($payload['mode'] ?? 'popular'),
+                    'topic' => (string) ($payload['topic'] ?? 'date-partition'),
+                    'status' => 'pending',
+                    'github_total_count' => $total,
+                    'last_run_id' => $runId,
+                ],
+            );
+        }
     }
 
     private function activeCooldown(string $operation): ?QuotaCooldown

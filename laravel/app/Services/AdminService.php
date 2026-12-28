@@ -195,6 +195,13 @@ class AdminService
             'release_limit' => (int) ($payload['release_limit'] ?? 0),
             'enabled' => (bool) ($payload['enabled'] ?? true),
             'schedule' => (string) ($payload['schedule'] ?? 'daily'),
+            'keyword_queries' => $this->stringList($payload['keyword_queries'] ?? config('radar.discovery.keyword_queries')),
+            'technology_queries' => $this->stringList($payload['technology_queries'] ?? config('radar.discovery.technology_queries')),
+            'untagged_queries' => $this->stringList($payload['untagged_queries'] ?? config('radar.discovery.untagged_queries')),
+            'curated_repository_ids' => $this->idList($payload['curated_repository_ids'] ?? config('radar.discovery.curated_repository_ids')),
+            'extra_search_limit' => (int) ($payload['extra_search_limit'] ?? config('radar.discovery.extra_search_limit')),
+            'partition_limit' => (int) ($payload['partition_limit'] ?? config('radar.discovery.partition_limit')),
+            'curated_limit' => (int) ($payload['curated_limit'] ?? config('radar.discovery.curated_limit')),
         ];
 
         if ($normalized['created_within_days'] < 1 || $normalized['created_within_days'] > 90) {
@@ -218,8 +225,40 @@ class AdminService
         if (! in_array($normalized['schedule'], ['daily', 'manual'], true)) {
             throw ValidationException::withMessages(['schedule' => 'Schedule must be daily or manual.']);
         }
+        if ($normalized['extra_search_limit'] < 0 || $normalized['extra_search_limit'] > 20) {
+            throw ValidationException::withMessages(['extra_search_limit' => 'Extra discovery searches per run must be between 0 and 20.']);
+        }
+        if ($normalized['partition_limit'] < 0 || $normalized['partition_limit'] > 10) {
+            throw ValidationException::withMessages(['partition_limit' => 'Date-partition searches per run must be between 0 and 10.']);
+        }
+        if ($normalized['curated_limit'] < 0 || $normalized['curated_limit'] > 20) {
+            throw ValidationException::withMessages(['curated_limit' => 'Curated repository lookups per run must be between 0 and 20.']);
+        }
 
         return $normalized;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stringList(mixed $value): array
+    {
+        if (is_string($value)) {
+            $value = preg_split('/\r\n|\r|\n/', $value) ?: [];
+        }
+        if (! is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(fn ($item) => trim((string) $item), $value), fn ($item) => $item !== ''));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function idList(mixed $value): array
+    {
+        return array_values(array_filter($this->stringList($value), fn ($item) => (bool) preg_match('/^[0-9]+$/', $item)));
     }
 
     private function reverseHide(AuditEvent $event, string $reason, ?User $actor): void
