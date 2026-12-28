@@ -41,5 +41,7 @@ class CatalogSeeder
                 ],
             ]);
         }
+
+        app(DomainSchedule::class)->ensure();
     }
 }

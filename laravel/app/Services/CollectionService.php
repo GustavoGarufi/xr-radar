@@ -34,6 +34,7 @@ class CollectionService
         private ResponseValidator $validator,
         private ProjectImporter $importer,
         private CatalogSeeder $seeder,
+        private DomainSchedule $schedule,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -41,12 +42,10 @@ class CollectionService
         $this->seeder->seed();
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->firstOrFail();
-        if (($settings->payload['enabled'] ?? true) === false && $trigger === 'schedule') {
+        if ($trigger === 'schedule' && (($settings->payload['enabled'] ?? true) === false || ($settings->payload['schedule'] ?? 'daily') === 'manual')) {
             throw new RuntimeException('Discovery is disabled.');
         }
-        $occurrence = $trigger === 'manual'
-            ? 'manual:discovery:'.($requestUuid ?: (string) Str::uuid())
-            : 'schedule:discovery:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('discovery', $trigger, $requestUuid);
 
         return DB::transaction(function () use ($asOf, $trigger, $settings, $occurrence) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -111,9 +110,7 @@ class CollectionService
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
         $limit = (int) ($settings?->payload['refresh_limit'] ?? 100);
-        $occurrence = $trigger === 'manual'
-            ? 'manual:refresh:'.Str::uuid()
-            : 'schedule:refresh:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('refresh', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -148,9 +145,7 @@ class CollectionService
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
         $limit = (int) ($settings?->payload['release_limit'] ?? 100);
-        $occurrence = $trigger === 'manual'
-            ? 'manual:releases:'.Str::uuid()
-            : 'schedule:releases:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('releases', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -186,9 +181,7 @@ class CollectionService
         $asOf ??= radar_now();
         $settings = DiscoverySetting::query()->where('active', true)->first();
         $limit = (int) ($settings?->payload['language_limit'] ?? 150);
-        $occurrence = $trigger === 'manual'
-            ? 'manual:languages:'.Str::uuid()
-            : 'schedule:languages:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('languages', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence, $settings) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -223,9 +216,7 @@ class CollectionService
     {
         $asOf ??= radar_now();
         $limit = (int) config('radar.issue_limit', 150);
-        $occurrence = $trigger === 'manual'
-            ? 'manual:issues:'.Str::uuid()
-            : 'schedule:issues:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('issues', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -264,9 +255,7 @@ class CollectionService
     public function startWebxr(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
-        $occurrence = $trigger === 'manual'
-            ? 'manual:webxr:'.Str::uuid()
-            : 'schedule:webxr:'.$asOf->toDateString();
+        $occurrence = $this->occurrenceKey('webxr', $trigger);
 
         return DB::transaction(function () use ($asOf, $trigger, $occurrence) {
             $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
@@ -333,8 +322,8 @@ class CollectionService
             }
         }
 
-        $cost = $this->requestCost($unit->operation);
-        if ($run && ($run->request_budget_used + $cost) > (int) config('radar.request_budget')) {
+        $costs = $this->requestCosts($unit->operation);
+        if ($run && $this->budgetExceeded($run, $costs)) {
             $run->stop_reason = 'budget';
             $run->save();
             $this->skipRemaining($run, 'budget');
@@ -367,7 +356,9 @@ class CollectionService
 
         $unit->refresh();
         if ($run) {
-            $run->request_budget_used += $cost;
+            $run->core_budget_used += $costs['core'];
+            $run->search_budget_used += $costs['search'];
+            $run->request_budget_used += $costs['core'] + $costs['search'];
             $run->save();
         }
 
@@ -752,7 +743,7 @@ class CollectionService
 
         $maxAttempts = (int) config('radar.max_attempts');
         $retry = $retryable && $fresh->attempts < $maxAttempts;
-        $delay = $retry ? (5 * $fresh->attempts) + random_int(0, 3) : 0;
+        $delay = $retry ? min(120, 5 * (2 ** max(0, $fresh->attempts - 1))) + random_int(0, 3) : 0;
         $available = $retry ? CarbonImmutable::now('UTC')->addSeconds($delay) : null;
         if ($exception->errorCode === 'rate_limited') {
             $coolUntil = QuotaCooldown::query()->where('resource', $quotaResource)->value('cool_until');
@@ -799,7 +790,9 @@ class CollectionService
         $run->units_total = $units->count();
         $run->finished_at = CarbonImmutable::now('UTC');
         $stoppedEarly = in_array($run->stop_reason, ['deadline', 'budget'], true);
-        if ($succeeded === 0 && ! $stoppedEarly) {
+        if ($units->isEmpty()) {
+            $run->status = 'succeeded';
+        } elseif ($succeeded === 0 && ! $stoppedEarly) {
             $run->status = 'failed';
         } elseif ($failed > 0 || $run->partial_coverage || $stoppedEarly || $units->contains(fn ($unit) => $unit->status === 'skipped')) {
             $run->status = 'partial';
@@ -807,6 +800,7 @@ class CollectionService
             $run->status = 'succeeded';
         }
         $run->save();
+        $this->schedule->recordRun($run);
     }
 
     private function addUnit(CollectionRun $run, string $operation, string $target, array $payload): void
@@ -915,13 +909,44 @@ class CollectionService
         $run->save();
     }
 
-    private function requestCost(string $operation): int
+    private function occurrenceKey(string $job, string $trigger, ?string $requestUuid = null): string
+    {
+        if ($trigger === 'manual') {
+            return 'manual:'.$job.':'.($requestUuid ?: (string) Str::uuid());
+        }
+
+        $state = $this->schedule->stateForJob($job);
+
+        return 'schedule:'.$job.':'.$this->schedule->occurrenceStamp($state);
+    }
+
+    /**
+     * @return array{core: int, search: int}
+     */
+    private function requestCosts(string $operation): array
     {
         return match ($operation) {
-            'releases', 'languages' => 2,
-            'issues' => 3,
-            default => 1,
+            'search' => ['core' => 0, 'search' => 1],
+            'releases', 'languages' => ['core' => 2, 'search' => 0],
+            'issues' => ['core' => 1, 'search' => 2],
+            'webxr' => ['core' => 0, 'search' => 0],
+            default => ['core' => 1, 'search' => 0],
         };
+    }
+
+    /**
+     * @param  array{core: int, search: int}  $costs
+     */
+    private function budgetExceeded(CollectionRun $run, array $costs): bool
+    {
+        if ($costs['core'] > 0 && ((int) $run->core_budget_used + $costs['core']) > $this->schedule->coreBudget()) {
+            return true;
+        }
+        if ($costs['search'] > 0 && ((int) $run->search_budget_used + $costs['search']) > $this->schedule->searchBudget()) {
+            return true;
+        }
+
+        return false;
     }
 
     private function quotaResource(string $operation): string

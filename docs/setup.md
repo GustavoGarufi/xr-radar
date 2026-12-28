@@ -34,4 +34,4 @@ Screenshot capture is documented in [screenshots.md](screenshots.md).
 
 ## Live collection
 
-Leave live collection off unless a collector-only `GITHUB_TOKEN` is configured and `COLLECTOR_MODE=live`. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots and terms check. See [source-policy.md](source-policy.md).
+Leave live collection off unless a collector-only `GITHUB_TOKEN` is configured and `COLLECTOR_MODE=live`. Do not commit that token. After the stack is up, `radar:dispatch` and `radar:recover` run unattended. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots and terms check. See [source-policy.md](source-policy.md) and [operations.md](operations.md).

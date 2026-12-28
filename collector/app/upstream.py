@@ -201,6 +201,7 @@ class FixtureTransport:
 class LiveTransport:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
+        self._conditional: dict[str, dict[str, Any]] = {}
 
     def search(self, query: str, page: int, per_page: int, sort: str | None, as_of: datetime | None = None) -> UpstreamResult:
         params = {"q": query, "page": page, "per_page": per_page}
@@ -255,6 +256,8 @@ class LiveTransport:
         return response.text
 
     def _github(self, path: str, params: dict[str, Any] | None = None) -> UpstreamResult:
+        cache_key = _cache_key(path, params)
+        cached = self._conditional.get(cache_key)
         headers = {
             "Accept": "application/vnd.github+json",
             "User-Agent": self.settings.github_user_agent,
@@ -262,10 +265,27 @@ class LiveTransport:
         }
         if self.settings.github_token:
             headers["Authorization"] = f"Bearer {self.settings.github_token}"
+        request_headers = dict(headers)
+        if cached and cached.get("etag"):
+            request_headers["If-None-Match"] = str(cached["etag"])
+        elif cached and cached.get("last_modified"):
+            request_headers["If-Modified-Since"] = str(cached["last_modified"])
         timeout = httpx.Timeout(self.settings.request_deadline_seconds, connect=self.settings.connect_timeout_seconds)
         try:
             with httpx.Client(base_url=self.settings.github_api_base, timeout=timeout, headers=headers) as client:
-                response = client.get(path, params=params)
+                response = client.get(path, params=params, headers=request_headers)
+                if response.status_code == 304:
+                    if cached and "payload" in cached:
+                        remaining = _int_header(response.headers.get("X-RateLimit-Remaining"))
+                        reset_at = _reset_header(response.headers.get("X-RateLimit-Reset"))
+                        return UpstreamResult(
+                            cached["payload"],
+                            remaining=remaining if remaining is not None else cached.get("remaining"),
+                            reset_at=reset_at or cached.get("reset_at"),
+                            link_next=bool(cached.get("link_next")),
+                            status_code=304,
+                        )
+                    response = client.get(path, params=params, headers=headers)
         except httpx.TimeoutException as exc:
             raise CollectorError("timeout", "GitHub timed out.", status_code=504, retryable=True) from exc
         except httpx.HTTPError as exc:
@@ -292,10 +312,24 @@ class LiveTransport:
             raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
         if response.status_code >= 500:
             raise CollectorError("upstream_unavailable", "GitHub is unavailable.", status_code=502, retryable=True)
+        if response.status_code == 304:
+            raise CollectorError("upstream_unavailable", "GitHub returned not-modified without a cached payload.", status_code=502, retryable=True)
         if response.status_code >= 400:
             raise CollectorError("upstream_unavailable", "GitHub rejected the request.", status_code=502, retryable=False)
         link_next = 'rel="next"' in (response.headers.get("Link") or "")
-        return UpstreamResult(response.json(), remaining=remaining, reset_at=reset_at, link_next=link_next)
+        payload = response.json()
+        etag = response.headers.get("ETag")
+        last_modified = response.headers.get("Last-Modified")
+        if etag or last_modified:
+            self._conditional[cache_key] = {
+                "etag": etag,
+                "last_modified": last_modified,
+                "payload": payload,
+                "remaining": remaining,
+                "reset_at": reset_at,
+                "link_next": link_next,
+            }
+        return UpstreamResult(payload, remaining=remaining, reset_at=reset_at, link_next=link_next)
 
 
 def get_transport(settings: Settings) -> FixtureTransport | LiveTransport:
@@ -330,3 +364,10 @@ def _reset_header(value: str | None) -> datetime | None:
     if number is None:
         return None
     return datetime.fromtimestamp(number, tz=UTC)
+
+
+def _cache_key(path: str, params: dict[str, Any] | None) -> str:
+    if not params:
+        return path
+    encoded = "&".join(f"{key}={params[key]}" for key in sorted(params))
+    return f"{path}?{encoded}"

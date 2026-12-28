@@ -300,7 +300,11 @@ class IssueCollectionTest extends TestCase
     public function test_budget_stop_leaves_partial_coverage_and_last_good_counts(): void
     {
         $this->collectorConfig();
-        config(['radar.request_budget' => 3]);
+        config([
+            'radar.request_budget' => 3,
+            'radar.core_budget' => 400,
+            'radar.search_budget' => 2,
+        ]);
         $first = $this->project('budget-a', '3015', [
             'open_issue_count' => 1,
             'open_bug_count' => 0,

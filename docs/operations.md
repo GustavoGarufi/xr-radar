@@ -4,38 +4,49 @@
 
 PostgreSQL and the collector must be healthy before Laravel starts. The `web` container runs migrations when `RUN_MIGRATIONS=true`. The worker and scheduler wait until `web` is healthy so they do not query tables before migrations finish.
 
-## Current schedule
+## Unattended collection
 
-The scheduler still runs one daily job per domain:
+The scheduler evaluates due work every minute with `radar:dispatch` and keeps `radar:recover` every minute. Routine collection continues after a batch without a manual click. Manual Filament and `radar:collect` runs remain an operator override.
 
-| Job | Time | Collector operation |
-|---|---|---|
-| `discovery` | 02:00 | `POST /v1/search` |
-| `refresh` | 03:00 | `POST /v1/repository` |
-| `releases` | 04:00 | `POST /v1/releases` |
-| `languages` | 04:30 | `POST /v1/languages` |
-| `issues` | 04:45 | `POST /v1/issues` |
-| `webxr` | 05:00 | `POST /v1/webxr` |
+Each domain keeps independent freshness, retry, and next-due state in `collection_domains`:
 
-`radar:recover` runs every minute. Expanded continuous collection is not enabled. Discovery stays a bounded topic sample. Per-run caps remain: request budget 400, issue limit 150, language limit 150 unless discovery settings override languages, refresh and releases.
+| Domain | Job | Default interval | Quota family |
+|---|---|---|---|
+| `discovery` | `discovery` | 360 minutes | search |
+| `metadata` | `refresh` | 60 minutes | core |
+| `releases` | `releases` | 90 minutes | core |
+| `languages` | `languages` | 90 minutes | core |
+| `issues` | `issues` | 120 minutes | search, plus one core identity lookup |
+| `webxr` | `webxr` | 1440 minutes | none of the GitHub budgets |
 
-Live historical collection for the current eligible catalog uses those same daily jobs and caps. Refresh rotates never-refreshed and oldest-success projects first. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
+A completed batch in one domain does not mark another domain fresh. Failed or partial runs keep last-good catalog data, record retry state on that domain, and become due again after a conservative backoff. Occurrence keys are interval stamps such as `schedule:refresh:initial`, not one key per UTC day.
+
+Pause one domain with `php artisan radar:pause metadata`. Other domains keep dispatching. Resume with `php artisan radar:resume metadata`. Discovery settings `schedule=manual` or `enabled=false` skip scheduled discovery only.
+
+Default per-run budgets stay conservative: core 400 and search 400. Search jobs cannot consume the core budget. Operators can raise measured limits later with `RADAR_CORE_BUDGET` and `RADAR_SEARCH_BUDGET`. Per-run caps remain: issue limit 150, language limit 150 unless discovery settings override languages, refresh and releases.
+
+Discovery stays a bounded topic sample. Refresh still rotates never-refreshed and oldest-success projects first. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
+
+## Restart recovery
+
+After a restart, `radar:recover` reclaims expired leases and dispatches delayed or pending units. A completed unit is a no-op on redelivery, so successful work is not duplicated. `radar:dispatch` then starts any domain whose next-due or retry time has arrived and that does not already have a running run.
 
 ## Leases, budgets and recovery
 
 - Units are claimed with a database lease and attempt token.
 - HTTP happens outside the write transaction.
 - An expired lease can be reclaimed. The old attempt token cannot commit.
-- Each run has a request budget of 400. Releases and languages reserve two requests. Issues reserve one core identity lookup plus two search requests.
+- Each run has independent core and search budgets, both 400 by default. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Discovery search reserves search requests only.
 - Deadlines and budget stops skip remaining units and set `stop_reason`.
 - GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
 - Authenticated issue search is paced under 30 requests/minute.
 - Issue runs skip projects whose `last_issue_success_at` is inside the 48-hour freshness window.
-- `radar:recover` reclaims expired leases and dispatches delayed units.
+- The collector sends GitHub `If-None-Match` when it has an ETag. An authenticated `304 Not Modified` reuses the cached payload and does not count against the primary rate limit.
+- Laravel retries use exponential backoff with jitter. `radar:recover` reclaims expired leases and dispatches delayed units.
 
 ## Freshness and provenance
 
-Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count. Never-refreshed projects are listed separately from stale ones. Live jobs select `provenance=live` rows. Fixture jobs select `provenance=fixture` rows.
+Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count. Never-refreshed projects are listed separately from stale ones. Live jobs select `provenance=live` rows. Fixture jobs select `provenance=fixture` rows. Domain success timestamps stay independent: a metadata refresh does not refresh releases, languages, or issue counts.
 
 ## Partial coverage
 
@@ -50,7 +61,7 @@ Rejected rows, incomplete upstream results, failed units, caps, deadlines and bu
 
 ## Logs and secrets
 
-Collector authentication failures return a shared error envelope. Tokens are not written to application logs. Do not commit `.env`. Change `COLLECTOR_SERVICE_TOKEN` before any shared deployment.
+Collector authentication failures return a shared error envelope. Tokens are not written to application logs. Do not commit `.env`. Change `COLLECTOR_SERVICE_TOKEN` before any shared deployment. Live GitHub credentials stay in the collector environment.
 
 ## Backup
 

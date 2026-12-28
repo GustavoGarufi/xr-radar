@@ -35,6 +35,9 @@ class PostgresIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasColumn('projects', 'provenance'));
         $this->assertTrue(Schema::hasTable('project_languages'));
         $this->assertTrue(Schema::hasTable('observation_language_snapshots'));
+        $this->assertTrue(Schema::hasTable('collection_domains'));
+        $this->assertTrue(Schema::hasColumn('collection_runs', 'core_budget_used'));
+        $this->assertTrue(Schema::hasColumn('collection_runs', 'search_budget_used'));
     }
 
     public function test_unique_constraints_reject_duplicate_catalog_rows(): void

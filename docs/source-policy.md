@@ -12,7 +12,7 @@ Laravel never calls GitHub. The collector performs search, repository and releas
 - A 404 or timeout keeps the last good record and flags it for review.
 - License status comes from GitHub SPDX against the allowlist in `laravel/config/radar.php`.
 
-This repository currently leaves live GitHub collection off because no `GITHUB_TOKEN` is configured in the environment.
+`.env.example` leaves `GITHUB_TOKEN` empty for the offline demo. A local live checkout can set a collector-only token without committing it.
 
 ## WebXR
 

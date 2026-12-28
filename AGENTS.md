@@ -48,11 +48,12 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - Units are claimed with a database lease and attempt token. HTTP happens outside the write transaction.
 - A completed unit is a no-op on redelivery. An expired lease can be reclaimed; the old attempt token cannot commit.
 - Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
-- Request budget is 400 per run. Releases and languages reserve two requests. Issues reserve one core identity lookup plus two search requests. Deadlines and budget stops skip remaining units and set `stop_reason`.
+- Core and search budgets are independent and default to 400 per run. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Search jobs cannot consume the core budget. Deadlines and budget stops skip remaining units and set `stop_reason`.
 - GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
 - Authenticated issue search is paced under 30 requests/minute.
-- `radar:recover` reclaims expired leases and dispatches delayed units.
-- Keep the daily scheduler, bounded topic discovery and current per-run caps until later milestones enable expanded collection.
+- The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
+- `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
+- Keep bounded topic discovery and current per-run caps. Do not add a catalog-size ceiling.
 
 ## Commands
 
@@ -61,6 +62,7 @@ docker compose up --build
 docker compose exec web php artisan migrate --force
 docker compose exec web php artisan radar:demo
 docker compose exec web php artisan radar:collect discovery --sync
+docker compose exec web php artisan radar:dispatch --sync
 docker compose exec web php artisan radar:provision-admin admin@example.local
 docker compose exec web php artisan radar:recover --sync
 cd collector && pytest

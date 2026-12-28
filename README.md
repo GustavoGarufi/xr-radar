@@ -54,7 +54,7 @@ These images come from the offline demo. Reproduce them with [docs/screenshots.m
 
 ## Collection
 
-The collector exposes six operations: search, repository refresh, languages, releases, issue counts and WebXR metadata. Laravel schedules those jobs daily and keeps bounded topic discovery and per-run caps. Expanded continuous collection is not enabled yet.
+The collector exposes six operations: search, repository refresh, languages, releases, issue counts and WebXR metadata. Laravel dispatches due work every minute, keeps `radar:recover`, and leaves bounded topic discovery and per-run caps in place. See [docs/operations.md](docs/operations.md) for unattended operation and restart recovery.
 
 Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count as refreshes. Never-refreshed projects are labeled separately from stale ones.
 

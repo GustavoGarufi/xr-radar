@@ -10,7 +10,7 @@ python -m pip install -r requirements-dev.txt
 pytest
 ```
 
-Pytest uses fixture transports, a fixed clock and a test service token. It covers health, authentication, search rejection, private and missing repositories, language and issue identity lookup, search pacing, draft exclusion, WebXR fixtures and the generated OpenAPI paths.
+Pytest uses fixture transports, a fixed clock and a test service token. It covers health, authentication, search rejection, private and missing repositories, language and issue identity lookup, search pacing, conditional GitHub requests, draft exclusion, WebXR fixtures and the generated OpenAPI paths.
 
 ## Contract
 
@@ -30,7 +30,7 @@ npm run build
 php artisan test
 ```
 
-PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, the Get started page, and info-icon copy on public tables and graphs.
+PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, the Get started page, and info-icon copy on public tables and graphs.
 
 ## PostgreSQL integration
 

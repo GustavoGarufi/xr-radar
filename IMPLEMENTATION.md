@@ -19,10 +19,11 @@
 - Added explicit `projects.provenance` isolation, metadata freshness that ignores discovery timestamps, issue identity lookup by GitHub ID, same-day language snapshots, and `/api/v1` parity for languages, issues, aggregations, lookout and freshness.
 - Kept SQLite PHPUnit and added disposable PostgreSQL integration coverage. Tests never use the live `radar` database.
 - Started genuine historical collection for the current eligible live catalog: refresh, releases, languages, paced issues, and same-day observations. Existing history was preserved. Missing days stayed gaps.
+- Added interval due-work dispatch, independent domain freshness/retry state, configurable core vs search budgets, collector ETags, and unattended-operation docs. Wider discovery, Filament budget controls, people tables and issue/PR history stay later.
 
 ## Outstanding
 
-- Expanded continuous collection, wider discovery, people tables and issue/PR history after the foundation milestone.
+- Priority queues, expanded discovery, Filament collection controls, people tables and issue/PR history.
 
 ## Current operating facts
 
@@ -31,7 +32,7 @@
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
-- Expanded collection stays off. Daily jobs, bounded topic discovery and current per-run caps remain.
+- Continuous due-work dispatch is on. Bounded topic discovery and current per-run caps remain. Default core and search budgets stay 400.
 
 ## Blocked
 
