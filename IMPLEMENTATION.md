@@ -27,10 +27,11 @@
 - Collected issue and pull request history from GitHub list endpoints, stored distinct reporter, closer, author, merger and reviewer roles, sampled reviews, community profile snapshots, contribution opportunities from GitHub labels, project health signals, and participation counters. Search stays a cheap sampled open-count job. Directory search matches name, owner and description without regard to letter case.
 - Added shared-owner and shared-contributor relationships, stored-fact comparison, and daily language and category trend series. Shared owners and shared commit contributors stay labeled separately. Comparison refuses unpublished IDs. Missing observation days stay gaps.
 - Added a local library, saved searches, a browser-local activity feed, and documented compatibility facts from README and manifest text. Compatibility facts cite a stored source path. Absence means not documented here.
+- Finished product polish: Get started and info-icon copy match shipped public surfaces, leftover portfolio wording and CI 8080 vs local 19090 notes are aligned, publication policy and nullable counts stay disclosed, and public layouts stay usable at 390, 768 and 1440 pixels.
 
 ## Outstanding
 
-- Product polish, public help, disclosure copy, and remaining operator documentation.
+- None for the approved implementation plan. GitHub authentication, additional providers, MCP, public deployment and monetization stay deferred.
 
 ## Current operating facts
 

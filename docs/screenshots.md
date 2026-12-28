@@ -1,4 +1,4 @@
-# Portfolio screenshots
+# Catalog screenshots
 
 Screenshots use the offline demo: synthetic fixtures, `COLLECTOR_MODE=fixture`, and the fixed clock `2026-12-20T12:00:00Z`. Do not capture live GitHub data for the README set.
 
@@ -12,7 +12,7 @@ docker compose exec web php artisan radar:demo
 docker compose exec web php artisan radar:provision-admin admin@example.local --password='choose-a-local-password'
 ```
 
-If port 8080 is taken, set `WEB_PORT` in `.env` and use `http://127.0.0.1:$WEB_PORT` below.
+If port 8080 is taken, set `WEB_PORT` in `.env` and use `http://127.0.0.1:$WEB_PORT` below. CI and `.env.example` default to `8080`. This checkout's local live stack uses `WEB_PORT=19090`; keep that port unchanged when capturing the live catalog separately from the README demo set.
 
 ## Capture
 
@@ -26,7 +26,7 @@ RADAR_ADMIN_PASSWORD='choose-a-local-password' \
 .venv-screenshots/bin/python scripts/capture_screenshots.py
 ```
 
-The script writes PNGs to `docs/screenshots/`. Public pages are captured at 1440, 768 and 390 pixels wide. Filament pages are captured at 1440 and 390. The overview capture fails if the demo banner is missing.
+The script writes PNGs to `docs/screenshots/`. Public pages are captured at 1440, 768 and 390 pixels wide: overview, directory, Get started, aggregations, compare, library, feed, and the demo project pages. Filament pages are captured at 1440 and 390. The overview capture fails if the demo banner is missing.
 
 ## Reproduce one viewport
 

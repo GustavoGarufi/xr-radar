@@ -57,7 +57,7 @@
     </main>
     <footer class="site-footer">
         <div class="wrap">
-            <p>XR Radar is a portfolio catalog of public XR software. Maintenance signals come from GitHub metadata, not from running project code.</p>
+            <p>XR Radar is a public catalog of XR software. Maintenance signals come from GitHub metadata, not from running project code.</p>
             <p>License classification uses GitHub SPDX metadata and a pinned allowlist. Visibility is never used to infer a license.</p>
         </div>
     </footer>

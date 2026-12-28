@@ -75,6 +75,12 @@ class ApiParityTest extends TestCase
         $this->assertSame(4, $detail['open_issue_count']);
         $this->assertSame('2026-12-20T10:00:00+00:00', $detail['last_language_success_at']);
         $this->assertSame('2026-12-20T10:30:00+00:00', $detail['last_issue_success_at']);
+        $this->assertArrayHasKey('last_contributor_success_at', $detail);
+        $this->assertArrayHasKey('last_issue_history_success_at', $detail);
+        $this->assertArrayHasKey('last_pull_success_at', $detail);
+        $this->assertArrayHasKey('last_community_success_at', $detail);
+        $this->assertArrayHasKey('last_compatibility_success_at', $detail);
+        $this->assertNull($detail['last_issue_history_success_at']);
         $this->assertArrayNotHasKey('starred', $detail);
         $this->assertArrayNotHasKey('watched', $detail);
 

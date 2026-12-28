@@ -21,7 +21,7 @@
 
     <section class="panel">
         <h2>First path</h2>
-        <p>Follow these steps in order the first time you use the catalog. Each step opens a public page. You can return here from the Get started tab after Aggregations.</p>
+        <p>Follow these steps in order the first time you use the catalog. Each step opens a public page. You can return here from the Get started tab after Feed.</p>
         <ol class="get-started-steps">
             <li>
                 <a href="{{ route('overview') }}">Open Overview</a> for the catalog snapshot.
@@ -50,13 +50,13 @@
                 Open a project to inspect the stored record.
                 <ul>
                     <li>Project metrics show stars, forks, license, archive state, collected open issues, collected open bugs, and a difficulty hint. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. It is not a quality score.</li>
-                    <li>Signals list first seen, GitHub created, last push, last observation, last successful refresh, metadata freshness, and the separate release, language, and issue check times.</li>
+                    <li>Signals list first seen, GitHub created, last push, last observation, last successful refresh, metadata freshness, and the separate release, language, issue, contributor, issue-history, pull-request, community, and compatibility check times. A completed metadata refresh does not mark those other domains fresh.</li>
                     <li>Language mix uses stored GitHub language byte counts. Percentages are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.</li>
                     <li>Stars and forks plot stored observations for 7, 30, 90, or 365 days. Gaps stay visible and are not filled. The observation table lists the same history, with missing values shown as gap.</li>
                     <li>Observed releases list published releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.</li>
                     <li>The owner account links to a public account page when a durable GitHub account ID is stored. Original creator stays unknown unless it can be established. The maintainer list shows the owner and commit contributors only.</li>
-                    <li>Contributor lists disclose GitHub’s cache delay and any anonymous remainder. Empty or unavailable lists stay empty with a coverage reason. Commit counts are not a quality score.</li>
-                    <li>Issue and pull request tabs list stored GitHub history. Pull requests are never stored as issues. Coverage and the last since cursor are shown. A capped sync stays incomplete.</li>
+                    <li>Contributor lists disclose GitHub’s cache delay and any anonymous remainder. Empty or unavailable lists stay empty with a coverage reason. Incomplete contributor coverage stays marked. Commit counts are not a quality score.</li>
+                    <li>Issue and pull request tabs list stored GitHub history. Pull requests are never stored as issues. Coverage and the last since cursor are shown. A capped sync stays incomplete. Review sampling is incomplete by design.</li>
                     <li>Contribution opportunities are open issues with published GitHub labels such as good first issue or help wanted.</li>
                     <li>The health tab lists archive state, push recency, community files, issue age, and responsiveness separately. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected.</li>
                     <li>Related through shared owners lists other visible projects with the same owner account. Related through shared contributors lists visible projects that share a stored commit contributor. Those relationships are labeled separately. Incomplete contributor coverage is marked. Hidden, private, and unrecognized-license projects never appear.</li>
@@ -114,7 +114,7 @@
             <li>Contributor statistics can be a few hours old. Anonymous authors stay separate from identified accounts. Missing contributor lists stay empty with a coverage reason.</li>
             <li>Missing values stay blank, show as a dash, or appear as a gap. They are not filled in as zero.</li>
             <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>
-            <li>Release, language, and issue freshness use their own success timestamps. A project can be fresh for metadata and still waiting on languages, releases, or issue counts.</li>
+            <li>Release, language, issue-count, contributor, issue-history, pull-request, community, and compatibility freshness use their own success timestamps. A project can be fresh for metadata and still waiting on those other domains. Incomplete or sampled coverage stays labeled. Missing counts stay blank rather than zero.</li>
             <li>Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. GitHub’s repository open-issue count includes pull requests and is a different stored figure. Issue counts stay blank until collection succeeds.</li>
             <li>Issue and pull request history use GitHub list endpoints. Search stays a cheap sampled count. Opportunity labels come from GitHub. Participation counters come from stored roles.</li>
             <li>Seven-day rankings and project charts need real observation days. Missing days stay gaps. XR Radar does not invent history to fill a chart.</li>

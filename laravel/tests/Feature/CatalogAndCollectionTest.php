@@ -34,7 +34,14 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('GitHub’s repository open-issue count includes pull requests')
             ->assertSee('What this catalog is')
             ->assertSee('Follow these steps in order')
+            ->assertSee('Get started tab after Feed')
+            ->assertSee('Incomplete or sampled coverage stays labeled')
+            ->assertDontSee('portfolio catalog')
             ->assertDontSee('>API</a>', false);
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('XR Radar is a public catalog of XR software.')
+            ->assertDontSee('portfolio catalog');
         $overview = $this->get('/')->assertOk()->getContent();
         $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Compare</a>'));
         $this->assertTrue(strpos($overview, '>Compare</a>') < strpos($overview, '>Library</a>'));
@@ -72,7 +79,10 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('About project metrics')
             ->assertSee('Difficulty is a labeled hint from open issues, stars, and recent pushes.')
             ->assertSee('Collected open issues exclude pull requests.')
-            ->assertSee('GitHub’s repository metadata count includes pull requests');
+            ->assertSee('GitHub’s repository metadata count includes pull requests')
+            ->assertSee('Last issue-history success')
+            ->assertSee('Last compatibility success')
+            ->assertSee('compatibility freshness use their own success timestamps');
     }
 
     public function test_hidden_project_is_absent_from_public_views(): void

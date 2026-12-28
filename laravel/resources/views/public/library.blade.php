@@ -24,7 +24,7 @@
             <h2>Watched projects</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About watched projects',
-                'text' => 'Watch marks a project you want to keep an eye on. The Feed page uses this browser’s watches. Clearing site data deletes the local library.',
+                'text' => 'Watch marks a project you want to keep an eye on. The Feed page uses this browser’s watches. Hidden, private, and unrecognized-license projects disappear from this library. Clearing site data deletes the local library.',
             ])
         </div>
         <div data-library-watched>

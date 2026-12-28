@@ -57,6 +57,8 @@ If host port 8080 is already taken, set `WEB_PORT` in `.env` and use that port i
 RADAR_BASE_URL=http://127.0.0.1:19090 python scripts/browser_smoke.py
 ```
 
+The smoke script covers overview, directory, related edges, compare, library, feed, aggregations, project tabs, account pages, admin login, and that `/admin/operations` stays behind login.
+
 CI copies `.env.example`, reads `WEB_PORT` from that file, and points the health checks, integration curls and browser smoke at the same port. Local `.env` ports stay unchanged.
 
 CI runs the collector suite, contract check, SQLite Laravel suite, disposable PostgreSQL suite, Compose demo, integration curls and the browser smoke script. See `.github/workflows/ci.yml`.

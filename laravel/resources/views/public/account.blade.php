@@ -41,6 +41,7 @@
             ])
         </div>
         <p class="hint">{{ $maintainers_note }} GitHub contributor statistics can be a few hours old.</p>
+        <div class="table-wrap">
         <table class="sortable-table">
             <caption>Latest stored commit contributions</caption>
             <thead><tr>
@@ -60,6 +61,7 @@
             @endforelse
             </tbody>
         </table>
+        </div>
     </section>
 
     <section class="panel">
@@ -71,6 +73,7 @@
             ])
         </div>
         <p class="hint">{{ $repositoryGraph['sample_note'] }}</p>
+        <div class="table-wrap">
         <table class="sortable-table">
             <caption>Owned repositories and commit contributions</caption>
             <thead><tr>
@@ -90,6 +93,7 @@
             @endforelse
             </tbody>
         </table>
+        </div>
         {{ $repositoryGraph['repositories']->onEachSide(1)->links('public.pagination') }}
     </section>
 

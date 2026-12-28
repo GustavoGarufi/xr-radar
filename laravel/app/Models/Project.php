@@ -282,6 +282,11 @@ class Project extends Model
         return $this->domainSuccessIsStale($this->last_community_success_at);
     }
 
+    public function compatibilityAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_compatibility_success_at);
+    }
+
     public function contributorCoverageLabel(): string
     {
         if ($this->contributorsNeverCollected()) {

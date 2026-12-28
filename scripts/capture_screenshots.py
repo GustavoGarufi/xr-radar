@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture deterministic XR Radar portfolio screenshots with Playwright.
+"""Capture deterministic XR Radar catalog screenshots with Playwright.
 
 Requires a running offline demo (fixture mode, RADAR_CLOCK=2026-12-20T12:00:00Z)
 and a provisioned Filament administrator. Does not enable live GitHub collection.
@@ -22,7 +22,12 @@ ADMIN_PASSWORD = os.environ.get("RADAR_ADMIN_PASSWORD", "")
 
 PUBLIC_PAGES = [
     ("/", "overview"),
+    ("/get-started", "get-started"),
     ("/projects", "directory"),
+    ("/aggregations", "aggregations"),
+    ("/compare", "compare"),
+    ("/library", "library"),
+    ("/feed", "feed"),
     ("/projects/10", "project-webxr-starter"),
     ("/projects/1", "project-ar-playground"),
 ]

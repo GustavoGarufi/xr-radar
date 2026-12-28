@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 def default_base_url() -> str:
@@ -135,7 +136,10 @@ def main() -> int:
     login = chrome_dump("/admin/login")
     if "Sign in" not in login and "Login" not in login and "email" not in login.lower():
         raise SystemExit("Admin login page did not render")
-    print("Browser smoke checks passed for overview, directory, related, compare, library, feed, aggregations, project tabs, account and admin login.")
+    operations = chrome_dump("/admin/operations")
+    if "Sign in" not in operations and "Login" not in operations and "email" not in operations.lower():
+        raise SystemExit("Admin operations did not stay behind login")
+    print("Browser smoke checks passed for overview, directory, related, compare, library, feed, aggregations, project tabs, account, admin login and admin operations.")
     return 0
 
 

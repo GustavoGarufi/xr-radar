@@ -322,6 +322,11 @@ class V1Controller extends Controller
             $payload['last_release_check_at'] = $project->last_release_check_at?->utc()->toIso8601String();
             $payload['last_language_success_at'] = $project->last_language_success_at?->utc()->toIso8601String();
             $payload['last_issue_success_at'] = $project->last_issue_success_at?->utc()->toIso8601String();
+            $payload['last_contributor_success_at'] = $project->last_contributor_success_at?->utc()->toIso8601String();
+            $payload['last_issue_history_success_at'] = $project->last_issue_history_success_at?->utc()->toIso8601String();
+            $payload['last_pull_success_at'] = $project->last_pull_success_at?->utc()->toIso8601String();
+            $payload['last_community_success_at'] = $project->last_community_success_at?->utc()->toIso8601String();
+            $payload['last_compatibility_success_at'] = $project->last_compatibility_success_at?->utc()->toIso8601String();
         }
 
         return $payload;

@@ -16,9 +16,9 @@ docker compose up --build
 docker compose exec web php artisan radar:demo
 ```
 
-Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`.
+Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`. `.env.example` and CI default to `WEB_PORT=8080`.
 
-If port 8080 is already allocated, set `WEB_PORT` in `.env` to a free host port.
+If port 8080 is already allocated, set `WEB_PORT` in `.env` to a free host port. This checkout's local live stack uses `WEB_PORT=19090` and PostgreSQL host port `54329`. Do not change those local ports.
 
 The `web` container migrates on boot when `RUN_MIGRATIONS=true`. Workers and the scheduler wait until `web` is healthy so they start after migrations.
 

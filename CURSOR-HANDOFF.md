@@ -1,5 +1,7 @@
 # XR Radar — MVP implementation brief for Cursor
 
+> Current product note: this file is the original MVP implementation brief. XR Radar is now an independently owned open-source catalog of public XR software, not only a portfolio demonstration. Public hosting is still not required. The shipped local product includes continuous collection, durable accounts, issue and pull request history, ecosystem analytics, a browser-local library and feed, and documented compatibility facts. GitHub authentication, additional providers, MCP, public deployment, and monetization remain deferred. This checkout keeps `WEB_PORT=19090` and PostgreSQL host port `54329`. CI and `.env.example` still default to port `8080`.
+
 **Goal** — Build a public XR software intelligence platform that demonstrates full-stack engineering beyond WordPress. A visitor should be able to find a new XR project, see whether it is maintained, and inspect the observations behind its growth. An administrator should be able to explain when and how that information was collected.
 
 This brief defines the intended build. The [collector contract](contracts/collector.openapi.json) and [synthetic fixtures](fixtures/) are implementation inputs. The architecture and product scope are requirements. Numeric limits, library choices and presentation details below are proposed defaults. Keep the system small enough to run locally and explain in a portfolio walkthrough.

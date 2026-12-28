@@ -1,6 +1,6 @@
-# Portfolio walkthrough
+# Catalog walkthrough
 
-Use the offline demo.
+Use the offline demo. This walkthrough is a local operator path through the catalog. XR Radar is an independently owned open-source project; public hosting is not required.
 
 1. Open the overview and find a recently discovered project with few stars, such as `garufi-labs/webxr-starter`.
 2. Open the project page. Inspect first seen, last push, observations, chart gaps and observed releases.

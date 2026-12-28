@@ -97,7 +97,7 @@ Live GitHub collection needs `COLLECTOR_MODE=live`, `RADAR_DEMO_MODE=false` and 
 - [docs/deployment.md](docs/deployment.md)
 - [docs/source-policy.md](docs/source-policy.md)
 - [docs/troubleshooting.md](docs/troubleshooting.md)
-- [docs/portfolio-walkthrough.md](docs/portfolio-walkthrough.md)
+- [docs/portfolio-walkthrough.md](docs/portfolio-walkthrough.md) — local catalog walkthrough
 - [AGENTS.md](AGENTS.md)
 - [IMPLEMENTATION.md](IMPLEMENTATION.md)
 - [contracts/collector.openapi.json](contracts/collector.openapi.json)

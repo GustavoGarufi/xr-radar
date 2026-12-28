@@ -2,7 +2,7 @@
 
 ## Port 8080 is already allocated
 
-Set `WEB_PORT` in `.env` to a free host port, recreate the `web` container, and open `http://localhost:$WEB_PORT`.
+Set `WEB_PORT` in `.env` to a free host port, recreate the `web` container, and open `http://localhost:$WEB_PORT`. `.env.example` and CI default to `8080`. This checkout's local live stack uses `WEB_PORT=19090` and PostgreSQL host port `54329`. Leave those local ports unchanged.
 
 ## Containers cannot reach PostgreSQL
 

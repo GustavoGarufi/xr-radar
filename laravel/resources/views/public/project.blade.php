@@ -52,7 +52,7 @@
             <h2>Signals</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About project signals',
-                'text' => 'Recently active means a push within 30 days. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. A missing successful refresh is labeled separately from stale. Release, language, and issue freshness use their own success timestamps. These are maintenance signals, not a quality score. Seven-day change needs two valid star counts seven UTC days apart. Star and Watch stay in this browser. /api/v1 project payloads include last_successful_refresh_at and the same freshness state.',
+                'text' => 'Recently active means a push within 30 days. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. A missing successful refresh is labeled separately from stale. Release, language, issue-count, contributor, issue-history, pull-request, community, and compatibility freshness use their own success timestamps. A completed metadata refresh does not mark those domains fresh. These are maintenance signals, not a quality score. Seven-day change needs two valid star counts seven UTC days apart. Star and Watch stay in this browser. /api/v1 project payloads include last_successful_refresh_at and the same freshness state.',
             ])
         </div>
         <dl class="facts">
@@ -66,6 +66,10 @@
             <div><dt>Last language success</dt><dd class="{{ $project->languagesAreStale() ? 'stale' : '' }}">{{ $project->last_language_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last issue success</dt><dd class="{{ $project->issuesAreStale() ? 'stale' : '' }}">{{ $project->last_issue_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last contributor success</dt><dd class="{{ $project->contributorsAreStale() ? 'stale' : '' }}">{{ $project->last_contributor_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last issue-history success</dt><dd class="{{ $project->issueHistoryAreStale() ? 'stale' : '' }}">{{ $project->last_issue_history_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last pull-request success</dt><dd class="{{ $project->pullsAreStale() ? 'stale' : '' }}">{{ $project->last_pull_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last community success</dt><dd class="{{ $project->communityAreStale() ? 'stale' : '' }}">{{ $project->last_community_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last compatibility success</dt><dd class="{{ $project->compatibilityAreStale() ? 'stale' : '' }}">{{ $project->last_compatibility_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Topics</dt><dd>@include('public.partials.topic-badges', ['project' => $project])</dd></div>
             <div><dt>Languages</dt><dd>@include('public.partials.language-badges', ['project' => $project, 'showAll' => true])</dd></div>
         </dl>
@@ -104,28 +108,30 @@
                 <div class="language-chart-box">
                     <canvas id="language-chart" aria-label="Language mix donut chart"></canvas>
                 </div>
-                <table>
-                    <caption>Current language bytes</caption>
-                    <thead><tr><th>Language</th><th>Bytes</th><th>Share</th><th>Share change</th></tr></thead>
-                    <tbody>
-                    @foreach($languageMix as $row)
-                        <tr>
-                            <td>{{ $row['name'] }}</td>
-                            <td class="tabular">{{ number_format($row['bytes']) }}</td>
-                            <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
-                            <td class="tabular">
-                                @if($row['change'] === null || $row['change'] === 0.0)
-                                    —
-                                @elseif($row['change'] > 0)
-                                    <span class="share-up">+{{ number_format($row['change'], 1) }}</span>
-                                @else
-                                    <span class="share-down">{{ number_format($row['change'], 1) }}</span>
-                                @endif
-                            </td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table>
+                        <caption>Current language bytes</caption>
+                        <thead><tr><th>Language</th><th>Bytes</th><th>Share</th><th>Share change</th></tr></thead>
+                        <tbody>
+                        @foreach($languageMix as $row)
+                            <tr>
+                                <td>{{ $row['name'] }}</td>
+                                <td class="tabular">{{ number_format($row['bytes']) }}</td>
+                                <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
+                                <td class="tabular">
+                                    @if($row['change'] === null || $row['change'] === 0.0)
+                                        —
+                                    @elseif($row['change'] > 0)
+                                        <span class="share-up">+{{ number_format($row['change'], 1) }}</span>
+                                    @else
+                                        <span class="share-down">{{ number_format($row['change'], 1) }}</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         @endif
         @if($languageHistory->isEmpty())
@@ -135,24 +141,26 @@
                 <h3>Language mix history</h3>
                 @include('public.partials.info-tip', [
                     'label' => 'About language mix history',
-                    'text' => 'Each snapshot is the language byte breakdown stored with that observation. A snapshot is saved when collection records a new observation.',
+                    'text' => 'Each snapshot is the language byte breakdown stored with that observation. A snapshot is saved when collection records a new observation, or attached to that same UTC day if languages arrive after the observation already exists. Days with no observation stay gaps.',
                 ])
             </div>
             <p class="hint">Each snapshot is the language byte breakdown stored with that observation.</p>
             @foreach($languageHistory as $snapshot)
-                <table>
-                    <caption>{{ $snapshot['label'] }} · {{ $snapshot['date'] }}</caption>
-                    <thead><tr><th>Language</th><th>Bytes</th><th>Share</th></tr></thead>
-                    <tbody>
-                    @foreach($snapshot['languages'] as $row)
-                        <tr>
-                            <td>{{ $row['name'] }}</td>
-                            <td class="tabular">{{ number_format($row['bytes']) }}</td>
-                            <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
-                        </tr>
-                    @endforeach
-                    </tbody>
-                </table>
+                <div class="table-wrap">
+                    <table>
+                        <caption>{{ $snapshot['label'] }} · {{ $snapshot['date'] }}</caption>
+                        <thead><tr><th>Language</th><th>Bytes</th><th>Share</th></tr></thead>
+                        <tbody>
+                        @foreach($snapshot['languages'] as $row)
+                            <tr>
+                                <td>{{ $row['name'] }}</td>
+                                <td class="tabular">{{ number_format($row['bytes']) }}</td>
+                                <td class="tabular">{{ number_format($row['percent'], 1) }}%</td>
+                            </tr>
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
             @endforeach
         @endif
     </section>
@@ -176,25 +184,27 @@
             <p class="empty">Insufficient history for a trend. Gaps stay visible and are not filled.</p>
         @endif
         <canvas id="project-chart" height="180" aria-label="Stars and forks over time"></canvas>
-        <table class="sortable-table">
-            <caption>Observation history</caption>
-            <thead><tr>
-                <th data-sort-type="date">Date</th>
-                <th data-sort-type="number">Stars</th>
-                <th data-sort-type="number">Forks</th>
-            </tr></thead>
-            <tbody>
-            @forelse($observations as $row)
-                <tr>
-                    <td data-sort-value="{{ $row->observed_on->toDateString() }}">{{ radar_date($row->observed_on) }}</td>
-                    <td class="tabular" data-sort-value="{{ $row->stars ?? '' }}">{{ $row->stars ?? 'gap' }}</td>
-                    <td class="tabular" data-sort-value="{{ $row->forks ?? '' }}">{{ $row->forks ?? 'gap' }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="3">No observations recorded.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
+        <div class="table-wrap">
+            <table class="sortable-table">
+                <caption>Observation history</caption>
+                <thead><tr>
+                    <th data-sort-type="date">Date</th>
+                    <th data-sort-type="number">Stars</th>
+                    <th data-sort-type="number">Forks</th>
+                </tr></thead>
+                <tbody>
+                @forelse($observations as $row)
+                    <tr>
+                        <td data-sort-value="{{ $row->observed_on->toDateString() }}">{{ radar_date($row->observed_on) }}</td>
+                        <td class="tabular" data-sort-value="{{ $row->stars ?? '' }}">{{ $row->stars ?? 'gap' }}</td>
+                        <td class="tabular" data-sort-value="{{ $row->forks ?? '' }}">{{ $row->forks ?? 'gap' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3">No observations recorded.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <section class="panel">
@@ -228,6 +238,7 @@
         @if($contributorView['never_collected'] || $contributorView['contributors']->isEmpty())
             <p class="empty">{{ $project->contributorCoverageLabel() }}</p>
         @else
+            <div class="table-wrap">
             <table class="sortable-table">
                 <caption>Commit contributors observed on {{ $contributorView['observed_on'] }}</caption>
                 <thead><tr>
@@ -251,6 +262,7 @@
                 @endforeach
                 </tbody>
             </table>
+            </div>
         @endif
     </section>
 
@@ -263,23 +275,25 @@
             ])
         </div>
         <p class="hint">Shared owner means the same durable owner account. This is not a quality ranking.</p>
-        <table class="sortable-table">
-            <caption>Projects with the same owner</caption>
-            <thead><tr>
-                <th data-sort-type="text">Project</th>
-                <th data-sort-type="text">Relationship</th>
-            </tr></thead>
-            <tbody>
-            @forelse($relatedView['shared_owners'] as $row)
-                <tr>
-                    <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
-                    <td>{{ $row['role_label'] }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="2">No other publicly visible project shares this owner.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
+        <div class="table-wrap">
+            <table class="sortable-table">
+                <caption>Projects with the same owner</caption>
+                <thead><tr>
+                    <th data-sort-type="text">Project</th>
+                    <th data-sort-type="text">Relationship</th>
+                </tr></thead>
+                <tbody>
+                @forelse($relatedView['shared_owners'] as $row)
+                    <tr>
+                        <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                        <td>{{ $row['role_label'] }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="2">No other publicly visible project shares this owner.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
         {{ $relatedView['shared_owners']->onEachSide(1)->links('public.pagination') }}
     </section>
 
@@ -295,27 +309,29 @@
         @if($relatedView['source_contributor_incomplete'])
             <p class="hint">Contributor coverage for this project is incomplete. Related contributor edges stay marked incomplete.</p>
         @endif
-        <table class="sortable-table">
-            <caption>Projects that share commit contributors</caption>
-            <thead><tr>
-                <th data-sort-type="text">Project</th>
-                <th data-sort-type="text">Relationship</th>
-                <th data-sort-type="number">Shared accounts</th>
-                <th data-sort-type="text">Coverage</th>
-            </tr></thead>
-            <tbody>
-            @forelse($relatedView['shared_contributors'] as $row)
-                <tr>
-                    <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
-                    <td>{{ $row['role_label'] }}</td>
-                    <td class="tabular" data-sort-value="{{ $row['shared_account_count'] }}">{{ $row['shared_account_count'] }}</td>
-                    <td>{{ $row['incomplete'] ? 'Incomplete' : 'Stored snapshot' }}</td>
-                </tr>
-            @empty
-                <tr><td colspan="4">No publicly visible project shares a stored commit contributor with this repository.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
+        <div class="table-wrap">
+            <table class="sortable-table">
+                <caption>Projects that share commit contributors</caption>
+                <thead><tr>
+                    <th data-sort-type="text">Project</th>
+                    <th data-sort-type="text">Relationship</th>
+                    <th data-sort-type="number">Shared accounts</th>
+                    <th data-sort-type="text">Coverage</th>
+                </tr></thead>
+                <tbody>
+                @forelse($relatedView['shared_contributors'] as $row)
+                    <tr>
+                        <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                        <td>{{ $row['role_label'] }}</td>
+                        <td class="tabular" data-sort-value="{{ $row['shared_account_count'] }}">{{ $row['shared_account_count'] }}</td>
+                        <td>{{ $row['incomplete'] ? 'Incomplete' : 'Stored snapshot' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="4">No publicly visible project shares a stored commit contributor with this repository.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
         {{ $relatedView['shared_contributors']->onEachSide(1)->links('public.pagination') }}
     </section>
 
@@ -329,6 +345,7 @@
                 ])
             </div>
             <p class="hint">Coverage: {{ $issueView['coverage'] }}. Last since cursor: {{ $issueView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $issueView['sample_note'] }}</p>
+            <div class="table-wrap">
             <table class="sortable-table">
                 <caption>Stored issues</caption>
                 <thead><tr>
@@ -366,6 +383,7 @@
                 @endforelse
                 </tbody>
             </table>
+            </div>
         </section>
         <section class="panel">
             <div class="surface-head">
@@ -398,6 +416,7 @@
                 ])
             </div>
             <p class="hint">Coverage: {{ $pullView['coverage'] }}. Last since cursor: {{ $pullView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $pullView['sample_note'] }}</p>
+            <div class="table-wrap">
             <table class="sortable-table">
                 <caption>Stored pull requests</caption>
                 <thead><tr>
@@ -435,6 +454,7 @@
                 @endforelse
                 </tbody>
             </table>
+            </div>
         </section>
     @endif
 
