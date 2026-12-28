@@ -54,7 +54,7 @@ These images come from the offline demo. Reproduce them with [docs/screenshots.m
 
 ## Collection
 
-The collector exposes search, repository refresh, languages, releases, issue counts, issue history, pull requests, community profiles, contributors and WebXR metadata. Laravel dispatches due work every minute, keeps `radar:recover`, and records discovery candidates before accepting XR-relevant repositories. Per-run caps remain. See [docs/operations.md](docs/operations.md) for unattended operation and restart recovery.
+The collector exposes search, repository refresh, languages, releases, issue counts, issue history, pull requests, community profiles, documented compatibility, contributors and WebXR metadata. Laravel dispatches due work every minute, keeps `radar:recover`, and records discovery candidates before accepting XR-relevant repositories. Per-run caps remain. See [docs/operations.md](docs/operations.md) for unattended operation and restart recovery.
 
 Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count as refreshes. Never-refreshed projects are labeled separately from stale ones.
 

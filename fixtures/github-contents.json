@@ -1,0 +1,10 @@
+{
+  "91001:package.json": {
+    "name": "package.json",
+    "path": "package.json",
+    "html_url": "https://github.com/garufi-labs/webxr-starter/blob/main/package.json",
+    "encoding": "base64",
+    "type": "file",
+    "content": "ewogICJuYW1lIjogIndlYnhyLXN0YXJ0ZXIiLAogICJkZXBlbmRlbmNpZXMiOiB7CiAgICAidGhyZWUiOiAiMC4xNzAuMCIKICB9LAogICJkZXNjcmlwdGlvbiI6ICJEb2N1bWVudGVkIFdlYlhSIHJ1bnRpbWUiCn0K"
+  }
+}

@@ -174,7 +174,7 @@ class CatalogQuery
 
     public function project(int $id): Project
     {
-        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages', 'ownerAccount', 'creatorAccount'])->findOrFail($id);
+        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages', 'ownerAccount', 'creatorAccount', 'compatibilityFacts'])->findOrFail($id);
     }
 
     public function account(int $id): GithubAccount

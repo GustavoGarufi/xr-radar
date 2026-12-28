@@ -12,9 +12,9 @@ The browser talks only to Laravel. Workers call the collector on the Compose net
 
 ## Contract decisions
 
-The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/contributors`, `/v1/account-repositories` and `/v1/webxr`.
+The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility`, `/v1/contributors`, `/v1/account-repositories` and `/v1/webxr`.
 
-`scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile` and `/v1/contributors` resolve the repository by GitHub ID. `/v1/issues` requires `external_id`. Optional `full_name` is ignored. Repository normalization keeps `owner.id` and `owner.type`. Issue lists drop rows with a `pull_request` key. Pull request lists fetch `merged_by` only for newly merged pull requests and sample reviews.
+`scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility` and `/v1/contributors` resolve the repository by GitHub ID. Compatibility reads README and at most one manifest through contents/readme endpoints, stores source path, URL, excerpt and observed time, and treats a missing file as not documented here. `/v1/issues` requires `external_id`. Optional `full_name` is ignored. Repository normalization keeps `owner.id` and `owner.type`. Issue lists drop rows with a `pull_request` key. Pull request lists fetch `merged_by` only for newly merged pull requests and sample reviews.
 
 Repository visibility:
 
@@ -41,14 +41,14 @@ Trending ranks positive seven-day star gains only. Declines remain visible on th
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles and contributors keep their own success timestamps. A capped issue or pull request sync stays incomplete and does not advance the `since` cursor.
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue or pull request sync stays incomplete and does not advance the `since` cursor.
 
 ## Collection safeguards
 
 - Units are claimed with a database lease and attempt token. HTTP happens outside the write transaction.
 - A completed unit is a no-op on redelivery. An expired lease can be reclaimed; the old attempt token cannot commit.
 - Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
-- Core and search budgets are independent and default to 400 per run. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Search jobs cannot consume the core budget. Deadlines and budget stops skip remaining units and set `stop_reason`.
+- Core and search budgets are independent and default to 400 per run. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Compatibility units reserve three core requests. Search jobs cannot consume the core budget. Deadlines and budget stops skip remaining units and set `stop_reason`.
 - GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
 - Authenticated issue search is paced under 30 requests/minute.
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.

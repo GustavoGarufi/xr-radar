@@ -50,6 +50,9 @@ class PostgresIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('participation_observations'));
         $this->assertTrue(Schema::hasTable('catalog_language_observations'));
         $this->assertTrue(Schema::hasTable('catalog_category_observations'));
+        $this->assertTrue(Schema::hasTable('compatibility_facts'));
+        $this->assertTrue(Schema::hasTable('compatibility_observations'));
+        $this->assertTrue(Schema::hasColumn('projects', 'last_compatibility_success_at'));
         $this->assertTrue(Schema::hasColumn('projects', 'owner_account_id'));
         $this->assertTrue(Schema::hasColumn('projects', 'last_issue_history_success_at'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'core_budget_used'));

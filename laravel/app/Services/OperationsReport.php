@@ -120,6 +120,7 @@ class OperationsReport
                 'issue_history' => $this->settings->issueHistoryLimit(),
                 'pulls' => $this->settings->pullLimit(),
                 'community' => $this->settings->communityLimit(),
+                'compatibility' => $this->settings->compatibilityLimit(),
                 'contributors' => $this->settings->contributorLimit(),
             ],
         ];
@@ -155,6 +156,9 @@ class OperationsReport
         $community = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
             $query->whereNull('last_community_success_at')->orWhere('last_community_success_at', '<', $freshAfter);
         })->count();
+        $compatibility = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_compatibility_success_at')->orWhere('last_compatibility_success_at', '<', $freshAfter);
+        })->count();
         $contributors = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
             $query->whereNull('last_contributor_success_at')->orWhere('last_contributor_success_at', '<', $freshAfter);
         })->count();
@@ -170,8 +174,9 @@ class OperationsReport
             'issue_history' => $issueHistory,
             'pulls' => $pulls,
             'community' => $community,
+            'compatibility' => $compatibility,
             'contributors' => $contributors,
-            'total' => $discovery + $metadata + $releases + $languages + $issues + $issueHistory + $pulls + $community + $contributors,
+            'total' => $discovery + $metadata + $releases + $languages + $issues + $issueHistory + $pulls + $community + $compatibility + $contributors,
         ];
     }
 
@@ -212,6 +217,7 @@ class OperationsReport
                 'issue_history' => $domainCounts('last_issue_history_success_at'),
                 'pulls' => $domainCounts('last_pull_success_at'),
                 'community' => $domainCounts('last_community_success_at'),
+                'compatibility' => $domainCounts('last_compatibility_success_at'),
                 'contributors' => $domainCounts('last_contributor_success_at'),
                 default => ['fresh' => null, 'stale' => null, 'never' => null],
             };

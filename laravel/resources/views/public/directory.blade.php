@@ -10,7 +10,7 @@
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About directory filters',
-            'text' => 'Search matches project name, owner, and description without regard to letter case. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.',
+            'text' => 'Search matches project name, owner, and description without regard to letter case. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted. Save this search stores the current URL filters in this browser.',
         ])
     </div>
     <form class="filters" method="get" action="{{ route('directory') }}">
@@ -63,7 +63,9 @@
             <input type="hidden" name="dir" value="{{ $filters['dir'] }}">
         @endif
         <button type="submit">Apply</button>
+        <button type="button" data-save-search>Save this search</button>
     </form>
+    <p class="hint">Saved searches stay in this browser and restore Directory filters from the URL. Clearing site data deletes the local library.</p>
 
     @php
         $activeFilters = [];

@@ -57,6 +57,8 @@ class Project extends Model
             'last_pull_success_at' => 'datetime',
             'last_community_check_at' => 'datetime',
             'last_community_success_at' => 'datetime',
+            'last_compatibility_check_at' => 'datetime',
+            'last_compatibility_success_at' => 'datetime',
             'contributor_list_incomplete' => 'boolean',
             'hidden_at' => 'datetime',
             'source_observed_at' => 'datetime',
@@ -101,6 +103,16 @@ class Project extends Model
     public function communitySnapshots(): HasMany
     {
         return $this->hasMany(CommunitySnapshot::class)->orderByDesc('observed_on');
+    }
+
+    public function compatibilityFacts(): HasMany
+    {
+        return $this->hasMany(CompatibilityFact::class)->orderBy('fact_kind')->orderBy('display_value');
+    }
+
+    public function compatibilityObservations(): HasMany
+    {
+        return $this->hasMany(CompatibilityObservation::class)->orderByDesc('observed_on');
     }
 
     public function issueObservations(): HasMany
@@ -248,6 +260,11 @@ class Project extends Model
     public function communityNeverCollected(): bool
     {
         return $this->last_community_success_at === null;
+    }
+
+    public function compatibilityNeverCollected(): bool
+    {
+        return $this->last_compatibility_success_at === null;
     }
 
     public function issueHistoryAreStale(): bool

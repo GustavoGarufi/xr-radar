@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, Aggregations, and Compare. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, Aggregations, Compare, Library, and Feed. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
@@ -42,6 +42,7 @@
                     <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.</li>
                     <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
                     <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
+                    <li>Save this search stores the current Directory filters from the URL in this browser. Library restores that search later.</li>
                     <li>The table shows languages, recognized license, stars, last push, and first seen. Never refreshed and stale labels appear when metadata freshness needs attention. Missing star counts stay blank.</li>
                 </ul>
             </li>
@@ -59,6 +60,7 @@
                     <li>Contribution opportunities are open issues with published GitHub labels such as good first issue or help wanted.</li>
                     <li>The health tab lists archive state, push recency, community files, issue age, and responsiveness separately. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected.</li>
                     <li>Related through shared owners lists other visible projects with the same owner account. Related through shared contributors lists visible projects that share a stored commit contributor. Those relationships are labeled separately. Incomplete contributor coverage is marked. Hidden, private, and unrecognized-license projects never appear.</li>
+                    <li>Documented compatibility lists engines, runtimes, devices, or platforms named in stored README or manifest text. Each fact cites a stored source path. Absence means not documented here, not incompatible. XR Radar does not execute repository code.</li>
                     <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
                 </ul>
             </li>
@@ -77,7 +79,9 @@
                     <li>Star marks a project you want to remember.</li>
                     <li>Watch marks a project you want to keep an eye on.</li>
                     <li>Follow marks a creator or organization account you want to remember.</li>
-                    <li>Those actions stay in this browser’s storage. Clearing site data removes the shortlist. They do not change GitHub, and they are not shared with other browsers or devices.</li>
+                    <li>Those actions stay in this browser’s storage. Clearing site data removes the shortlist. Clearing site data deletes the local library. They do not change GitHub, and they are not shared with other browsers or devices.</li>
+                    <li><a href="{{ route('library') }}">Open Library</a> to see starred projects, watched projects, followed creators, and saved searches from this browser.</li>
+                    <li><a href="{{ route('feed') }}">Open Feed</a> for stored catalog events from this browser’s watches and follows over the last 30 days. Hidden projects disappear. The feed does not call GitHub.</li>
                 </ul>
             </li>
             <li>
@@ -97,6 +101,7 @@
                 <ul>
                     <li>Enter up to four catalog project IDs. Comparison uses stored facts only and makes no GitHub request.</li>
                     <li>Missing metrics stay blank. Hidden, private, unrecognized-license, and unknown IDs are refused.</li>
+                    <li>Documented compatibility appears beside the other stored facts. Each fact cites a source path. Absence means not documented here, not incompatible.</li>
                 </ul>
             </li>
         </ol>

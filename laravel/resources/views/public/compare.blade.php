@@ -27,7 +27,7 @@
                 <h2>Stored facts</h2>
                 @include('public.partials.info-tip', [
                     'label' => 'About compared facts',
-                    'text' => 'Each column is one visible project. Stars, forks, license, languages, last push, archive state, collected issue counts, owner, and latest observed release come from stored catalog facts. Missing metrics stay blank and are not filled as zero.',
+                    'text' => 'Each column is one visible project. Stars, forks, license, languages, last push, archive state, collected issue counts, owner, latest observed release, and documented compatibility come from stored catalog facts. Compatibility facts cite a stored source path. Absence means not documented here, not incompatible. Missing metrics stay blank and are not filled as zero.',
                 ])
             </div>
             <p class="hint">{{ $sample_note ?? 'Comparison uses stored catalog facts only. Missing metrics stay blank.' }}</p>
@@ -107,6 +107,22 @@
                             <td>Latest observed release</td>
                             @foreach($projects as $project)
                                 <td>{{ $project['latest_release_at'] ?: '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Documented compatibility</td>
+                            @foreach($projects as $project)
+                                <td>
+                                    @if(! empty($project['compatibility']))
+                                        <ul>
+                                            @foreach($project['compatibility'] as $fact)
+                                                <li>{{ $fact['display_value'] }} <span class="hint">{{ $fact['source_path'] }}: {{ $fact['excerpt'] }}</span></li>
+                                            @endforeach
+                                        </ul>
+                                    @else
+                                        {{ $project['compatibility_note'] ?: '—' }}
+                                    @endif
+                                </td>
                             @endforeach
                         </tr>
                     </tbody>

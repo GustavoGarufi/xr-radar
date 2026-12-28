@@ -199,6 +199,22 @@ class FixtureTransport:
             raise CollectorError("not_found", "GitHub did not return this community profile.", status_code=404, retryable=False)
         return UpstreamResult(payload, remaining=4980, reset_at=utcnow() + timedelta(hours=1))
 
+    def readme(self, external_id: str) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-readmes.json").read_text())
+        payload = catalog.get(str(external_id))
+        if payload is None:
+            raise CollectorError("not_found", "GitHub did not return this file.", status_code=404, retryable=False)
+        return UpstreamResult(payload, remaining=4979, reset_at=utcnow() + timedelta(hours=1))
+
+    def contents(self, external_id: str, path: str) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-contents.json").read_text())
+        payload = catalog.get(f"{external_id}:{path}")
+        if payload is None:
+            raise CollectorError("not_found", "GitHub did not return this file.", status_code=404, retryable=False)
+        return UpstreamResult(payload, remaining=4978, reset_at=utcnow() + timedelta(hours=1))
+
     def search_issues(self, query: str) -> UpstreamResult:
         self._maybe_fail("search")
         if self.settings.fixture_scenario == "incomplete_issues":
@@ -346,6 +362,12 @@ class LiveTransport:
 
     def community_profile(self, full_name: str) -> UpstreamResult:
         return self._github(f"/repos/{full_name}/community/profile")
+
+    def readme(self, full_name: str) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/readme")
+
+    def contents(self, full_name: str, path: str) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/contents/{path}")
 
     def search_issues(self, query: str) -> UpstreamResult:
         return self._github("/search/issues", {"q": query, "per_page": 1})

@@ -26,6 +26,8 @@ PostgreSQL constraints are the final integrity check.
 | Participation observations | Unique `(account_id, observed_on)` | Counters come from stored roles. Missing coverage stays `null`. |
 | Catalog language observations | Unique `(observed_on, language)` | Daily counts from stored language snapshots. A project increments each language once. Days with no snapshot stay gaps. |
 | Catalog category observations | Unique `(observed_on, category_id)` | Daily counts from current category membership. Category totals can overlap. Missing days stay gaps. |
+| Compatibility facts | Unique `(project_id, fact_kind, normalized_value, source_path)` | Each fact cites a stored source path, URL, excerpt and observed time. Absence means not documented here. |
+| Compatibility observations | Unique `(project_id, observed_on)` | Same-day replay updates the dated snapshot when the documented set changes. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |
 
 ## Collection writes

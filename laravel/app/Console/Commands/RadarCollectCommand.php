@@ -8,7 +8,7 @@ use Illuminate\Console\Command;
 
 class RadarCollectCommand extends Command
 {
-    protected $signature = 'radar:collect {job=discovery : discovery, refresh, releases, languages, issues, issue_history, pulls, community, contributors, webxr or all} {--as-of=} {--sync} {--trigger=manual}';
+    protected $signature = 'radar:collect {job=discovery : discovery, refresh, releases, languages, issues, issue_history, pulls, community, compatibility, contributors, webxr or all} {--as-of=} {--sync} {--trigger=manual}';
 
     protected $description = 'Run an XR Radar collection job';
 
@@ -20,7 +20,7 @@ class RadarCollectCommand extends Command
         $sync = (bool) $this->option('sync');
         $trigger = (string) $this->option('trigger') ?: 'manual';
         $job = (string) $this->argument('job');
-        $jobs = $job === 'all' ? ['discovery', 'refresh', 'releases', 'languages', 'issues', 'issue_history', 'pulls', 'community', 'contributors', 'webxr'] : [$job];
+        $jobs = $job === 'all' ? ['discovery', 'refresh', 'releases', 'languages', 'issues', 'issue_history', 'pulls', 'community', 'compatibility', 'contributors', 'webxr'] : [$job];
 
         foreach ($jobs as $name) {
             $run = match ($name) {
@@ -32,6 +32,7 @@ class RadarCollectCommand extends Command
                 'issue_history' => $collection->startIssueHistory($asOf, $trigger),
                 'pulls' => $collection->startPulls($asOf, $trigger),
                 'community' => $collection->startCommunity($asOf, $trigger),
+                'compatibility' => $collection->startCompatibility($asOf, $trigger),
                 'contributors' => $collection->startContributors($asOf, $trigger),
                 'webxr' => $collection->startWebxr($asOf, $trigger),
                 default => null,

@@ -104,6 +104,12 @@ class CommunityProfileRequest(StrictModel):
     external_id: str = Field(pattern=r"^[0-9]+$")
 
 
+class CompatibilityRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+
+
 class AccountRepositoriesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -360,6 +366,37 @@ class PullsResponse(StrictModel):
     newest_updated_at: datetime | None
     merged_by_fetched: int
     reviews_sampled: int
+    quota: Quota
+
+
+class CompatibilityFact(StrictModel):
+    fact_kind: Literal["engine", "runtime", "device", "platform"]
+    normalized_value: str = Field(min_length=1, max_length=80)
+    display_value: str = Field(min_length=1, max_length=80)
+    source_path: str = Field(min_length=1, max_length=240)
+    source_url: str = Field(min_length=1, max_length=500)
+    excerpt: str = Field(min_length=1, max_length=240)
+    observed_at: datetime
+
+
+class CompatibilitySource(StrictModel):
+    path: str = Field(min_length=1, max_length=240)
+    url: str = Field(min_length=1, max_length=500)
+    excerpt: str = Field(max_length=240)
+    observed_at: datetime
+
+
+class CompatibilityResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    available: bool
+    coverage_reason: Literal["readme_missing", "not_documented"] | None
+    sources: list[CompatibilitySource]
+    facts: list[CompatibilityFact]
+    request_count: int = Field(ge=1, le=3)
     quota: Quota
 
 

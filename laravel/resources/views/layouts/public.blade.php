@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <script>
         (function () {
             try {
@@ -35,6 +36,8 @@
                 <a href="{{ route('directory') }}" @if(request()->routeIs('directory')) aria-current="page" @endif>Directory</a>
                 <a href="{{ route('aggregations') }}" @if(request()->routeIs('aggregations')) aria-current="page" @endif>Aggregations</a>
                 <a href="{{ route('compare') }}" @if(request()->routeIs('compare')) aria-current="page" @endif>Compare</a>
+                <a href="{{ route('library') }}" @if(request()->routeIs('library')) aria-current="page" @endif>Library</a>
+                <a href="{{ route('feed') }}" @if(request()->routeIs('feed')) aria-current="page" @endif>Feed</a>
                 <a href="{{ route('get-started') }}" @if(request()->routeIs('get-started')) aria-current="page" @endif>Get started</a>
                 <a href="/admin">Admin</a>
                 <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Dark mode">

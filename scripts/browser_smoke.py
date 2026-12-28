@@ -86,6 +86,12 @@ def main() -> int:
     compare = fetch("/compare")
     if "Compare" not in compare or "Project IDs" not in compare:
         raise SystemExit("Compare page did not render")
+    library = fetch("/library")
+    if "Library" not in library or "Clearing site data deletes this local library" not in library:
+        raise SystemExit("Library page did not render")
+    feed = fetch("/feed")
+    if "Feed" not in feed or "does not call GitHub" not in feed:
+        raise SystemExit("Feed page did not render")
     if "Follow" not in started and "creator Follow" not in started:
         raise SystemExit("Get started is missing creator follow help")
     project_html = ""
@@ -103,6 +109,10 @@ def main() -> int:
             compare_html = fetch("/compare?ids=" + str(first["id"]))
             if first.get("full_name") and first["full_name"] not in compare_html:
                 raise SystemExit("Compare page did not show the visible project")
+            if "Documented compatibility" not in compare_html:
+                raise SystemExit("Compare page is missing documented compatibility")
+            if "Documented compatibility" not in project_html:
+                raise SystemExit("Project page is missing documented compatibility")
             issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
             if "Contribution opportunities" not in issues_html:
                 raise SystemExit("Project issues tab did not render")
@@ -125,7 +135,7 @@ def main() -> int:
     login = chrome_dump("/admin/login")
     if "Sign in" not in login and "Login" not in login and "email" not in login.lower():
         raise SystemExit("Admin login page did not render")
-    print("Browser smoke checks passed for overview, directory, related, compare, aggregations, project tabs, account and admin login.")
+    print("Browser smoke checks passed for overview, directory, related, compare, library, feed, aggregations, project tabs, account and admin login.")
     return 0
 
 

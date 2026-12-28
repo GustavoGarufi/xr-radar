@@ -4,6 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 from app.clock import isoformat, utcnow
+from app.compatibility import decode_github_file, extract_facts, mentioned_manifest, source_record
 from app.config import Settings
 from app.errors import CollectorError
 from app.html_extract import extract_webxr_metadata
@@ -23,6 +24,10 @@ from app.schemas import (
     AccountRepositoriesResponse,
     CommunityProfileRequest,
     CommunityProfileResponse,
+    CompatibilityFact,
+    CompatibilityRequest,
+    CompatibilityResponse,
+    CompatibilitySource,
     ContributorsRequest,
     ContributorsResponse,
     IssueListRequest,
@@ -509,6 +514,93 @@ class CollectorService:
             coverage_reason=None,
             quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
             **profile,
+        )
+
+    def compatibility(self, request: CompatibilityRequest) -> CompatibilityResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        file_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        request_count = 1
+        sources: list[dict[str, str]] = []
+        facts: list[dict[str, str]] = []
+        observed_at = isoformat(utcnow())
+        readme_text = None
+        readme_path = "README.md"
+        readme_url = f"https://github.com/{record['full_name']}/blob/{record.get('default_branch') or 'main'}/README.md"
+
+        try:
+            readme_result = self.transport.readme(file_key)
+            request_count += 1
+            remaining = readme_result.remaining if readme_result.remaining is not None else remaining
+            reset_at = readme_result.reset_at or reset_at
+            payload = readme_result.payload if isinstance(readme_result.payload, dict) else {}
+            readme_text = decode_github_file(payload)
+            if isinstance(payload.get("path"), str) and payload["path"]:
+                readme_path = payload["path"]
+            if isinstance(payload.get("html_url"), str) and payload["html_url"].startswith("https://github.com/"):
+                readme_url = payload["html_url"]
+        except CollectorError as exc:
+            if exc.code != "not_found":
+                raise
+            request_count += 1
+
+        if readme_text:
+            sources.append(source_record(readme_path, readme_url, readme_text, observed_at))
+            facts.extend(extract_facts(readme_text, readme_path, readme_url, observed_at))
+
+        manifest_path = mentioned_manifest(readme_text or "")
+        if manifest_path is None and not readme_text:
+            manifest_path = "package.json"
+        if manifest_path and request_count < 3:
+            try:
+                contents_result = self.transport.contents(file_key, manifest_path)
+                request_count += 1
+                remaining = contents_result.remaining if contents_result.remaining is not None else remaining
+                reset_at = contents_result.reset_at or reset_at
+                payload = contents_result.payload if isinstance(contents_result.payload, dict) else {}
+                manifest_text = decode_github_file(payload)
+                manifest_url = (
+                    payload.get("html_url")
+                    if isinstance(payload.get("html_url"), str) and str(payload.get("html_url")).startswith("https://github.com/")
+                    else f"https://github.com/{record['full_name']}/blob/{record.get('default_branch') or 'main'}/{manifest_path}"
+                )
+                stored_path = payload.get("path") if isinstance(payload.get("path"), str) and payload.get("path") else manifest_path
+                if manifest_text:
+                    sources.append(source_record(stored_path, manifest_url, manifest_text, observed_at))
+                    facts.extend(extract_facts(manifest_text, stored_path, manifest_url, observed_at))
+            except CollectorError as exc:
+                if exc.code != "not_found":
+                    raise
+                request_count += 1
+
+        unique_facts: list[dict[str, str]] = []
+        seen: set[tuple[str, str, str]] = set()
+        for fact in facts:
+            key = (fact["fact_kind"], fact["normalized_value"], fact["source_path"])
+            if key in seen:
+                continue
+            seen.add(key)
+            unique_facts.append(fact)
+
+        coverage_reason = None
+        if not readme_text and not unique_facts:
+            coverage_reason = "readme_missing"
+        elif not unique_facts:
+            coverage_reason = "not_documented"
+
+        return CompatibilityResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            available=True,
+            coverage_reason=coverage_reason,
+            sources=[CompatibilitySource(**row) for row in sources],
+            facts=[CompatibilityFact(**row) for row in unique_facts],
+            request_count=min(request_count, 3),
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
         )
 
     def contributors(self, request: ContributorsRequest) -> ContributorsResponse:

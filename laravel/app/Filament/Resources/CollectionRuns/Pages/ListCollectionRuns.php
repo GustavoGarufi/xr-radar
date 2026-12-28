@@ -29,6 +29,7 @@ class ListCollectionRuns extends ListRecords
                             'issue_history' => 'Issue history',
                             'pulls' => 'Pull requests',
                             'community' => 'Community profile',
+                            'compatibility' => 'Compatibility',
                             'contributors' => 'Contributors',
                             'webxr' => 'WebXR',
                         ])
@@ -45,6 +46,7 @@ class ListCollectionRuns extends ListRecords
                         'issue_history' => $collection->startIssueHistory(trigger: 'manual'),
                         'pulls' => $collection->startPulls(trigger: 'manual'),
                         'community' => $collection->startCommunity(trigger: 'manual'),
+                        'compatibility' => $collection->startCompatibility(trigger: 'manual'),
                         'contributors' => $collection->startContributors(trigger: 'manual'),
                         'webxr' => $collection->startWebxr(trigger: 'manual'),
                         default => null,

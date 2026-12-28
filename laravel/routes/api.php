@@ -15,6 +15,7 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::get('/projects/{id}/opportunities', [V1Controller::class, 'opportunities'])->whereNumber('id');
     Route::get('/projects/{id}/health', [V1Controller::class, 'health'])->whereNumber('id');
     Route::get('/projects/{id}/related', [V1Controller::class, 'related'])->whereNumber('id');
+    Route::get('/projects/{id}/compatibility', [V1Controller::class, 'compatibility'])->whereNumber('id');
     Route::get('/accounts/{id}', [V1Controller::class, 'account'])->whereNumber('id');
     Route::get('/accounts/{id}/participation', [V1Controller::class, 'participation'])->whereNumber('id');
     Route::get('/accounts/{id}/repositories', [V1Controller::class, 'accountRepositories'])->whereNumber('id');

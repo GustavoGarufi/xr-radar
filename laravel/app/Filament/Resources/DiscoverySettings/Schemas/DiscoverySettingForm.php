@@ -75,6 +75,8 @@ class DiscoverySettingForm
                     ->helperText('Issue-list units per run. Search stays on the separate issue-count job.'),
                 TextInput::make('pull_limit')->numeric()->required()->minValue(1)->maxValue(40),
                 TextInput::make('community_limit')->numeric()->required()->minValue(1)->maxValue(80),
+                TextInput::make('compatibility_limit')->numeric()->required()->minValue(1)->maxValue(40)
+                    ->helperText('Compatibility units per run. Each unit uses 1 to 3 core requests.'),
             ])->columns(2),
             Section::make('Budgets')->schema([
                 TextInput::make('core_budget')->numeric()->required()->minValue(1)->maxValue(5000)

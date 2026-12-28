@@ -183,6 +183,37 @@ class ResponseValidator
         return $body;
     }
 
+    public function compatibility(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Compatibility response identity did not match.', false);
+        }
+        if (! array_key_exists('available', $body) || ! is_bool($body['available'])) {
+            throw new CollectorException('invalid_contract', 'Compatibility availability flag is missing.', false);
+        }
+        if (! is_array($body['facts'] ?? null) || ! is_array($body['sources'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Compatibility facts or sources are invalid.', false);
+        }
+        $requestCount = $body['request_count'] ?? null;
+        if (! is_int($requestCount) || $requestCount < 1 || $requestCount > 3) {
+            throw new CollectorException('invalid_contract', 'Compatibility request count must be between 1 and 3.', false);
+        }
+        foreach ($body['facts'] as $fact) {
+            if (! is_array($fact) || ! is_string($fact['source_path'] ?? null) || $fact['source_path'] === '') {
+                throw new CollectorException('invalid_contract', 'A compatibility fact must cite a stored source path.', false);
+            }
+            if (! is_string($fact['source_url'] ?? null) || ! str_starts_with($fact['source_url'], 'https://github.com/')) {
+                throw new CollectorException('invalid_contract', 'A compatibility fact source URL is invalid.', false);
+            }
+            if (! is_string($fact['excerpt'] ?? null) || $fact['excerpt'] === '') {
+                throw new CollectorException('invalid_contract', 'A compatibility fact excerpt is missing.', false);
+            }
+        }
+
+        return $body;
+    }
+
     public function contributors(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);

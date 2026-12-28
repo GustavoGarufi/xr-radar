@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\CatalogAnalytics;
+use App\Services\CatalogFeed;
 use App\Services\CatalogQuery;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -12,6 +14,7 @@ class PublicController extends Controller
     public function __construct(
         private CatalogQuery $catalog,
         private CatalogAnalytics $analytics,
+        private CatalogFeed $feed,
     ) {}
 
     public function overview(): View
@@ -65,6 +68,48 @@ class PublicController extends Controller
         $comparison = $this->analytics->compare($ids);
 
         return view('public.compare', $comparison);
+    }
+
+    public function library(): View
+    {
+        return view('public.library');
+    }
+
+    public function libraryResolve(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'starred' => ['nullable', 'array', 'max:200'],
+            'starred.*' => ['integer', 'min:1'],
+            'watched' => ['nullable', 'array', 'max:200'],
+            'watched.*' => ['integer', 'min:1'],
+            'followed' => ['nullable', 'array', 'max:200'],
+            'followed.*' => ['integer', 'min:1'],
+        ]);
+
+        return response()->json([
+            'starred' => $this->feed->library($payload['starred'] ?? [], [])['projects'],
+            'watched' => $this->feed->library($payload['watched'] ?? [], [])['projects'],
+            'followed' => $this->feed->library([], $payload['followed'] ?? [])['accounts'],
+        ]);
+    }
+
+    public function feed(): View
+    {
+        return view('public.feed', [
+            'windowDays' => CatalogFeed::WINDOW_DAYS,
+        ]);
+    }
+
+    public function feedEvents(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'watched' => ['nullable', 'array', 'max:200'],
+            'watched.*' => ['integer', 'min:1'],
+            'followed' => ['nullable', 'array', 'max:200'],
+            'followed.*' => ['integer', 'min:1'],
+        ]);
+
+        return response()->json($this->feed->events($payload['watched'] ?? [], $payload['followed'] ?? []));
     }
 
     public function project(int $id): View
@@ -143,6 +188,7 @@ class PublicController extends Controller
                 max(1, (int) request('related_page', 1)),
                 20,
             ),
+            'compatibilityView' => $this->compatibilityView($project),
         ]);
     }
 
@@ -158,6 +204,27 @@ class PublicController extends Controller
                 20,
             ),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function compatibilityView(\App\Models\Project $project): array
+    {
+        $facts = $project->compatibilityFacts;
+        $never = $project->compatibilityNeverCollected();
+        $coverage = $project->compatibility_coverage;
+        $emptyNote = $never
+            ? 'Compatibility has not been collected yet.'
+            : 'Not documented here. Absence of a fact is not a claim that the project is incompatible.';
+
+        return [
+            'facts' => $facts,
+            'never_collected' => $never,
+            'coverage' => $coverage,
+            'empty_note' => $emptyNote,
+            'sample_note' => 'Compatibility facts come from stored README or manifest text. Each fact cites a stored source path, URL, excerpt, and observed time. XR Radar does not execute repository code.',
+        ];
     }
 
     /**

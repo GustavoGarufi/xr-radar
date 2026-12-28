@@ -472,6 +472,46 @@
 
     <section class="panel">
         <div class="surface-head">
+            <h2>Documented compatibility</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About documented compatibility',
+                'text' => 'Facts come from stored README or manifest text collected with GitHub contents and readme endpoints. Each fact cites a stored source path, URL, excerpt, and observed time. Absence means not documented here, not incompatible. XR Radar does not execute repository code. /api/v1/projects/{id}/compatibility returns the same facts.',
+            ])
+        </div>
+        <p class="hint">{{ $compatibilityView['sample_note'] }}</p>
+        @if($compatibilityView['facts']->isEmpty())
+            <p class="empty">{{ $compatibilityView['empty_note'] }}</p>
+        @else
+            <div class="table-wrap">
+                <table>
+                    <caption>Documented compatibility facts</caption>
+                    <thead>
+                        <tr>
+                            <th>Kind</th>
+                            <th>Documented name</th>
+                            <th>Source path</th>
+                            <th>Excerpt</th>
+                            <th>Observed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach($compatibilityView['facts'] as $fact)
+                        <tr>
+                            <td>{{ $fact->fact_kind }}</td>
+                            <td>{{ $fact->display_value }}</td>
+                            <td><a href="{{ $fact->source_url }}" rel="noreferrer">{{ $fact->source_path }}</a></td>
+                            <td>{{ $fact->excerpt }}</td>
+                            <td>{{ radar_date($fact->observed_at?->utc()) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
+    <section class="panel">
+        <div class="surface-head">
             <h2>Observed releases</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About observed releases',

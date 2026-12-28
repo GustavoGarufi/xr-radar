@@ -484,3 +484,136 @@ if (projectEl && projectCanvas) {
         options: { plugins: { legend: { position: 'bottom' } } },
     });
 }
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+}[ch]));
+const csrfToken = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+const postLocalJson = async (url, body) => {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrfToken(),
+            'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: JSON.stringify(body),
+    });
+    if (! response.ok) {
+        throw new Error('Local catalog lookup failed');
+    }
+    return response.json();
+};
+const readSavedSearches = () => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem('xr-radar-local-searches') || '[]');
+        return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row.query === 'string') : [];
+    } catch (error) {
+        return [];
+    }
+};
+const writeSavedSearches = (rows) => {
+    try {
+        localStorage.setItem('xr-radar-local-searches', JSON.stringify(rows.slice(0, 50)));
+    } catch (error) {
+        // Persistence is best-effort if storage is blocked.
+    }
+};
+const renderProjectList = (root, rows, emptyText) => {
+    if (! root) {
+        return;
+    }
+    if (! rows.length) {
+        root.innerHTML = `<p class="empty">${emptyText}</p>`;
+        return;
+    }
+    root.innerHTML = `<ul>${rows.map((row) => `<li><a href="${escapeHtml(row.html_url)}">${escapeHtml(row.full_name)}</a></li>`).join('')}</ul>`;
+};
+const renderAccountList = (root, rows, emptyText) => {
+    if (! root) {
+        return;
+    }
+    if (! rows.length) {
+        root.innerHTML = `<p class="empty">${emptyText}</p>`;
+        return;
+    }
+    root.innerHTML = `<ul>${rows.map((row) => `<li><a href="${escapeHtml(row.html_url)}">${escapeHtml(row.login)}</a></li>`).join('')}</ul>`;
+};
+const renderSavedSearches = (root) => {
+    if (! root) {
+        return;
+    }
+    const rows = readSavedSearches();
+    if (! rows.length) {
+        root.innerHTML = '<p class="empty">No saved searches in this browser yet.</p>';
+        return;
+    }
+    root.innerHTML = `<ul>${rows.map((row, index) => {
+        const href = '/projects' + (row.query.startsWith('?') ? row.query : (row.query ? `?${row.query}` : ''));
+        const label = row.label || row.query || 'Directory';
+        return `<li><a href="${escapeHtml(href)}">${escapeHtml(label)}</a> <button type="button" data-remove-search="${index}">Remove</button></li>`;
+    }).join('')}</ul>`;
+    root.querySelectorAll('[data-remove-search]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const next = readSavedSearches();
+            next.splice(Number(button.getAttribute('data-remove-search')), 1);
+            writeSavedSearches(next);
+            renderSavedSearches(root);
+        });
+    });
+};
+document.querySelector('[data-save-search]')?.addEventListener('click', () => {
+    const query = window.location.search.replace(/^\?/, '');
+    const rows = readSavedSearches().filter((row) => row.query !== query);
+    rows.unshift({
+        query,
+        label: query ? decodeURIComponent(query.replace(/&/g, ' · ')) : 'Directory',
+        saved_at: new Date().toISOString(),
+    });
+    writeSavedSearches(rows);
+});
+if (document.querySelector('[data-library-root]')) {
+    postLocalJson('/library/resolve', {
+        starred: readLocalIds('star'),
+        watched: readLocalIds('watch'),
+        followed: readLocalIds('follow'),
+    }).then((payload) => {
+        renderProjectList(document.querySelector('[data-library-starred]'), payload.starred || [], 'No starred projects in this browser yet.');
+        renderProjectList(document.querySelector('[data-library-watched]'), payload.watched || [], 'No watched projects in this browser yet.');
+        renderAccountList(document.querySelector('[data-library-followed]'), payload.followed || [], 'No followed creators in this browser yet.');
+        renderSavedSearches(document.querySelector('[data-library-searches]'));
+    }).catch(() => {
+        renderSavedSearches(document.querySelector('[data-library-searches]'));
+    });
+}
+if (document.querySelector('[data-feed-root]')) {
+    const watched = readLocalIds('watch');
+    const followed = readLocalIds('follow');
+    const list = document.querySelector('[data-feed-list]');
+    if (! watched.length && ! followed.length) {
+        if (list) {
+            list.innerHTML = '<p class="empty">Watch a project or follow a creator to fill this feed. The feed uses this browser’s watches and follows.</p>';
+        }
+    } else {
+        postLocalJson('/feed/events', { watched, followed }).then((payload) => {
+            const items = payload.items || [];
+            if (! list) {
+                return;
+            }
+            if (! items.length) {
+                list.innerHTML = '<p class="empty">No stored catalog events in the last 30 days for this browser’s watches and follows.</p>';
+                return;
+            }
+            list.innerHTML = `<ul>${items.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> <span class="hint">${escapeHtml(item.event_type)} · ${escapeHtml(item.freshness)}</span></li>`).join('')}</ul>`;
+        }).catch(() => {
+            if (list) {
+                list.innerHTML = '<p class="empty">The local feed could not be loaded from stored catalog events.</p>';
+            }
+        });
+    }
+}

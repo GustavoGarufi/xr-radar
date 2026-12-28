@@ -26,14 +26,15 @@
 - Persisted durable GitHub accounts, owner IDs, contributor snapshots, public account pages, and local creator follows. Creator and contributor discovery still require XR relevance.
 - Collected issue and pull request history from GitHub list endpoints, stored distinct reporter, closer, author, merger and reviewer roles, sampled reviews, community profile snapshots, contribution opportunities from GitHub labels, project health signals, and participation counters. Search stays a cheap sampled open-count job. Directory search matches name, owner and description without regard to letter case.
 - Added shared-owner and shared-contributor relationships, stored-fact comparison, and daily language and category trend series. Shared owners and shared commit contributors stay labeled separately. Comparison refuses unpublished IDs. Missing observation days stay gaps.
+- Added a local library, saved searches, a browser-local activity feed, and documented compatibility facts from README and manifest text. Compatibility facts cite a stored source path. Absence means not documented here.
 
 ## Outstanding
 
-- Local library, saved searches, activity feeds, and documented compatibility facts.
+- Product polish, public help, disclosure copy, and remaining operator documentation.
 
 ## Current operating facts
 
-- Collector operations are search, repository, languages, releases, issues, issue-list, pulls, community-profile, contributors, account-repositories and WebXR.
+- Collector operations are search, repository, languages, releases, issues, issue-list, pulls, community-profile, compatibility, contributors, account-repositories and WebXR.
 - `/v1/issues` resolves the repository by GitHub ID, then searches the current `full_name`.
 - `/v1/issue-list` and `/v1/pulls` resolve the repository by GitHub ID, page with a per-run cap, and keep honest `since` cursors. Pull requests are never stored as issues.
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.

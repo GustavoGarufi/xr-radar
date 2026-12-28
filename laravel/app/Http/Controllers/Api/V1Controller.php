@@ -352,6 +352,33 @@ class V1Controller extends Controller
         ]);
     }
 
+    public function compatibility(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $facts = $project->compatibilityFacts->map(fn ($fact) => [
+            'fact_kind' => $fact->fact_kind,
+            'normalized_value' => $fact->normalized_value,
+            'display_value' => $fact->display_value,
+            'source_path' => $fact->source_path,
+            'source_url' => $fact->source_url,
+            'excerpt' => $fact->excerpt,
+            'observed_at' => $fact->observed_at?->utc()->toIso8601String(),
+        ])->values();
+
+        return response()->json([
+            'data' => [
+                'project_id' => $project->id,
+                'facts' => $facts,
+                'never_collected' => $project->compatibilityNeverCollected(),
+                'coverage' => $project->compatibility_coverage,
+                'empty_note' => $project->compatibilityNeverCollected()
+                    ? 'Compatibility has not been collected yet.'
+                    : 'Not documented here. Absence of a fact is not a claim that the project is incompatible.',
+                'sample_note' => 'Compatibility facts cite a stored source path. Absence means not documented here, not incompatible.',
+            ],
+        ]);
+    }
+
     public function compare(Request $request): JsonResponse
     {
         $raw = $request->query('ids', '');

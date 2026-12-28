@@ -529,6 +529,52 @@
           }
         }
       }
+    },
+    "/v1/compatibility": {
+      "post": {
+        "summary": "Compatibility",
+        "operationId": "compatibility_v1_compatibility_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompatibilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompatibilityResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2857,6 +2903,214 @@
           "publisher"
         ],
         "title": "WebxrResponse"
+      },
+      "CompatibilityRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "CompatibilityRequest"
+      },
+      "CompatibilityResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "coverage_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "readme_missing",
+                  "not_documented"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Reason"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CompatibilitySource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/CompatibilityFact"
+            },
+            "type": "array",
+            "title": "Facts"
+          },
+          "request_count": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Request Count"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "available",
+          "coverage_reason",
+          "sources",
+          "facts",
+          "request_count",
+          "quota"
+        ],
+        "title": "CompatibilityResponse"
+      },
+      "CompatibilityFact": {
+        "properties": {
+          "fact_kind": {
+            "type": "string",
+            "enum": [
+              "engine",
+              "runtime",
+              "device",
+              "platform"
+            ],
+            "title": "Fact Kind"
+          },
+          "normalized_value": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Normalized Value"
+          },
+          "display_value": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Display Value"
+          },
+          "source_path": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Source Path"
+          },
+          "source_url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Source Url"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Excerpt"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fact_kind",
+          "normalized_value",
+          "display_value",
+          "source_path",
+          "source_url",
+          "excerpt",
+          "observed_at"
+        ],
+        "title": "CompatibilityFact"
+      },
+      "CompatibilitySource": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 240,
+            "minLength": 1,
+            "title": "Path"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Url"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 240,
+            "title": "Excerpt"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "url",
+          "excerpt",
+          "observed_at"
+        ],
+        "title": "CompatibilitySource"
       }
     }
   },

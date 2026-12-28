@@ -32,6 +32,7 @@ return [
         'issue_history' => ['job' => 'issue_history', 'interval_minutes' => (int) env('RADAR_ISSUE_HISTORY_INTERVAL_MINUTES', 180)],
         'pulls' => ['job' => 'pulls', 'interval_minutes' => (int) env('RADAR_PULLS_INTERVAL_MINUTES', 180)],
         'community' => ['job' => 'community', 'interval_minutes' => (int) env('RADAR_COMMUNITY_INTERVAL_MINUTES', 360)],
+        'compatibility' => ['job' => 'compatibility', 'interval_minutes' => (int) env('RADAR_COMPATIBILITY_INTERVAL_MINUTES', 360)],
         'contributors' => ['job' => 'contributors', 'interval_minutes' => (int) env('RADAR_CONTRIBUTORS_INTERVAL_MINUTES', 180)],
         'webxr' => ['job' => 'webxr', 'interval_minutes' => (int) env('RADAR_WEBXR_INTERVAL_MINUTES', 1440)],
     ],
@@ -41,6 +42,8 @@ return [
     'issue_history_limit' => 8,
     'pull_limit' => 8,
     'community_limit' => 15,
+    'compatibility_limit' => 8,
+    'feed_window_days' => 30,
     'issue_search_per_minute' => 29,
     'discovery' => [
         'extra_search_limit' => (int) env('RADAR_DISCOVERY_EXTRA_SEARCH_LIMIT', 8),

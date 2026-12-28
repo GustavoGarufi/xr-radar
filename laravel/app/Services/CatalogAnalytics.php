@@ -61,7 +61,7 @@ class CatalogAnalytics
         }
 
         $visible = $this->catalog->visible()
-            ->with(['languages', 'ownerAccount', 'releases', 'issueSyncCursor'])
+            ->with(['languages', 'ownerAccount', 'releases', 'issueSyncCursor', 'compatibilityFacts'])
             ->whereIn('id', $ids)
             ->get()
             ->keyBy('id');
@@ -269,6 +269,17 @@ class CatalogAnalytics
             'owner_account_id' => $project->owner_account_id,
             'owner_login' => $project->ownerAccount?->login ?: $project->owner,
             'latest_release_at' => $latestRelease?->published_at?->utc()->toIso8601String(),
+            'compatibility' => $project->compatibilityFacts->map(fn ($fact) => [
+                'fact_kind' => $fact->fact_kind,
+                'display_value' => $fact->display_value,
+                'source_path' => $fact->source_path,
+                'excerpt' => $fact->excerpt,
+            ])->values()->all(),
+            'compatibility_note' => $project->compatibilityNeverCollected()
+                ? 'Compatibility has not been collected yet.'
+                : ($project->compatibilityFacts->isEmpty()
+                    ? 'Not documented here.'
+                    : null),
             'last_successful_refresh_at' => $project->last_successful_refresh_at?->utc()->toIso8601String(),
             'never_refreshed' => $project->metadataNeverRefreshed(),
             'stale' => $project->metadataIsStale(),

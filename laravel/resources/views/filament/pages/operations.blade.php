@@ -67,6 +67,7 @@
             <p>Issue history backlog: {{ $report['estimated_backlog']['issue_history'] }}</p>
             <p>Pull request backlog: {{ $report['estimated_backlog']['pulls'] }}</p>
             <p>Community backlog: {{ $report['estimated_backlog']['community'] }}</p>
+            <p>Compatibility backlog: {{ $report['estimated_backlog']['compatibility'] }}</p>
             <p>Contributor backlog: {{ $report['estimated_backlog']['contributors'] }}</p>
         </x-filament::section>
         <x-filament::section>
@@ -102,6 +103,7 @@
             <p>Issue history: {{ $report['limits']['issue_history'] }}</p>
             <p>Pull requests: {{ $report['limits']['pulls'] }}</p>
             <p>Community: {{ $report['limits']['community'] }}</p>
+            <p>Compatibility: {{ $report['limits']['compatibility'] }}</p>
             <p>Contributors: {{ $report['limits']['contributors'] }}</p>
         </x-filament::section>
     </div>

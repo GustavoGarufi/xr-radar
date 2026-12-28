@@ -37,7 +37,9 @@ class CatalogAndCollectionTest extends TestCase
             ->assertDontSee('>API</a>', false);
         $overview = $this->get('/')->assertOk()->getContent();
         $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Compare</a>'));
-        $this->assertTrue(strpos($overview, '>Compare</a>') < strpos($overview, '>Get started</a>'));
+        $this->assertTrue(strpos($overview, '>Compare</a>') < strpos($overview, '>Library</a>'));
+        $this->assertTrue(strpos($overview, '>Library</a>') < strpos($overview, '>Feed</a>'));
+        $this->assertTrue(strpos($overview, '>Feed</a>') < strpos($overview, '>Get started</a>'));
         $this->assertStringNotContainsString('>API</a>', $overview);
     }
 

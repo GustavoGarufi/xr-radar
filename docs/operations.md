@@ -20,6 +20,7 @@ Each domain keeps independent freshness, retry, and next-due state in `collectio
 | `issue_history` | `issue_history` | 180 minutes | core identity lookup plus issue-list pages |
 | `pulls` | `pulls` | 180 minutes | core identity lookup, pull pages, newly merged details, sampled reviews |
 | `community` | `community` | 360 minutes | core identity lookup plus community profile |
+| `compatibility` | `compatibility` | 360 minutes | 1 to 3 core requests: identity, readme, optional contents |
 | `contributors` | `contributors` | 180 minutes | core identity lookup plus contributor pages |
 | `webxr` | `webxr` | 1440 minutes | none of the GitHub budgets |
 
@@ -29,7 +30,7 @@ A completed batch in one domain does not mark another domain fresh. Failed or pa
 
 Pause one domain with `php artisan radar:pause metadata`, or pause and resume from Filament **Operations**. Other domains keep dispatching unless the operator pauses all collection. Resume with `php artisan radar:resume metadata` or the matching Filament action. Discovery settings `schedule=manual` or `enabled=false` skip scheduled discovery only. Manual Filament and `radar:collect` runs still work while a domain is paused.
 
-Default per-run budgets stay conservative: core 400 and search 400. Search jobs cannot consume the core budget. Operators change intervals, priority tiers, per-domain limits, and core/search budgets in the Filament job editor. Environment defaults remain the fallback until those settings are saved. Per-run caps remain: issue limit 150, language limit 150, refresh 100, releases 100, issue history 8, pull requests 8 and community profiles 15 unless the job editor lowers them. Those caps bound a run. They are not a catalog-size ceiling. Issue history and pull request units fetch at most two pages of 50 rows per repository per run.
+Default per-run budgets stay conservative: core 400 and search 400. Search jobs cannot consume the core budget. Operators change intervals, priority tiers, per-domain limits, and core/search budgets in the Filament job editor. Environment defaults remain the fallback until those settings are saved. Per-run caps remain: issue limit 150, language limit 150, refresh 100, releases 100, issue history 8, pull requests 8, community profiles 15 and compatibility 8 unless the job editor lowers them. Those caps bound a run. They are not a catalog-size ceiling. Issue history and pull request units fetch at most two pages of 50 rows per repository per run.
 
 Discovery searches enabled topics plus a conservative rotating set of keyword, technology, recently created, recently updated, untagged, and date-partition queries. Curated public repository IDs are looked up by GitHub ID and still need XR relevance evidence. Creator and contributor discovery list public repositories for catalog accounts and still require XR relevance evidence. Search quotas, GitHub’s 1,000-result cap, and pagination bound a run. They do not cap the eventual catalog. Each metadata, release, language and issue run selects due work by configurable priority tiers: followed (empty until Milestone 4), emerging, established active, general catalog, then inactive or archived. Tiers allocate scarce run capacity. They do not exclude the rest of the eligible catalog from eventual collection. Higher tiers refresh sooner. The general catalog still rotates oldest attempt first. Archived projects keep last-good history and receive no reserved issue share. A smaller daily observation cohort may be used for high-frequency analytics and does not restrict wider-catalog collection. Issue search stays paced under 30 requests/minute. A run that hits its deadline stays `partial` and keeps last-good counts.
 
@@ -42,7 +43,7 @@ After a restart, `radar:recover` reclaims expired leases and dispatches delayed 
 - Units are claimed with a database lease and attempt token.
 - HTTP happens outside the write transaction.
 - An expired lease can be reclaimed. The old attempt token cannot commit.
-- Each run has independent core and search budgets, both 400 by default. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Discovery search reserves search requests only.
+- Each run has independent core and search budgets, both 400 by default. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Compatibility units reserve three core requests. Discovery search reserves search requests only.
 - Deadlines and budget stops skip remaining units and set `stop_reason`.
 - GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
 - Authenticated issue search is paced under 30 requests/minute.

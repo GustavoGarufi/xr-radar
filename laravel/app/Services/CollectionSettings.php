@@ -15,6 +15,7 @@ class CollectionSettings
         'issue_history',
         'pulls',
         'community',
+        'compatibility',
         'contributors',
         'webxr',
     ];
@@ -91,6 +92,11 @@ class CollectionSettings
         return $this->limit('community_limit', (int) config('radar.community_limit', 15), 1, 80);
     }
 
+    public function compatibilityLimit(): int
+    {
+        return $this->limit('compatibility_limit', (int) config('radar.compatibility_limit', 8), 1, 40);
+    }
+
     /**
      * @return array<string, int>
      */
@@ -122,6 +128,7 @@ class CollectionSettings
             'issue_history_limit' => (int) ($payload['issue_history_limit'] ?? $this->issueHistoryLimit()),
             'pull_limit' => (int) ($payload['pull_limit'] ?? $this->pullLimit()),
             'community_limit' => (int) ($payload['community_limit'] ?? $this->communityLimit()),
+            'compatibility_limit' => (int) ($payload['compatibility_limit'] ?? $this->compatibilityLimit()),
             'emerging_window_days' => (int) ($payload['emerging_window_days'] ?? $defaults['emerging_window_days']),
             'active_window_days' => (int) ($payload['active_window_days'] ?? $defaults['active_window_days']),
             'inactive_window_days' => (int) ($payload['inactive_window_days'] ?? $defaults['inactive_window_days']),

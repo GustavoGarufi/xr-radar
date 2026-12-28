@@ -41,6 +41,7 @@ class CollectionService
         private AccountImporter $accounts,
         private IssueHistoryImporter $issueHistory,
         private CatalogObservationRecorder $catalogObservations,
+        private CompatibilityImporter $compatibility,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -371,6 +372,40 @@ class CollectionService
         });
     }
 
+    public function startCompatibility(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $limit = app(CollectionSettings::class)->compatibilityLimit();
+        $occurrence = $this->occurrenceKey('compatibility', $trigger);
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('compatibility');
+            $run = $this->createRun('compatibility', $trigger, $occurrence, $asOf, null);
+
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->publiclyVisible(),
+                'compatibility',
+                $limit,
+                $asOf,
+            );
+
+            foreach ($projects as $project) {
+                $this->addUnit($run, 'compatibility', $project->external_id, [
+                    'external_id' => $project->external_id,
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
     public function startWebxr(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
@@ -496,6 +531,7 @@ class CollectionService
                 'issue-list' => $this->handleIssueList($unit, $payload, $token),
                 'pulls' => $this->handlePulls($unit, $payload, $token),
                 'community-profile' => $this->handleCommunity($unit, $payload, $token),
+                'compatibility' => $this->handleCompatibility($unit, $payload, $token),
                 'contributors' => $this->handleContributors($unit, $payload, $token),
                 'account-repositories' => $this->handleAccountRepositories($unit, $payload, $token),
                 'webxr' => $this->handleWebxr($unit, $payload, $token),
@@ -1054,6 +1090,56 @@ class CollectionService
         });
     }
 
+    private function handleCompatibility(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $project = $this->projectForCurrentProvenance($payload['external_id']);
+        if (! $project) {
+            $unit->fill([
+                'status' => 'skipped',
+                'error_code' => 'provenance_mismatch',
+                'error_message' => 'Skipped a project from the other provenance.',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+
+            return;
+        }
+
+        $this->compatibility->markAttempt($project, radar_now()->toIso8601String());
+
+        try {
+            $body = $this->validator->compatibility($this->collector->post('/v1/compatibility', $payload), $payload);
+        } catch (CollectorException $exception) {
+            if ($exception->errorCode === 'not_found') {
+                $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            if ($exception->errorCode === 'private_repository') {
+                $this->importer->markPrivate($project, CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            throw $exception;
+        }
+
+        DB::transaction(function () use ($unit, $token, $body, $payload) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
+            $this->compatibility->import($project, $body, $fresh->run->as_of->toIso8601String());
+            $fresh->fill([
+                'status' => 'succeeded',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->save();
+        });
+    }
+
     private function handleContributors(CollectionUnit $unit, array $payload, string $token): void
     {
         $project = $this->projectForCurrentProvenance($payload['external_id']);
@@ -1424,6 +1510,7 @@ class CollectionService
             'issue-list' => ['core' => 3, 'search' => 0],
             'pulls' => ['core' => 8, 'search' => 0],
             'community-profile' => ['core' => 2, 'search' => 0],
+            'compatibility' => ['core' => 3, 'search' => 0],
             'webxr' => ['core' => 0, 'search' => 0],
             default => ['core' => 1, 'search' => 0],
         };

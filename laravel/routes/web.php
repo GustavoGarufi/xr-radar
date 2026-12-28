@@ -8,5 +8,9 @@ Route::get('/get-started', [PublicController::class, 'getStarted'])->name('get-s
 Route::get('/projects', [PublicController::class, 'directory'])->name('directory');
 Route::get('/aggregations', [PublicController::class, 'aggregations'])->name('aggregations');
 Route::get('/compare', [PublicController::class, 'compare'])->name('compare');
+Route::get('/library', [PublicController::class, 'library'])->name('library');
+Route::post('/library/resolve', [PublicController::class, 'libraryResolve'])->name('library.resolve');
+Route::get('/feed', [PublicController::class, 'feed'])->name('feed');
+Route::post('/feed/events', [PublicController::class, 'feedEvents'])->name('feed.events');
 Route::get('/projects/{id}', [PublicController::class, 'project'])->whereNumber('id')->name('project');
 Route::get('/accounts/{id}', [PublicController::class, 'account'])->whereNumber('id')->name('account');

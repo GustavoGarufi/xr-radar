@@ -16,6 +16,8 @@ from app.schemas import (
     AccountRepositoriesResponse,
     CommunityProfileRequest,
     CommunityProfileResponse,
+    CompatibilityRequest,
+    CompatibilityResponse,
     ContributorsRequest,
     ContributorsResponse,
     IssueListRequest,
@@ -163,6 +165,19 @@ def community_profile(
 ) -> CommunityProfileResponse:
     try:
         return collector.community_profile(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/compatibility", response_model=CompatibilityResponse, dependencies=[Depends(require_token)])
+def compatibility(
+    payload: CompatibilityRequest,
+    collector: CollectorService = Depends(service),
+) -> CompatibilityResponse:
+    try:
+        return collector.compatibility(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

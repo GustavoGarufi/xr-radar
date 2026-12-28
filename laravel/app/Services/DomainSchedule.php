@@ -19,6 +19,7 @@ class DomainSchedule
         'issue_history' => 'issue_history',
         'pulls' => 'pulls',
         'community' => 'community',
+        'compatibility' => 'compatibility',
         'contributors' => 'contributors',
         'webxr' => 'webxr',
     ];

@@ -54,6 +54,7 @@ class DueWorkDispatcher
             'issue_history' => $this->collection->startIssueHistory($asOf, 'schedule'),
             'pulls' => $this->collection->startPulls($asOf, 'schedule'),
             'community' => $this->collection->startCommunity($asOf, 'schedule'),
+            'compatibility' => $this->collection->startCompatibility($asOf, 'schedule'),
             'contributors' => $this->collection->startContributors($asOf, 'schedule'),
             'webxr' => $this->collection->startWebxr($asOf, 'schedule'),
             default => throw new RuntimeException('Unknown job.'),
