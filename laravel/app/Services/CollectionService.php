@@ -235,8 +235,13 @@ class CollectionService
             $this->assertNoOverlap('issues');
             $run = $this->createRun('issues', $trigger, $occurrence, $asOf, null);
 
+            $freshAfter = radar_now()->subHours((int) config('radar.freshness_hours'));
             $projects = $this->refreshableProjects()
                 ->publiclyVisible()
+                ->where(function ($query) use ($freshAfter) {
+                    $query->whereNull('last_issue_success_at')
+                        ->orWhere('last_issue_success_at', '<', $freshAfter);
+                })
                 ->orderByRaw('last_issue_check_at is not null')
                 ->orderBy('last_issue_check_at')
                 ->orderBy('id')
@@ -246,7 +251,6 @@ class CollectionService
             foreach ($projects as $project) {
                 $this->addUnit($run, 'issues', $project->external_id, [
                     'external_id' => $project->external_id,
-                    'full_name' => $project->full_name,
                 ]);
             }
 
@@ -310,13 +314,23 @@ class CollectionService
             return;
         }
 
-        $cooldown = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->first();
-        if ($cooldown && $cooldown->cool_until->isFuture()) {
+        $cooldown = $this->activeCooldown($unit->operation);
+        if ($cooldown) {
             $unit->available_at = $cooldown->cool_until;
             $unit->status = $unit->status === 'running' ? 'retry' : $unit->status;
             $unit->save();
 
             return;
+        }
+
+        if ($unit->operation === 'issues') {
+            $paceUntil = $this->issueSearchPaceUntil();
+            if ($paceUntil) {
+                $unit->available_at = $paceUntil;
+                $unit->save();
+
+                return;
+            }
         }
 
         $cost = $this->requestCost($unit->operation);
@@ -505,7 +519,7 @@ class CollectionService
         try {
             $body = $this->collector->post('/v1/repository', $payload);
         } catch (CollectorException $exception) {
-            $project = Project::query()->where('external_id', $payload['external_id'])->first();
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
             if ($project && $exception->errorCode === 'not_found') {
                 $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
             }
@@ -521,6 +535,12 @@ class CollectionService
         DB::transaction(function () use ($unit, $token, $body) {
             $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
             if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = $this->projectForCurrentProvenance($body['repository']['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
                 return;
             }
             $this->importer->importRepository($body['repository'], $fresh->run->as_of->toIso8601String());
@@ -542,7 +562,12 @@ class CollectionService
             if ($fresh->attempt_token !== $token) {
                 return;
             }
-            $project = Project::query()->where('external_id', $payload['external_id'])->firstOrFail();
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
             $this->importer->importReleases($project, $body['items'], $fresh->run->as_of->toIso8601String(), ! ($body['has_more'] ?? false));
             $fresh->fill([
                 'status' => 'succeeded',
@@ -557,7 +582,7 @@ class CollectionService
         try {
             $body = $this->validator->languages($this->collector->post('/v1/languages', $payload), $payload);
         } catch (CollectorException $exception) {
-            $project = Project::query()->where('external_id', $payload['external_id'])->first();
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
             if ($project && $exception->errorCode === 'not_found') {
                 $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
             }
@@ -572,7 +597,12 @@ class CollectionService
             if ($fresh->attempt_token !== $token) {
                 return;
             }
-            $project = Project::query()->where('external_id', $payload['external_id'])->firstOrFail();
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
             $this->importer->importLanguages($project, $body['items'], $fresh->run->as_of->toIso8601String());
             $fresh->fill([
                 'status' => 'succeeded',
@@ -586,17 +616,28 @@ class CollectionService
 
     private function handleIssues(CollectionUnit $unit, array $payload, string $token): void
     {
-        $project = Project::query()->where('external_id', $payload['external_id'])->first();
-        if ($project) {
-            $project->last_issue_check_at = radar_now();
-            $project->save();
+        $project = $this->projectForCurrentProvenance($payload['external_id']);
+        if (! $project) {
+            $unit->fill([
+                'status' => 'skipped',
+                'error_code' => 'provenance_mismatch',
+                'error_message' => 'Skipped a project from the other provenance.',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+
+            return;
         }
+        $project->last_issue_check_at = radar_now();
+        $project->save();
 
         try {
             $body = $this->validator->issues($this->collector->post('/v1/issues', $payload), $payload);
         } catch (CollectorException $exception) {
             if ($project && $exception->errorCode === 'not_found') {
                 $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            if ($project && $exception->errorCode === 'private_repository') {
+                $this->importer->markPrivate($project, CarbonImmutable::now('UTC')->toIso8601String());
             }
             throw $exception;
         }
@@ -606,12 +647,37 @@ class CollectionService
             if ($fresh->attempt_token !== $token) {
                 return;
             }
-            $project = Project::query()->where('external_id', $payload['external_id'])->firstOrFail();
-            $project->fill([
-                'open_issue_count' => $body['open_issues'],
-                'open_bug_count' => $body['open_bugs'],
-                'last_issue_success_at' => CarbonImmutable::now('UTC'),
-            ])->save();
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
+            $updates = [];
+            if ($body['open_issues'] !== null) {
+                $updates['open_issue_count'] = $body['open_issues'];
+            }
+            if ($body['open_bugs'] !== null) {
+                $updates['open_bug_count'] = $body['open_bugs'];
+            }
+            if ($updates !== []) {
+                $project->fill($updates)->save();
+            }
+            if ($body['open_issues'] === null || $body['open_bugs'] === null) {
+                $fresh->fill([
+                    'status' => 'failed',
+                    'error_code' => 'upstream_unavailable',
+                    'error_message' => 'Issue counts were unavailable.',
+                    'finished_at' => CarbonImmutable::now('UTC'),
+                ])->save();
+                $run = $fresh->run;
+                $run->partial_coverage = true;
+                $run->save();
+
+                return;
+            }
+            $project->last_issue_success_at = CarbonImmutable::now('UTC');
+            $project->save();
             $fresh->fill([
                 'status' => 'succeeded',
                 'finished_at' => CarbonImmutable::now('UTC'),
@@ -669,14 +735,15 @@ class CollectionService
         }
 
         $retryable = $exception->retryable && ! in_array($exception->errorCode, self::NON_RETRYABLE, true);
+        $quotaResource = $this->cooldownResource($unit->operation, $exception);
         if ($exception->errorCode === 'rate_limited') {
             $until = $exception->quotaResetAt
                 ? CarbonImmutable::parse($exception->quotaResetAt)->utc()
                 : CarbonImmutable::now('UTC')->addSeconds(max(60, (int) $exception->retryAfterSeconds));
-            $existing = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->first();
+            $existing = QuotaCooldown::query()->where('resource', $quotaResource)->first();
             if (! $existing || $until->gt($existing->cool_until)) {
                 QuotaCooldown::query()->updateOrCreate(
-                    ['resource' => $this->quotaResource($unit->operation)],
+                    ['resource' => $quotaResource],
                     ['cool_until' => $until, 'reason' => 'rate_limited'],
                 );
             }
@@ -688,7 +755,7 @@ class CollectionService
         $delay = $retry ? (5 * $fresh->attempts) + random_int(0, 3) : 0;
         $available = $retry ? CarbonImmutable::now('UTC')->addSeconds($delay) : null;
         if ($exception->errorCode === 'rate_limited') {
-            $coolUntil = QuotaCooldown::query()->where('resource', $this->quotaResource($unit->operation))->value('cool_until');
+            $coolUntil = QuotaCooldown::query()->where('resource', $quotaResource)->value('cool_until');
             if ($coolUntil) {
                 $available = CarbonImmutable::parse($coolUntil)->utc();
                 $retry = $fresh->attempts < $maxAttempts;
@@ -731,9 +798,10 @@ class CollectionService
         $run->units_failed = $failed;
         $run->units_total = $units->count();
         $run->finished_at = CarbonImmutable::now('UTC');
-        if ($succeeded === 0) {
+        $stoppedEarly = in_array($run->stop_reason, ['deadline', 'budget'], true);
+        if ($succeeded === 0 && ! $stoppedEarly) {
             $run->status = 'failed';
-        } elseif ($failed > 0 || $run->partial_coverage || $units->contains(fn ($unit) => $unit->status === 'skipped')) {
+        } elseif ($failed > 0 || $run->partial_coverage || $stoppedEarly || $units->contains(fn ($unit) => $unit->status === 'skipped')) {
             $run->status = 'partial';
         } else {
             $run->status = 'succeeded';
@@ -776,12 +844,25 @@ class CollectionService
 
     private function refreshableProjects()
     {
-        $query = Project::query();
-        if (! config('radar.demo_mode')) {
-            $query->whereNotIn('external_id', config('radar.fixture_external_ids', []));
-        }
+        return Project::query()->forCurrentProvenance();
+    }
 
-        return $query;
+    private function projectForCurrentProvenance(string $externalId): ?Project
+    {
+        return Project::query()
+            ->where('external_id', $externalId)
+            ->forCurrentProvenance()
+            ->first();
+    }
+
+    private function skipMismatchedProvenance(CollectionUnit $unit): void
+    {
+        $unit->fill([
+            'status' => 'skipped',
+            'error_code' => 'provenance_mismatch',
+            'error_message' => 'Skipped a project from the other provenance.',
+            'finished_at' => CarbonImmutable::now('UTC'),
+        ])->save();
     }
 
     private function assertNoOverlap(string $job): void
@@ -836,11 +917,59 @@ class CollectionService
 
     private function requestCost(string $operation): int
     {
-        return in_array($operation, ['releases', 'languages', 'issues'], true) ? 2 : 1;
+        return match ($operation) {
+            'releases', 'languages' => 2,
+            'issues' => 3,
+            default => 1,
+        };
     }
 
     private function quotaResource(string $operation): string
     {
         return in_array($operation, ['search', 'issues'], true) ? 'search' : 'core';
+    }
+
+    private function cooldownResource(string $operation, CollectorException $exception): string
+    {
+        if (in_array($exception->quotaResource, ['search', 'core'], true)) {
+            return $exception->quotaResource;
+        }
+
+        return $this->quotaResource($operation);
+    }
+
+    private function activeCooldown(string $operation): ?QuotaCooldown
+    {
+        $resources = $operation === 'issues' ? ['search', 'core'] : [$this->quotaResource($operation)];
+        $active = QuotaCooldown::query()
+            ->whereIn('resource', $resources)
+            ->get()
+            ->filter(fn (QuotaCooldown $cooldown) => $cooldown->cool_until->isFuture())
+            ->sortByDesc(fn (QuotaCooldown $cooldown) => $cooldown->cool_until->timestamp)
+            ->first();
+
+        return $active;
+    }
+
+    private function issueSearchPaceUntil(): ?CarbonImmutable
+    {
+        $limit = max(1, (int) config('radar.issue_search_per_minute', 29));
+        $windowStart = CarbonImmutable::now('UTC')->subMinute();
+        $recent = CollectionUnit::query()
+            ->where('operation', 'issues')
+            ->where('status', 'succeeded')
+            ->where('finished_at', '>=', $windowStart)
+            ->orderBy('finished_at')
+            ->get(['finished_at']);
+        $used = $recent->count() * 2;
+        if ($used + 2 <= $limit) {
+            return null;
+        }
+        $oldest = $recent->first()?->finished_at;
+        if (! $oldest) {
+            return null;
+        }
+
+        return CarbonImmutable::parse($oldest)->utc()->addMinute();
     }
 }

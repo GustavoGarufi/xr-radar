@@ -151,6 +151,7 @@ class CatalogQuery
     public function lookoutProjects(): Collection
     {
         return $this->visible()
+            ->with('languages')
             ->where('github_created_at', '>=', radar_now()->subDays(90))
             ->orderByDesc('stars')
             ->orderByDesc('pushed_at')
@@ -212,7 +213,9 @@ class CatalogQuery
 
     public function comparisonWindow(): ?array
     {
-        $latestDay = Observation::query()->max('observed_on');
+        $latestDay = Observation::query()
+            ->whereHas('project', fn (Builder $query) => $query->publiclyVisible())
+            ->max('observed_on');
         if (! $latestDay) {
             return null;
         }
@@ -263,14 +266,17 @@ class CatalogQuery
     public function sources(): array
     {
         $visible = $this->visible();
-        $latest = (clone $visible)->max('last_observed_at');
-        $stale = (clone $visible)->get()->filter->metadataIsStale()->count();
+        $projects = (clone $visible)->get();
+        $hours = (int) config('radar.freshness_hours');
 
         return [
             'github' => [
-                'last_successful_acquisition' => $latest,
-                'stale_projects' => $stale,
-                'visible_projects' => (clone $visible)->count(),
+                'last_successful_acquisition' => (clone $visible)->max('last_successful_refresh_at'),
+                'stale_projects' => $projects->filter->metadataIsStale()->count(),
+                'never_refreshed_projects' => $projects->filter->metadataNeverRefreshed()->count(),
+                'fresh_projects' => $projects->filter->metadataIsFresh()->count(),
+                'freshness_hours' => $hours,
+                'visible_projects' => $projects->count(),
             ],
             'webxr' => SourceSnapshot::query()->where('source', 'webxr')->first(),
         ];

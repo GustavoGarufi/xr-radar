@@ -16,6 +16,7 @@ class CollectorError(Exception):
         retryable: bool,
         retry_after_seconds: int | None = None,
         quota_reset_at: str | None = None,
+        quota_resource: str | None = None,
         run_id: str | None = None,
         unit_id: str | None = None,
     ) -> None:
@@ -26,18 +27,22 @@ class CollectorError(Exception):
         self.retryable = retryable
         self.retry_after_seconds = retry_after_seconds
         self.quota_reset_at = quota_reset_at
+        self.quota_resource = quota_resource
         self.run_id = run_id
         self.unit_id = unit_id
 
     def envelope(self) -> dict[str, Any]:
+        error = {
+            "code": self.code,
+            "message": self.message,
+            "retryable": self.retryable,
+            "retry_after_seconds": self.retry_after_seconds,
+            "quota_reset_at": self.quota_reset_at,
+        }
+        if self.quota_resource is not None:
+            error["quota_resource"] = self.quota_resource
         return {
-            "error": {
-                "code": self.code,
-                "message": self.message,
-                "retryable": self.retryable,
-                "retry_after_seconds": self.retry_after_seconds,
-                "quota_reset_at": self.quota_reset_at,
-            },
+            "error": error,
             "run_id": self.run_id,
             "unit_id": self.unit_id,
         }

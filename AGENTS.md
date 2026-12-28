@@ -5,14 +5,16 @@
 - `laravel/` — scheduling, queue, PostgreSQL, publication policy, public Blade UI, `/api/v1` and Filament administration.
 - `collector/` — FastAPI collector. Stateless. No database. GitHub and WebXR HTTP live here.
 - `contracts/collector.openapi.json` — private wire contract.
-- `fixtures/` — synthetic upstream payloads. Demo and tests use these, never mixed into live mode.
+- `fixtures/` — synthetic upstream payloads. Demo and tests use these. Fixture rows stay isolated by `projects.provenance`.
 - `compose.yaml` — `web`, `worker`, `scheduler`, `collector`, `db`.
 
 The browser talks only to Laravel. Workers call the collector on the Compose network with `COLLECTOR_SERVICE_TOKEN`. GitHub tokens stay in the collector and are never logged.
 
 ## Contract decisions
 
-The checked-in contract originally contained only `GET /health`. Version 1.0.0 adds the four collection operations from the product brief.
+The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the six collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues` and `/v1/webxr`.
+
+`scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases` and `/v1/issues` resolve the repository by GitHub ID. `/v1/issues` requires `external_id`. Optional `full_name` is ignored.
 
 Repository visibility:
 
@@ -27,21 +29,30 @@ External IDs are decimal strings.
 
 Trending ranks positive seven-day star gains only. Declines remain visible on the project page and in `/api/v1/projects/{id}`.
 
+`projects.open_issues` is GitHub's combined issues-plus-pull-requests count. Collected `open_issue_count` and `open_bug_count` are the `is:issue` search signals.
+
 ## Fixture and live separation
 
 - `COLLECTOR_MODE=fixture` reads `fixtures/` and makes no external requests.
-- `COLLECTOR_MODE=live` is opt-in. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots/terms check.
-- `RADAR_DEMO_MODE=true` labels the public UI as demo data.
-- Live collection stays off in this checkout unless those credentials and permission checks are actually configured.
+- `COLLECTOR_MODE=live` talks to GitHub and needs a collector-only `GITHUB_TOKEN`. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots/terms check.
+- `RADAR_DEMO_MODE=true` labels the public UI as demo data and reads `projects.provenance = fixture`.
+- `RADAR_DEMO_MODE=false` reads `projects.provenance = live`. Hidden flags stay an administrator action.
+- `.env.example` keeps the offline fixture defaults. A local live checkout can set `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false` without changing `WEB_PORT`.
+
+## Freshness
+
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages and issues keep their own success timestamps.
 
 ## Collection safeguards
 
 - Units are claimed with a database lease and attempt token. HTTP happens outside the write transaction.
 - A completed unit is a no-op on redelivery. An expired lease can be reclaimed; the old attempt token cannot commit.
 - Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
-- Request budget is 400 per run. Releases reserve two requests. Deadlines and budget stops skip remaining units and set `stop_reason`.
-- GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset.
+- Request budget is 400 per run. Releases and languages reserve two requests. Issues reserve one core identity lookup plus two search requests. Deadlines and budget stops skip remaining units and set `stop_reason`.
+- GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
+- Authenticated issue search is paced under 30 requests/minute.
 - `radar:recover` reclaims expired leases and dispatches delayed units.
+- Keep the daily scheduler, bounded topic discovery and current per-run caps until later milestones enable expanded collection.
 
 ## Commands
 
@@ -55,8 +66,11 @@ docker compose exec web php artisan radar:recover --sync
 cd collector && pytest
 python scripts/check_contract.py
 cd laravel && npm ci && npm run build && php artisan test
+bash scripts/pgsql_integration.sh
 python scripts/capture_screenshots.py
 ```
+
+PHPUnit defaults to in-memory SQLite. PostgreSQL coverage uses `laravel/phpunit.pgsql.xml` and a disposable database named `radar_m1_test`. Never run tests against the live `radar` database.
 
 ## Public help
 
@@ -70,3 +84,4 @@ Every public page must keep a **Get started** tab that opens its own page with t
 - Do not require paid services.
 - Prefer small milestone commits. Do not open a pull request unless asked.
 - There is no public administrator sign-up.
+- Do not change local `WEB_PORT=19090` or PostgreSQL host port `54329`.

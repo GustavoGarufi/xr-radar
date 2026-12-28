@@ -10,7 +10,7 @@
         <h2>Coverage</h2>
         @include('public.partials.info-tip', [
             'label' => 'About aggregation coverage',
-            'text' => 'These counts use the public catalog only. Language breakdowns are projects with a stored GitHub language byte list. Until that list is collected, tables fall back to the stored primary language.',
+            'text' => 'These counts use the public catalog only. Language breakdowns are projects with a stored GitHub language byte list. Until that list is collected, tables fall back to the stored primary language. The same figures are available at /api/v1/aggregations.',
         ])
     </div>
     <section class="metrics" aria-label="Aggregation coverage">

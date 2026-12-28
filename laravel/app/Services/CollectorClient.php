@@ -48,6 +48,7 @@ class CollectorClient
                 (bool) ($error['retryable'] ?? false),
                 isset($error['retry_after_seconds']) ? (int) $error['retry_after_seconds'] : null,
                 $error['quota_reset_at'] ?? null,
+                isset($error['quota_resource']) ? (string) $error['quota_resource'] : null,
             );
         }
 

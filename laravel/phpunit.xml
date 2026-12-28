@@ -33,6 +33,7 @@
         <env name="COLLECTOR_URL" value="http://collector.test"/>
         <env name="COLLECTOR_SERVICE_TOKEN" value="test-token"/>
         <env name="RADAR_CLOCK" value="2026-12-20T12:00:00Z"/>
+        <env name="RADAR_DEMO_MODE" value="false" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

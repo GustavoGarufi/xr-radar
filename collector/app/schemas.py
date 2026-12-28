@@ -49,7 +49,7 @@ class IssuesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
     external_id: str = Field(pattern=r"^[0-9]+$")
-    full_name: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", min_length=3, max_length=200)
+    full_name: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", min_length=3, max_length=200)
 
 
 class Quota(StrictModel):

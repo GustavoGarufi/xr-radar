@@ -2,12 +2,12 @@
 
 Public catalog of XR software. Laravel owns persistence, scheduling, the public UI, the read-only API and Filament administration. The Python collector talks to GitHub or synthetic fixtures and never opens the database.
 
-This is an independently owned open-source portfolio project. It runs locally with Docker Compose. No paid services, public hosting, accounts or monetization are required.
+This is an independently owned open-source project. It runs locally with Docker Compose. No paid services, public hosting, accounts or monetization are required.
 
 ## Requirements
 
 - Docker Engine and Compose
-- GitHub credentials are optional and stay in the collector
+- GitHub credentials stay in the collector when live collection is enabled
 
 ## Offline demo
 
@@ -18,11 +18,11 @@ docker compose up --build -d
 docker compose exec web php artisan radar:demo
 ```
 
-Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`.
+Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`. Public demo views read `projects.provenance = fixture`.
 
 Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation.
 
-If port 8080 is already in use, set `WEB_PORT` in `.env` to a free port and open that URL instead.
+If port 8080 is already in use, set `WEB_PORT` in `.env` to a free port and open that URL instead. This checkout's local live stack uses `WEB_PORT=19090`.
 
 The `web` container migrates on boot when `RUN_MIGRATIONS=true`. Workers and the scheduler wait until `web` is healthy.
 
@@ -52,16 +52,23 @@ These images come from the offline demo. Reproduce them with [docs/screenshots.m
 | `collector` | FastAPI collector |
 | `db` | PostgreSQL |
 
+## Collection
+
+The collector exposes six operations: search, repository refresh, languages, releases, issue counts and WebXR metadata. Laravel schedules those jobs daily and keeps bounded topic discovery and per-run caps. Expanded continuous collection is not enabled yet.
+
+Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count as refreshes. Never-refreshed projects are labeled separately from stale ones.
+
 ## Tests
 
 ```bash
 cd collector && python -m pip install -r requirements-dev.txt && pytest
 python scripts/check_contract.py
 cd laravel && composer install && npm ci && npm run build && php artisan test
-python scripts/browser_smoke.py
+bash scripts/pgsql_integration.sh
+RADAR_BASE_URL=http://127.0.0.1:${WEB_PORT:-8080} python scripts/browser_smoke.py
 ```
 
-See [docs/testing.md](docs/testing.md).
+PHPUnit defaults to in-memory SQLite. The PostgreSQL script uses a disposable `radar_m1_test` database. Do not run tests against the live `radar` database. See [docs/testing.md](docs/testing.md).
 
 ## Administrator
 
@@ -73,7 +80,9 @@ There is no public registration. Sign in at `/admin`.
 
 ## Live collection
 
-Leave live collection off unless a collector-only `GITHUB_TOKEN` is configured and `COLLECTOR_MODE=live`. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots and terms check. See [docs/source-policy.md](docs/source-policy.md).
+Live GitHub collection needs `COLLECTOR_MODE=live`, `RADAR_DEMO_MODE=false` and a collector-only `GITHUB_TOKEN`. Public live views then read `projects.provenance = live`. WebXR live retrieval also needs `WEBXR_LIVE_ENABLED=true` after a robots and terms check. See [docs/source-policy.md](docs/source-policy.md).
+
+`.env.example` keeps fixture demo defaults for a first clone and for CI. Local ports stay in `.env`.
 
 ## Documentation
 

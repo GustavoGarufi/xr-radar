@@ -31,8 +31,11 @@ class ProjectImporter
                     'provider' => 'github',
                     'external_id' => $item['external_id'],
                     'first_seen_at' => $acquired,
+                    'provenance' => Project::currentProvenance(),
                 ]);
                 $created = true;
+            } elseif (! $project->matchesCurrentProvenance()) {
+                return ['project' => $project, 'created' => false, 'updated' => false];
             }
 
             $applied = $this->applySourceFields($project, $item, $acquired);
@@ -60,6 +63,10 @@ class ProjectImporter
                 ->where('external_id', $item['external_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            if (! $project->matchesCurrentProvenance()) {
+                return $project;
+            }
 
             $this->applySourceFields($project, $item, $acquired);
             $project->last_refresh_attempt_at = $acquired;
@@ -93,6 +100,10 @@ class ProjectImporter
 
     public function importLanguages(Project $project, array $items, string $acquiredAt): void
     {
+        if (! $project->matchesCurrentProvenance()) {
+            return;
+        }
+
         DB::transaction(function () use ($project, $items, $acquiredAt) {
             $project->languages()->delete();
             foreach (array_values($items) as $index => $item) {
@@ -107,11 +118,16 @@ class ProjectImporter
             $project->last_language_check_at = $acquired;
             $project->last_language_success_at = $acquired;
             $project->save();
+            $this->attachSameDayLanguageSnapshot($project, $acquired);
         });
     }
 
     public function importReleases(Project $project, array $items, string $acquiredAt, bool $complete): void
     {
+        if (! $project->matchesCurrentProvenance()) {
+            return;
+        }
+
         DB::transaction(function () use ($project, $items, $acquiredAt, $complete) {
             foreach ($items as $item) {
                 Release::query()->updateOrCreate(
@@ -214,13 +230,34 @@ class ProjectImporter
         $this->snapshotLanguages($project, $observation);
     }
 
-    private function snapshotLanguages(Project $project, Observation $observation): void
+    private function attachSameDayLanguageSnapshot(Project $project, CarbonImmutable $acquired): void
     {
-        $project->load('languages');
-        if ($project->languages->isEmpty() || (int) $project->languages->sum('bytes') <= 0) {
+        $observation = Observation::query()
+            ->where('project_id', $project->id)
+            ->whereDate('observed_on', $acquired->toDateString())
+            ->lockForUpdate()
+            ->first();
+
+        if ($observation === null) {
             return;
         }
-        if ($observation->languageSnapshots()->exists()) {
+
+        $this->snapshotLanguages($project, $observation, replace: true);
+    }
+
+    private function snapshotLanguages(Project $project, Observation $observation, bool $replace = false): void
+    {
+        $project->unsetRelation('languages');
+        $project->load('languages');
+        $hasMix = ! $project->languages->isEmpty() && (int) $project->languages->sum('bytes') > 0;
+
+        if ($replace) {
+            $observation->languageSnapshots()->delete();
+        } elseif ($observation->languageSnapshots()->exists()) {
+            return;
+        }
+
+        if (! $hasMix) {
             return;
         }
 

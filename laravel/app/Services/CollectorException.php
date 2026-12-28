@@ -12,6 +12,7 @@ class CollectorException extends RuntimeException
         public readonly bool $retryable,
         public readonly ?int $retryAfterSeconds = null,
         public readonly ?string $quotaResetAt = null,
+        public readonly ?string $quotaResource = null,
     ) {
         parent::__construct($message);
     }

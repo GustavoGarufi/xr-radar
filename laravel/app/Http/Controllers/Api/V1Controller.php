@@ -127,6 +127,9 @@ class V1Controller extends Controller
             'github' => [
                 'last_successful_acquisition' => $sources['github']['last_successful_acquisition'],
                 'stale_projects' => $sources['github']['stale_projects'],
+                'never_refreshed_projects' => $sources['github']['never_refreshed_projects'],
+                'fresh_projects' => $sources['github']['fresh_projects'],
+                'freshness_hours' => $sources['github']['freshness_hours'],
                 'visible_projects' => $sources['github']['visible_projects'],
             ],
             'webxr' => $sources['webxr'] ? [
@@ -155,14 +158,62 @@ class V1Controller extends Controller
             'github_created_at' => $project->github_created_at?->utc()->toIso8601String(),
             'pushed_at' => $project->pushed_at?->utc()->toIso8601String(),
             'archived' => $project->archived,
+            'open_issue_count' => $project->open_issue_count,
+            'open_bug_count' => $project->open_bug_count,
+            'display_languages' => $project->displayLanguages(),
+            'languages' => $this->languageBreakdown($project),
+            'last_successful_refresh_at' => $project->last_successful_refresh_at?->utc()->toIso8601String(),
+            'never_refreshed' => $project->metadataNeverRefreshed(),
             'stale' => $project->metadataIsStale(),
+            'freshness' => $project->metadataFreshness(),
         ];
         if ($detail) {
             $payload['topics'] = $project->topics->pluck('slug');
             $payload['last_observed_at'] = $project->last_observed_at?->utc()->toIso8601String();
             $payload['last_release_check_at'] = $project->last_release_check_at?->utc()->toIso8601String();
+            $payload['last_language_success_at'] = $project->last_language_success_at?->utc()->toIso8601String();
+            $payload['last_issue_success_at'] = $project->last_issue_success_at?->utc()->toIso8601String();
         }
 
         return $payload;
+    }
+
+    public function aggregations(): JsonResponse
+    {
+        $data = $this->catalog->aggregations();
+
+        return response()->json([
+            'visible_projects' => $data['visible_projects'],
+            'languages_with_breakdown' => $data['languages_with_breakdown'],
+            'languages' => $data['languages'],
+            'licenses' => $data['licenses'],
+            'language_license_pairs' => $data['language_license_pairs'],
+            'starred' => collect($data['starred'])->map(fn ($project) => $this->projectPayload($project))->values(),
+            'generated_at' => radar_now()->toIso8601String(),
+        ]);
+    }
+
+    public function lookout(): JsonResponse
+    {
+        return response()->json([
+            'data' => $this->catalog->lookoutProjects()->map(fn ($project) => $this->projectPayload($project))->values(),
+        ]);
+    }
+
+    private function languageBreakdown($project): array
+    {
+        $project->loadMissing('languages');
+        if (! $project->last_language_success_at) {
+            return [];
+        }
+
+        $rows = $project->languages;
+        $total = (int) $rows->sum('bytes');
+
+        return $rows->map(fn ($row) => [
+            'name' => $row->name,
+            'bytes' => (int) $row->bytes,
+            'percent' => $total > 0 ? round(((int) $row->bytes / $total) * 100, 1) : null,
+        ])->values()->all();
     }
 }

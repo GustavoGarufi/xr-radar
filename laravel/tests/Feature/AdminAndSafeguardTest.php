@@ -115,7 +115,7 @@ class AdminAndSafeguardTest extends TestCase
 
         $unit->forceFill([
             'status' => 'running',
-            'attempt_token' => 'old-token',
+            'attempt_token' => '11111111-1111-4111-8111-111111111111',
             'lease_expires_at' => now('UTC')->subMinute(),
         ])->save();
         app(CollectionService::class)->recover(sync: true);

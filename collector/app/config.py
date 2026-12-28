@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     request_deadline_seconds: float = 15.0
     max_response_bytes: int = 2 * 1024 * 1024
     fixture_scenario: str = "default"
+    search_pace_enabled: bool = False
 
 
 @lru_cache

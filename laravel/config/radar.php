@@ -9,6 +9,7 @@ return [
     'data_label' => env('RADAR_DATA_LABEL', 'live'),
     'clock' => env('RADAR_CLOCK'),
     'date_format' => 'd/m/Y',
+    // One-time classification aid for the provenance backfill. Runtime isolation uses projects.provenance.
     'fixture_external_ids' => [
         '91001', '91002', '91003', '91004', '91005',
         '91006', '91007', '91008', '91009', '91010',
@@ -17,6 +18,7 @@ return [
     'freshness_hours' => 48,
     'request_budget' => 400,
     'issue_limit' => 150,
+    'issue_search_per_minute' => 29,
     'lease_seconds' => 45,
     'worker_timeout' => 30,
     'run_deadline_seconds' => 900,

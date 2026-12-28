@@ -36,7 +36,7 @@ class FixtureTransport:
         self.root = Path(settings.fixtures_dir)
 
     def search(self, query: str, page: int, per_page: int, sort: str | None, as_of: datetime | None = None) -> UpstreamResult:
-        self._maybe_fail()
+        self._maybe_fail("search")
         catalog = self._catalog(as_of)
         topic = _qualifier(query, "topic:")
         items = [item for item in catalog if topic in (item.get("topics") or [])]
@@ -80,14 +80,7 @@ class FixtureTransport:
         if self.settings.fixture_scenario == "private" or payload.get("visibility") == "private":
             payload["private"] = True
             payload["visibility"] = "private"
-        if self.settings.fixture_scenario == "rename" or (
-            external_id == "91009" and utcnow().date().isoformat() >= "2026-12-20"
-        ):
-            if external_id == "91009":
-                payload["full_name"] = "signal-yard/xr-hud"
-                payload["name"] = "xr-hud"
-                payload["owner"] = {"login": "signal-yard", "id": 1}
-                payload["html_url"] = "https://github.com/signal-yard/xr-hud"
+        payload = self._apply_rename(payload)
         return UpstreamResult(payload, remaining=4990, reset_at=utcnow() + timedelta(hours=1))
 
     def languages(self, external_id: str) -> UpstreamResult:
@@ -112,12 +105,21 @@ class FixtureTransport:
         return (self.root / name).read_text(encoding="utf-8")
 
     def search_issues(self, query: str) -> UpstreamResult:
-        self._maybe_fail()
+        self._maybe_fail("search")
+        if self.settings.fixture_scenario == "incomplete_issues":
+            payload = {"total_count": 4, "incomplete_results": True, "items": []}
+            return UpstreamResult(payload, remaining=8, reset_at=utcnow() + timedelta(minutes=1))
         full_name = _qualifier(query, "repo:")
         repos = {item.get("full_name"): item for item in self._all_repositories()}
         repo = repos.get(full_name)
         if repo is None:
             raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)
+        if self.settings.fixture_scenario == "unavailable_issues":
+            return UpstreamResult(
+                {"incomplete_results": False, "items": []},
+                remaining=8,
+                reset_at=utcnow() + timedelta(minutes=1),
+            )
         if "label:bug" in query:
             total = 0
         else:
@@ -163,10 +165,23 @@ class FixtureTransport:
             extra = overlay.get(str(item["id"]))
             if extra:
                 clone.update(extra)
-            result.append(clone)
+            result.append(self._apply_rename(clone))
         return result
 
-    def _maybe_fail(self) -> None:
+    def _apply_rename(self, payload: dict[str, Any]) -> dict[str, Any]:
+        external_id = str(payload.get("id") or "")
+        if self.settings.fixture_scenario == "rename" or (
+            external_id == "91009" and utcnow().date().isoformat() >= "2026-12-20"
+        ):
+            if external_id == "91009":
+                payload = dict(payload)
+                payload["full_name"] = "signal-yard/xr-hud"
+                payload["name"] = "xr-hud"
+                payload["owner"] = {"login": "signal-yard", "id": 1}
+                payload["html_url"] = "https://github.com/signal-yard/xr-hud"
+        return payload
+
+    def _maybe_fail(self, resource: str = "core") -> None:
         scenario = self.settings.fixture_scenario
         if scenario == "rate_limited":
             reset = utcnow() + timedelta(minutes=2)
@@ -177,6 +192,7 @@ class FixtureTransport:
                 retryable=True,
                 retry_after_seconds=120,
                 quota_reset_at=isoformat(reset),
+                quota_resource=resource,
             )
         if scenario == "timeout":
             raise CollectorError("timeout", "The upstream request timed out.", status_code=504, retryable=True)
@@ -270,6 +286,7 @@ class LiveTransport:
                 retryable=True,
                 retry_after_seconds=max(wait, 60) if retry_after is None and remaining != 0 else max(wait, 1),
                 quota_reset_at=isoformat(reset_at) if reset_at else None,
+                quota_resource="search" if path.startswith("/search/") else "core",
             )
         if response.status_code == 404:
             raise CollectorError("not_found", "GitHub did not return this repository.", status_code=404, retryable=False)

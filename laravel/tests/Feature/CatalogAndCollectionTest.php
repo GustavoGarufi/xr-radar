@@ -27,7 +27,10 @@ class CatalogAndCollectionTest extends TestCase
             ->assertOk()
             ->assertSee('Get started')
             ->assertSee('First path')
-            ->assertSee('bounded topic sample');
+            ->assertSee('bounded topic sample')
+            ->assertSee('Never refreshed is reported separately from stale')
+            ->assertSee('Collected open issues exclude pull requests.')
+            ->assertSee('GitHub’s repository open-issue count includes pull requests');
     }
 
     public function test_public_help_is_page_specific(): void
@@ -57,7 +60,9 @@ class CatalogAndCollectionTest extends TestCase
         $this->get('/projects/'.$project->id)
             ->assertOk()
             ->assertSee('About project metrics')
-            ->assertSee('Difficulty is a labeled hint from open issues, stars, and recent pushes.');
+            ->assertSee('Difficulty is a labeled hint from open issues, stars, and recent pushes.')
+            ->assertSee('Collected open issues exclude pull requests.')
+            ->assertSee('GitHub’s repository metadata count includes pull requests');
     }
 
     public function test_hidden_project_is_absent_from_public_views(): void

@@ -10,6 +10,11 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        if ($database === 'radar') {
+            throw new \RuntimeException('Refusing to run tests against the live radar database.');
+        }
+
         $this->withoutVite();
     }
 }

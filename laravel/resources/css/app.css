@@ -244,6 +244,7 @@ html[data-theme="dark"] .combo-list::-webkit-scrollbar-thumb:hover {
     background: var(--scroll-thumb-hover);
 }
 .stale { color: var(--stale); font-weight: 600; }
+.never-refreshed { color: var(--stale); font-weight: 600; }
 .category-list, .release-list { list-style: none; padding: 0; margin: 0; }
 .category-list li, .release-list li {
     display: flex; justify-content: space-between; gap: 1rem;

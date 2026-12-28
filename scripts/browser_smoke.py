@@ -8,10 +8,34 @@ import subprocess
 import sys
 import urllib.request
 
-BASE = os.environ.get("RADAR_BASE_URL", "http://127.0.0.1:8080")
-CHROME = os.environ.get("CHROME_BIN") or (
-    "/opt/google/chrome/chrome" if os.path.exists("/opt/google/chrome/chrome") else "google-chrome"
-)
+def default_base_url() -> str:
+    if os.environ.get("RADAR_BASE_URL"):
+        return os.environ["RADAR_BASE_URL"].rstrip("/")
+    port = os.environ.get("WEB_PORT", "8080")
+    return f"http://127.0.0.1:{port}"
+
+
+def chrome_binary() -> str:
+    if os.environ.get("CHROME_BIN"):
+        return os.environ["CHROME_BIN"]
+    candidates = [
+        "/opt/google/chrome/chrome",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "google-chrome",
+        "chromium",
+        "chromium-browser",
+    ]
+    for candidate in candidates:
+        if candidate.startswith("/") and os.path.exists(candidate):
+            return candidate
+        if not candidate.startswith("/"):
+            return candidate
+    return "google-chrome"
+
+
+BASE = default_base_url()
+CHROME = chrome_binary()
 
 
 def fetch(path: str) -> str:

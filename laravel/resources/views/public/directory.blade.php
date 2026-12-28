@@ -93,7 +93,7 @@
             <h2>Projects</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About the project table',
-                'text' => 'The public list shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of this view. Stale means the last successful repository refresh is older than the freshness window. Missing star counts stay blank.',
+                'text' => 'The public list shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of this view. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. Never refreshed is labeled separately from stale. Missing star counts stay blank. /api/v1/projects uses the same publication policy and language names.',
             ])
         </div>
         <div class="table-wrap desktop-only">
@@ -113,7 +113,7 @@
                     <tr>
                         <td>
                             <a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a>
-                            @if($project->metadataIsStale()) <span class="stale">Stale</span> @endif
+                            @if($project->metadataNeverRefreshed()) <span class="never-refreshed">Never refreshed</span> @elseif($project->metadataIsStale()) <span class="stale">Stale</span> @endif
                             @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
                         </td>
                         <td>@include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])</td>
@@ -130,6 +130,7 @@
             @foreach($projects as $project)
                 <article class="project-card">
                     <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                    @if($project->metadataNeverRefreshed()) <span class="never-refreshed">Never refreshed</span> @elseif($project->metadataIsStale()) <span class="stale">Stale</span> @endif
                     <span>{{ $project->description ?: 'No description provided.' }}</span>
                     @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
                     @include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])

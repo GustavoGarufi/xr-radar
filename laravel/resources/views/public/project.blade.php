@@ -14,7 +14,7 @@
         <h2>Project metrics</h2>
         @include('public.partials.info-tip', [
             'label' => 'About project metrics',
-            'text' => 'Stars, forks, and license come from stored GitHub observations. Open issues exclude pull requests. Open bugs are open issues labeled bug. Difficulty is a labeled hint from open issues, stars, and recent pushes. It is not a quality score. Missing counts stay blank.',
+            'text' => 'Stars, forks, and license come from stored GitHub observations. Collected open issues exclude pull requests. Open bugs are open issues labeled bug. GitHub’s repository open-issue count includes pull requests and is stored separately. Difficulty is a labeled hint from open issues, stars, and recent pushes. It is not a quality score. Missing counts stay blank. /api/v1/projects/{id} returns the same collected issue counts.',
         ])
     </div>
     <section class="metrics">
@@ -26,22 +26,26 @@
         <div class="metric"><span>Open bugs</span><strong>{{ $project->open_bug_count ?? '—' }}</strong></div>
         <div class="metric"><span>Difficulty</span><strong>{{ $difficulty['label'] }}</strong></div>
     </section>
-    <p class="hint">Open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }}</p>
+    <p class="hint">Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. GitHub’s repository metadata count includes pull requests and is not this figure. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }}</p>
 
     <section class="panel">
         <div class="surface-head">
             <h2>Signals</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About project signals',
-                'text' => 'Recently active means a push within 30 days. These are maintenance signals, not a quality score. Seven-day change needs two valid star counts seven UTC days apart. Star and Watch stay in this browser.',
+                'text' => 'Recently active means a push within 30 days. Metadata is fresh only after a successful repository refresh inside the '.config('radar.freshness_hours').'-hour window. Discovery observations do not count as refreshes. A missing successful refresh is labeled separately from stale. Release, language, and issue freshness use their own success timestamps. These are maintenance signals, not a quality score. Seven-day change needs two valid star counts seven UTC days apart. Star and Watch stay in this browser. /api/v1 project payloads include last_successful_refresh_at and the same freshness state.',
             ])
         </div>
         <dl class="facts">
             <div><dt>First seen</dt><dd>{{ $project->first_seen_at?->utc()->toIso8601String() }}</dd></div>
             <div><dt>GitHub created</dt><dd>{{ radar_date($project->github_created_at?->utc()) }}</dd></div>
             <div><dt>Last push</dt><dd>{{ $project->pushed_at?->utc()->toIso8601String() ?: 'Unknown activity' }}</dd></div>
-            <div><dt>Last observation</dt><dd class="{{ $project->metadataIsStale() ? 'stale' : '' }}">{{ $project->last_observed_at?->utc()->toIso8601String() }}</dd></div>
+            <div><dt>Last observation</dt><dd>{{ $project->last_observed_at?->utc()->toIso8601String() }}</dd></div>
+            <div><dt>Last successful refresh</dt><dd class="{{ $project->metadataNeverRefreshed() ? 'never-refreshed' : ($project->metadataIsStale() ? 'stale' : '') }}">{{ $project->last_successful_refresh_at?->utc()->toIso8601String() ?: 'Never refreshed' }}</dd></div>
+            <div><dt>Metadata freshness</dt><dd class="{{ $project->metadataNeverRefreshed() ? 'never-refreshed' : ($project->metadataIsStale() ? 'stale' : '') }}">{{ $project->metadataFreshnessLabel() }}</dd></div>
             <div><dt>Last release check</dt><dd class="{{ $project->releasesAreStale() ? 'stale' : '' }}">{{ $project->last_release_check_at?->utc()->toIso8601String() ?: 'Not checked' }}</dd></div>
+            <div><dt>Last language success</dt><dd class="{{ $project->languagesAreStale() ? 'stale' : '' }}">{{ $project->last_language_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last issue success</dt><dd class="{{ $project->issuesAreStale() ? 'stale' : '' }}">{{ $project->last_issue_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Topics</dt><dd>@include('public.partials.topic-badges', ['project' => $project])</dd></div>
             <div><dt>Languages</dt><dd>@include('public.partials.language-badges', ['project' => $project, 'showAll' => true])</dd></div>
         </dl>
@@ -64,7 +68,7 @@
             <h2>Language mix</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About language mix',
-                'text' => 'Percentages use the stored GitHub language byte counts. They are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.',
+                'text' => 'Percentages use the stored GitHub language byte counts. They are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank. /api/v1 project payloads include the same language names and byte breakdown.',
             ])
         </div>
         @if($languageMix->isEmpty())

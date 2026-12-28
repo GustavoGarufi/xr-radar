@@ -84,8 +84,11 @@ class ResponseValidator
     public function issues(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);
-        if (($body['external_id'] ?? null) !== $expected['external_id'] || ($body['full_name'] ?? null) !== $expected['full_name']) {
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
             throw new CollectorException('identity_mismatch', 'Issue response identity did not match.', false);
+        }
+        if (! is_string($body['full_name'] ?? null) || $body['full_name'] === '') {
+            throw new CollectorException('invalid_contract', 'Issue response is missing full_name.', false);
         }
         foreach (['open_issues', 'open_bugs'] as $count) {
             if (! array_key_exists($count, $body)) {

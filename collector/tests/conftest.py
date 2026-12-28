@@ -18,10 +18,14 @@ def client(monkeypatch):
     from app.config import get_settings
 
     get_settings.cache_clear()
+    from app.pacing import reset_search_pacer
+
+    reset_search_pacer()
     from app.main import app
 
     with TestClient(app) as test_client:
         yield test_client
+    reset_search_pacer()
     get_settings.cache_clear()
 
 

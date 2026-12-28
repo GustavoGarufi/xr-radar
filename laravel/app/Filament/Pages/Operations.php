@@ -7,6 +7,7 @@ use App\Models\CollectionRun;
 use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
+use App\Services\CatalogQuery;
 use App\Services\CollectionService;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -45,6 +46,11 @@ class Operations extends Page implements HasTable
     public function getReviewCount(): int
     {
         return Project::query()->where('needs_review', true)->count();
+    }
+
+    public function getMetadataFreshness(): array
+    {
+        return app(CatalogQuery::class)->sources()['github'];
     }
 
     public function table(Table $table): Table

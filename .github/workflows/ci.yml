@@ -34,7 +34,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
-          extensions: mbstring, sqlite3, pdo_sqlite
+          extensions: mbstring, sqlite3, pdo_sqlite, pdo_pgsql
           coverage: none
       - name: Install PHP dependencies
         working-directory: laravel
@@ -55,6 +55,52 @@ jobs:
           APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
         run: php artisan test
 
+  laravel-pgsql:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.6-bookworm
+        env:
+          POSTGRES_DB: radar_m1_test
+          POSTGRES_USER: radar
+          POSTGRES_PASSWORD: radar
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U radar -d radar_m1_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: mbstring, pdo_pgsql
+          coverage: none
+      - name: Install PHP dependencies
+        working-directory: laravel
+        run: composer install --no-interaction --prefer-dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: laravel/package-lock.json
+      - name: Build frontend assets
+        working-directory: laravel
+        run: |
+          npm ci
+          npm run build
+      - name: PostgreSQL PHPUnit
+        working-directory: laravel
+        env:
+          APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: radar
+          DB_PASSWORD: radar
+        run: php vendor/bin/phpunit -c phpunit.pgsql.xml
+
   integration:
     runs-on: ubuntu-latest
     steps:
@@ -71,12 +117,18 @@ jobs:
         run: |
           KEY=$(php -r "echo 'base64:'.base64_encode(random_bytes(32));")
           sed -i "s|^APP_KEY=.*|APP_KEY=${KEY}|" .env
+      - name: Resolve web port
+        run: |
+          WEB_PORT=$(grep -E '^WEB_PORT=' .env | cut -d= -f2- || true)
+          WEB_PORT=${WEB_PORT:-8080}
+          echo "WEB_PORT=${WEB_PORT}" >> "$GITHUB_ENV"
+          echo "RADAR_BASE_URL=http://127.0.0.1:${WEB_PORT}" >> "$GITHUB_ENV"
       - name: Build and start Compose
         run: docker compose up --build -d
       - name: Wait for health
         run: |
           for i in $(seq 1 40); do
-            if curl -fsS http://127.0.0.1:8080/up && curl -fsS http://127.0.0.1:8080/ >/dev/null; then
+            if curl -fsS "${RADAR_BASE_URL}/up" && curl -fsS "${RADAR_BASE_URL}/" >/dev/null; then
               exit 0
             fi
             sleep 3
@@ -87,8 +139,8 @@ jobs:
         run: docker compose exec -T web php artisan radar:demo
       - name: Integration checks
         run: |
-          curl -fsS http://127.0.0.1:8080/api/v1/overview
-          curl -fsS http://127.0.0.1:8080/api/v1/trending
+          curl -fsS "${RADAR_BASE_URL}/api/v1/overview"
+          curl -fsS "${RADAR_BASE_URL}/api/v1/trending"
           docker compose exec -T collector python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
       - name: Browser smoke
         run: python3 scripts/browser_smoke.py

@@ -3,7 +3,7 @@
 ## Completed
 
 - Reviewed the stub collector contract and placeholder fixtures.
-- Expanded `contracts/collector.openapi.json` to version 1.0.0 with search, repository, releases, WebXR, auth and the shared error envelope.
+- Expanded `contracts/collector.openapi.json` to version 1.0.0 with search, repository, languages, releases, issues, WebXR, auth and the shared error envelope.
 - Recorded visibility and unavailable-repository decisions in `AGENTS.md`.
 - Expanded synthetic fixtures, including zero-star, multi-topic, malformed, fork, archived, private, missing license, declining stars, missing baseline and stale projects.
 - Implemented the FastAPI collector with fixture and live transports.
@@ -13,19 +13,30 @@
 - Added Filament administration: job editor, manual run, failed-unit retry, run history, source freshness, quota cooldowns, audit, reversible hide/restore and `radar:provision-admin`. No public sign-up.
 - Hardened leases, attempt tokens, budgets, deadlines, retries, cooldown persistence and `radar:recover`.
 - Added analytics acceptance coverage for declining projects, missing baselines, stale projects, chart gaps and UI/API agreement.
-- Added PHPUnit, pytest, contract checks, Compose integration and a browser smoke script in CI.
+- Added language breakdowns, observation language snapshots, collected issue counts, aggregations and lookout.
+- Added PHPUnit, pytest, schema contract checks, Compose integration and a browser smoke script in CI.
 - Documented setup, administrator provisioning, backup/restore, deployment, source policy, troubleshooting and the portfolio walkthrough.
+- Added explicit `projects.provenance` isolation, metadata freshness that ignores discovery timestamps, issue identity lookup by GitHub ID, same-day language snapshots, and `/api/v1` parity for languages, issues, aggregations, lookout and freshness.
+- Kept SQLite PHPUnit and added disposable PostgreSQL integration coverage. Tests never use the live `radar` database.
 
 ## Outstanding
 
-- Live GitHub collection after a collector-only token and permission checks are configured.
-- Live WebXR retrieval after `WEBXR_LIVE_ENABLED` and the robots/terms check.
+- Genuine historical collection for the current eligible live catalog, still inside the current daily scheduler, bounded discovery and per-run caps.
+- Expanded continuous collection, wider discovery, people tables and issue/PR history after the foundation milestone.
+
+## Current operating facts
+
+- The six collector operations are search, repository, languages, releases, issues and WebXR.
+- `/v1/issues` resolves the repository by GitHub ID, then searches the current `full_name`.
+- Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
+- Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
+- `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
+- Expanded collection stays off. Daily jobs, bounded topic discovery and current per-run caps remain.
 
 ## Blocked
 
 - Context7 monthly quota was exceeded. Library versions were checked against official Laravel, Filament, FastAPI, GitHub and Docker documentation instead.
-- Live GitHub is off because `GITHUB_TOKEN` is empty.
-- Live WebXR retrieval remains off until `WEBXR_LIVE_ENABLED` is set. W3C `robots.txt` disallows `/TR/?` and does not list `/TR/webxr/`.
+- Live WebXR retrieval still needs the robots/terms check for any deployment that is not already configured.
 
 ## Contract ambiguities
 
@@ -37,3 +48,5 @@
 | License | GitHub SPDX + allowlist; never inferred from visibility. |
 | Empty fixtures | Replaced with deterministic synthetic payloads. |
 | Trending | Positive net star gains only. |
+| Issue identity | Resolve by GitHub ID; stored `full_name` is not the identity key. |
+| Provenance | `projects.provenance` isolates fixture and live rows. Hidden flags stay an admin action. |

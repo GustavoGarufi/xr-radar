@@ -11,5 +11,7 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::get('/projects/{id}/releases', [V1Controller::class, 'releases'])->whereNumber('id');
     Route::get('/trending', [V1Controller::class, 'trending']);
     Route::get('/categories', [V1Controller::class, 'categories']);
+    Route::get('/aggregations', [V1Controller::class, 'aggregations']);
+    Route::get('/lookout', [V1Controller::class, 'lookout']);
     Route::get('/sources', [V1Controller::class, 'sources']);
 });

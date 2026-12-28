@@ -24,6 +24,8 @@ class AdminPagesTest extends TestCase
             ->assertOk()
             ->assertSee('Public site')
             ->assertSee('href="/"', false)
+            ->assertSee('Metadata freshness')
+            ->assertSee('Never refreshed')
             ->assertSee('Recent runs')
             ->assertSee('fi-ta-table', false)
             ->assertSee('Discovered')

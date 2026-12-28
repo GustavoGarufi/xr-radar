@@ -106,7 +106,7 @@ def test_issues_fixture_counts(client, auth_header):
     response = client.post(
         "/v1/issues",
         headers=auth_header,
-        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "full_name": "orbitkit/webxr-engine"},
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
     )
     assert response.status_code == 200, response.text
     body = response.json()
@@ -114,6 +114,161 @@ def test_issues_fixture_counts(client, auth_header):
     assert body["open_issues"] == 22
     assert body["open_bugs"] == 0
     assert body["quota"]["resource"] == "search"
+
+
+def test_issues_resolves_renamed_repository_by_id(client, auth_header):
+    response = client.post(
+        "/v1/issues",
+        headers=auth_header,
+        json={
+            "run_id": RUN,
+            "unit_id": UNIT,
+            "external_id": "91009",
+            "full_name": "northline/xr-hud",
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["external_id"] == "91009"
+    assert body["full_name"] == "signal-yard/xr-hud"
+    assert body["open_issues"] is not None
+    assert body["quota"]["resource"] == "search"
+
+
+def test_issues_incomplete_search_is_not_zero(monkeypatch, auth_header):
+    monkeypatch.setenv("COLLECTOR_SERVICE_TOKEN", "test-service-token")
+    monkeypatch.setenv("COLLECTOR_MODE", "fixture")
+    monkeypatch.setenv("FIXTURES_DIR", str(__import__("pathlib").Path(__file__).resolve().parents[2] / "fixtures"))
+    monkeypatch.setenv("COLLECTOR_CLOCK", "2026-12-20T12:00:00Z")
+    monkeypatch.setenv("FIXTURE_SCENARIO", "incomplete_issues")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/issues",
+            headers=auth_header,
+            json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
+        )
+    get_settings.cache_clear()
+    assert response.status_code == 502
+    body = response.json()
+    assert body["error"]["code"] == "upstream_unavailable"
+    assert "open_issues" not in body
+
+
+def test_issues_unavailable_counts_stay_null(monkeypatch, auth_header):
+    monkeypatch.setenv("COLLECTOR_SERVICE_TOKEN", "test-service-token")
+    monkeypatch.setenv("COLLECTOR_MODE", "fixture")
+    monkeypatch.setenv("FIXTURES_DIR", str(__import__("pathlib").Path(__file__).resolve().parents[2] / "fixtures"))
+    monkeypatch.setenv("COLLECTOR_CLOCK", "2026-12-20T12:00:00Z")
+    monkeypatch.setenv("FIXTURE_SCENARIO", "unavailable_issues")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/v1/issues",
+            headers=auth_header,
+            json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
+        )
+    get_settings.cache_clear()
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["open_issues"] is None
+    assert body["open_bugs"] is None
+
+
+def test_search_pacer_stays_under_thirty_per_minute():
+    from app.errors import CollectorError
+    from app.pacing import SearchPacer
+
+    now = {"value": 0.0}
+    sleeps: list[float] = []
+
+    def clock() -> float:
+        return now["value"]
+
+    def sleeper(delay: float) -> None:
+        sleeps.append(delay)
+        now["value"] += delay
+
+    pacer = SearchPacer(max_per_minute=29, clock=clock, sleeper=sleeper, max_inline_wait_seconds=2.5)
+    for _ in range(29):
+        pacer.wait()
+    assert sleeps == []
+
+    try:
+        pacer.wait()
+        raised = False
+    except CollectorError as exc:
+        raised = True
+        assert exc.code == "rate_limited"
+        assert exc.quota_resource == "search"
+        assert exc.retryable is True
+    assert raised
+
+    now["value"] = 57.6
+    pacer.wait()
+    assert len(sleeps) == 1
+    assert abs(sleeps[0] - 2.4) < 1e-9
+
+
+def test_issues_search_pacing_fixture(monkeypatch, auth_header):
+    monkeypatch.setenv("COLLECTOR_SERVICE_TOKEN", "test-service-token")
+    monkeypatch.setenv("COLLECTOR_MODE", "fixture")
+    monkeypatch.setenv("FIXTURES_DIR", str(__import__("pathlib").Path(__file__).resolve().parents[2] / "fixtures"))
+    monkeypatch.setenv("COLLECTOR_CLOCK", "2026-12-20T12:00:00Z")
+    monkeypatch.setenv("FIXTURE_SCENARIO", "default")
+    monkeypatch.setenv("SEARCH_PACE_ENABLED", "true")
+    from app.config import get_settings
+    from app.pacing import reset_search_pacer, search_pacer
+
+    get_settings.cache_clear()
+    reset_search_pacer()
+    pacer = search_pacer()
+    now = {"value": 100.0}
+    sleeps: list[float] = []
+
+    def clock() -> float:
+        return now["value"]
+
+    def sleeper(delay: float) -> None:
+        sleeps.append(delay)
+        now["value"] += delay
+
+    pacer.clock = clock
+    pacer.sleeper = sleeper
+    pacer.max_inline_wait_seconds = 2.5
+
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    with TestClient(app) as client:
+        for index in range(14):
+            response = client.post(
+                "/v1/issues",
+                headers=auth_header,
+                json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
+            )
+            assert response.status_code == 200, f"call {index}: {response.text}"
+        blocked = client.post(
+            "/v1/issues",
+            headers=auth_header,
+            json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008"},
+        )
+    reset_search_pacer()
+    get_settings.cache_clear()
+    assert blocked.status_code == 429
+    assert blocked.json()["error"]["code"] == "rate_limited"
+    assert blocked.json()["error"]["quota_resource"] == "search"
+    assert sleeps == []
 
 
 def test_webxr_fixture(client, auth_header):

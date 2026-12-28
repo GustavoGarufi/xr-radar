@@ -9,7 +9,25 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Project extends Model
 {
+    public const PROVENANCE_FIXTURE = 'fixture';
+
+    public const PROVENANCE_LIVE = 'live';
+
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Project $project) {
+            if (! $project->provenance) {
+                $project->provenance = self::currentProvenance();
+            }
+        });
+    }
+
+    public static function currentProvenance(): string
+    {
+        return config('radar.demo_mode') ? self::PROVENANCE_FIXTURE : self::PROVENANCE_LIVE;
+    }
 
     protected function casts(): array
     {
@@ -71,9 +89,15 @@ class Project extends Model
         return $this->hasMany(DiscoveryEvidence::class);
     }
 
+    public function scopeForCurrentProvenance(Builder $query): Builder
+    {
+        return $query->where('provenance', self::currentProvenance());
+    }
+
     public function scopePubliclyVisible(Builder $query): Builder
     {
         return $query
+            ->forCurrentProvenance()
             ->where('visibility', 'public')
             ->whereNull('hidden_at')
             ->where('license_status', 'recognized');
@@ -81,25 +105,79 @@ class Project extends Model
 
     public function isPubliclyVisible(): bool
     {
-        return $this->visibility === 'public'
+        return $this->provenance === self::currentProvenance()
+            && $this->visibility === 'public'
             && $this->hidden_at === null
             && $this->license_status === 'recognized';
     }
 
+    public function matchesCurrentProvenance(): bool
+    {
+        return $this->provenance === self::currentProvenance();
+    }
+
+    public function metadataNeverRefreshed(): bool
+    {
+        return $this->last_successful_refresh_at === null;
+    }
+
     public function metadataIsStale(): bool
     {
-        $hours = (int) config('radar.freshness_hours');
-        $stamp = $this->last_successful_refresh_at ?? $this->last_observed_at;
+        if ($this->metadataNeverRefreshed()) {
+            return false;
+        }
 
-        return $stamp === null || $stamp->lt(radar_now()->subHours($hours));
+        return $this->timestampIsOutsideFreshnessWindow($this->last_successful_refresh_at);
+    }
+
+    public function metadataIsFresh(): bool
+    {
+        return ! $this->metadataNeverRefreshed() && ! $this->metadataIsStale();
+    }
+
+    public function metadataFreshness(): string
+    {
+        if ($this->metadataNeverRefreshed()) {
+            return 'never_refreshed';
+        }
+
+        return $this->metadataIsStale() ? 'stale' : 'fresh';
+    }
+
+    public function metadataFreshnessLabel(): string
+    {
+        return match ($this->metadataFreshness()) {
+            'never_refreshed' => 'Never refreshed',
+            'stale' => 'Stale',
+            default => 'Fresh',
+        };
     }
 
     public function releasesAreStale(): bool
     {
+        return $this->domainSuccessIsStale($this->last_release_success_at);
+    }
+
+    public function languagesAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_language_success_at);
+    }
+
+    public function issuesAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_issue_success_at);
+    }
+
+    private function domainSuccessIsStale(mixed $stamp): bool
+    {
+        return $stamp === null || $this->timestampIsOutsideFreshnessWindow($stamp);
+    }
+
+    private function timestampIsOutsideFreshnessWindow(mixed $stamp): bool
+    {
         $hours = (int) config('radar.freshness_hours');
 
-        return $this->last_release_success_at === null
-            || $this->last_release_success_at->lt(radar_now()->subHours($hours));
+        return $stamp->lt(radar_now()->subHours($hours));
     }
 
     public function difficultySignal(): array

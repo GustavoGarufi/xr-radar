@@ -171,7 +171,7 @@
       "post": {
         "tags": ["collection"],
         "operationId": "countIssues",
-        "summary": "Count open GitHub issues and bug-labeled issues for one repository",
+        "summary": "Resolve a repository by GitHub ID, then count open issues and bug-labeled issues for the current full name",
         "security": [{ "ServiceToken": [] }],
         "requestBody": {
           "required": true,
@@ -461,12 +461,12 @@
       "IssuesRequest": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["run_id", "unit_id", "external_id", "full_name"],
+        "required": ["run_id", "unit_id", "external_id"],
         "properties": {
           "run_id": { "$ref": "#/components/schemas/Uuid" },
           "unit_id": { "$ref": "#/components/schemas/Uuid" },
           "external_id": { "$ref": "#/components/schemas/ExternalId" },
-          "full_name": { "type": "string", "minLength": 3, "maxLength": 200 }
+          "full_name": { "type": "string", "minLength": 3, "maxLength": 200, "description": "Ignored. The collector resolves the current name from external_id." }
         }
       },
       "IssuesResponse": {
@@ -604,7 +604,8 @@
               "message": { "type": "string", "maxLength": 300 },
               "retryable": { "type": "boolean" },
               "retry_after_seconds": { "type": ["integer", "null"], "minimum": 0 },
-              "quota_reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] }
+              "quota_reset_at": { "anyOf": [{ "$ref": "#/components/schemas/UtcDateTime" }, { "type": "null" }] },
+              "quota_resource": { "type": "string", "enum": ["search", "core"] }
             }
           },
           "run_id": { "anyOf": [{ "$ref": "#/components/schemas/Uuid" }, { "type": "null" }] },

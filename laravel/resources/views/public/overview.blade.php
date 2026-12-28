@@ -39,7 +39,7 @@
                 <h2>New projects to look out for</h2>
                 @include('public.partials.info-tip', [
                     'label' => 'About new projects to look out for',
-                    'text' => 'Top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push. Star and Watch stay in this browser.',
+                    'text' => 'Top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push. Star and Watch stay in this browser. The same membership is available at /api/v1/lookout.',
                 ])
             </div>
         </div>
@@ -160,14 +160,17 @@
             <h2>Source status</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About source status',
-                'text' => 'GitHub metadata shows the last successful acquisition and how many projects are stale. The WebXR reference is a separate source snapshot and does not change project counts.',
+                'text' => 'GitHub metadata is fresh only after a successful repository refresh inside the '.$sources['github']['freshness_hours'].'-hour window. Discovery observations do not count as refreshes. Never refreshed is counted separately from stale. The WebXR reference is a separate source snapshot and does not change project counts.',
             ])
         </div>
         <div class="source-grid">
             <div>
                 <h3>GitHub metadata</h3>
-                <p>Last successful acquisition: {{ $sources['github']['last_successful_acquisition'] ?: 'none yet' }}</p>
+                <p>Last successful refresh: {{ $sources['github']['last_successful_acquisition'] ?: 'none yet' }}</p>
+                <p>Freshness window: {{ $sources['github']['freshness_hours'] }} hours</p>
+                <p>Fresh projects: {{ $sources['github']['fresh_projects'] }}</p>
                 <p class="{{ $sources['github']['stale_projects'] ? 'stale' : '' }}">Stale projects: {{ $sources['github']['stale_projects'] }}</p>
+                <p class="{{ $sources['github']['never_refreshed_projects'] ? 'never-refreshed' : '' }}">Never refreshed: {{ $sources['github']['never_refreshed_projects'] }}</p>
             </div>
             <div>
                 <h3>WebXR reference</h3>

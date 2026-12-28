@@ -4,9 +4,11 @@ PostgreSQL constraints are the final integrity check.
 
 | Record | Identity | Write rule |
 |---|---|---|
-| Projects | Unique `(provider, external_id)` | Preserve `first_seen_at` across renames. Update source fields only from a newer observation. |
+| Projects | Unique `(provider, external_id)` | Preserve `first_seen_at` across renames. Update source fields only from a newer observation. `provenance` is `fixture` or `live`. |
 | Observations | Unique `(project_id, UTC date)` | Keep the latest valid sample for that day. Earlier days remain intact. |
 | Releases | Unique `(project_id, external_release_id)` | Update mutable names and tags without duplicating history. Drafts are excluded. |
+| Project languages | Unique `(project_id, name)` | Replace the current mix after a successful language collection. |
+| Language snapshots | Unique `(observation_id, name)` | Attach or replace the same-UTC-day snapshot when languages arrive after the observation exists. Do not invent snapshots for days with no observation. |
 | Discovery evidence | Unique project, run, topic and mode | One repository can match several topics without multiplying project rows. |
 | Runs | Unique scheduled occurrence or manual request UUID | Overlapping runs of the same job are rejected. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |
@@ -22,6 +24,20 @@ PostgreSQL constraints are the final integrity check.
 Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
 
 External IDs stay decimal strings in JSON. Laravel validates collector envelopes before writing.
+
+Issue collection resolves the repository by GitHub ID, then searches the current `full_name`. Incomplete search, deadline or budget stops stay `partial`. Failed units keep last-good `open_issue_count` and `open_bug_count`. Unavailable counts stay `null`.
+
+## Provenance
+
+Fixture and live rows can share one database. Public live views (`RADAR_DEMO_MODE=false`) read `live` rows. Demo views read `fixture` rows. Hidden flags remain an administrator action and are not the isolation key.
+
+Known fixture leftovers `91001`–`91015` were classified once during the provenance backfill. Runtime queries and collection selection use `projects.provenance`. Live jobs refresh live rows. Fixture jobs refresh fixture rows. Opposite-provenance rows stay in the catalog and are not mutated.
+
+Do not delete mixed leftovers as the isolation strategy. Take a dump and follow [backup-restore.md](backup-restore.md) before any later cleanup.
+
+## Freshness
+
+`last_successful_refresh_at` is the metadata freshness stamp. Discovery writes `last_observed_at` and does not mark a project fresh. Never-refreshed rows stay distinct from stale rows. Language, release and issue success timestamps stay independent.
 
 ## Demo replay
 

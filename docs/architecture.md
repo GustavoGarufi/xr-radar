@@ -1,6 +1,6 @@
 # Architecture
 
-XR Radar is a local portfolio catalog of public XR software. It is not a hosted SaaS product. Laravel owns persistence, scheduling, publication policy, the public UI, the read-only API and Filament administration. A Python collector talks to GitHub or synthetic fixtures and never opens the database.
+XR Radar is a local catalog of public XR software. Laravel owns persistence, scheduling, publication policy, the public UI, the read-only API and Filament administration. A Python collector talks to GitHub or synthetic fixtures and never opens the database.
 
 ## Service boundaries
 
@@ -10,19 +10,35 @@ XR Radar is a local portfolio catalog of public XR software. It is not a hosted 
 | Laravel `worker` | Database queue jobs that call the collector | Direct GitHub or WebXR HTTP |
 | Laravel `scheduler` | Daily collection commands and `radar:recover` | Collection HTTP itself |
 | Collector | GitHub REST, fixture payloads, WebXR HTML extraction, contract responses | PostgreSQL, sessions, publication policy |
-| PostgreSQL | Projects, observations, releases, runs, leases, queue, audit | Upstream credentials |
+| PostgreSQL | Projects, observations, releases, languages, runs, leases, queue, audit | Upstream credentials |
 
 The browser talks only to Laravel. Workers call the collector on the Compose network with `COLLECTOR_SERVICE_TOKEN`. GitHub tokens stay in the collector environment.
 
 Public pages keep a **Get started** tab and page for the first path through the catalog. Tables, graphs, and similar surfaces keep a small ⓘ icon whose copy is updated when that surface changes.
 
+## Collector operations
+
+The private contract covers six collection operations:
+
+| Operation | Identity | Result |
+|---|---|---|
+| `POST /v1/search` | Topic, mode and page | Normalized public repositories |
+| `POST /v1/repository` | GitHub ID | Current repository metadata |
+| `POST /v1/languages` | GitHub ID, then current name | Language byte counts |
+| `POST /v1/releases` | GitHub ID, then current name | First public release page |
+| `POST /v1/issues` | GitHub ID, then current name | Open `is:issue` and bug-labeled counts |
+| `POST /v1/webxr` | Approved source URL | Publication title and date |
+
+Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues` and `webxr`. `/api/v1` exposes overview, projects, observations, releases, trending, categories, aggregations, lookout and sources. Project payloads include language breakdowns, collected issue counts and freshness fields.
+
 ## Runtime defaults
 
-- `COLLECTOR_MODE=fixture` reads `fixtures/` and makes no external requests.
-- `RADAR_DEMO_MODE=true` labels the public UI as synthetic demo data.
+- `.env.example` sets `COLLECTOR_MODE=fixture`, `RADAR_DEMO_MODE=true` and `WEB_PORT=8080`.
+- Fixture mode reads `fixtures/` and makes no external requests.
 - `RADAR_CLOCK` and `COLLECTOR_CLOCK` freeze the demo at `2026-12-20T12:00:00Z`.
-- Live GitHub collection stays off until a collector-only `GITHUB_TOKEN` is configured and `COLLECTOR_MODE=live`.
-- Live WebXR retrieval stays off until `WEBXR_LIVE_ENABLED=true` after a robots and terms check.
+- Live GitHub collection uses `COLLECTOR_MODE=live` and a collector-only `GITHUB_TOKEN`. Public live views then set `RADAR_DEMO_MODE=false`.
+- Live WebXR retrieval needs `WEBXR_LIVE_ENABLED=true` after a robots and terms check.
+- Local `.env` ports stay configurable. This checkout uses `WEB_PORT=19090`.
 
 ## Publication policy
 
@@ -30,7 +46,15 @@ A repository is a candidate after discovery. The default public directory shows 
 
 Private or internal GitHub visibility removes a project from every public response immediately. An administrator cannot override that. A 404 or timeout keeps the last good record and flags it for review.
 
+Public live views read `projects.provenance = live`. Demo views read `fixture` rows. Hidden flags stay an administrator action. Fixture leftovers remain in the database after classification.
+
 Unavailable counts stay `null`. They are never coerced to zero.
+
+`projects.open_issues` remains GitHub's combined issues-plus-pull-requests count. Collected `open_issue_count` and `open_bug_count` are the `is:issue` signals.
+
+## Freshness
+
+Metadata is fresh only after `last_successful_refresh_at` inside the 48-hour window. Discovery and `last_observed_at` do not count as refreshes. Never-refreshed projects are reported separately from stale ones in the overview, project pages, Filament and `/api/v1/sources`. Releases, languages and issues use their own success timestamps.
 
 ## Trending
 

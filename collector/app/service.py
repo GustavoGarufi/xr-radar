@@ -8,6 +8,7 @@ from app.config import Settings
 from app.errors import CollectorError
 from app.html_extract import extract_webxr_metadata
 from app.normalize import normalize_release, normalize_repository
+from app.pacing import search_pacer
 from app.schemas import (
     Quota,
     IssuesRequest,
@@ -33,6 +34,7 @@ class CollectorService:
 
     def search(self, request: SearchRequest) -> SearchResponse:
         query, sort = build_search_query(request)
+        self._pace_search()
         result = self.transport.search(query, request.page, request.per_page, sort, request.as_of)
         payload = result.payload if isinstance(result.payload, dict) else {}
         raw_items = payload.get("items") or []
@@ -221,9 +223,12 @@ class CollectorService:
         )
 
     def issues(self, request: IssuesRequest) -> IssuesResponse:
-        issue_query = f"repo:{request.full_name} is:issue is:open"
-        bug_query = f"repo:{request.full_name} is:issue is:open label:bug"
+        record, _repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        issue_query = f"repo:{record['full_name']} is:issue is:open"
+        bug_query = f"repo:{record['full_name']} is:issue is:open label:bug"
+        self._pace_search()
         issue_result = self.transport.search_issues(issue_query)
+        self._pace_search()
         bug_result = self.transport.search_issues(bug_query)
         open_issues = _search_total(issue_result.payload)
         open_bugs = _search_total(bug_result.payload)
@@ -233,8 +238,8 @@ class CollectorService:
             run_id=request.run_id,
             unit_id=request.unit_id,
             acquired_at=utcnow(),
-            external_id=request.external_id,
-            full_name=request.full_name,
+            external_id=record["external_id"],
+            full_name=record["full_name"],
             open_issues=open_issues,
             open_bugs=open_bugs,
             quota=Quota(
@@ -243,6 +248,43 @@ class CollectorService:
                 reset_at=max(reset_values) if reset_values else None,
             ),
         )
+
+    def _public_repository(self, external_id: str, run_id: str, unit_id: str) -> tuple[dict[str, Any], Any]:
+        repo_result = self.transport.repository(external_id)
+        try:
+            record = normalize_repository(repo_result.payload)
+        except (ValueError, TypeError, KeyError) as exc:
+            raise CollectorError(
+                "upstream_unavailable",
+                "GitHub returned a repository that could not be normalized.",
+                status_code=502,
+                retryable=False,
+                run_id=run_id,
+                unit_id=unit_id,
+            ) from exc
+        if record["external_id"] != external_id:
+            raise CollectorError(
+                "identity_mismatch",
+                "GitHub returned a different repository identity.",
+                status_code=409,
+                retryable=False,
+                run_id=run_id,
+                unit_id=unit_id,
+            )
+        if record["visibility"] != "public":
+            raise CollectorError(
+                "private_repository",
+                "GitHub reported that this repository is not public.",
+                status_code=403,
+                retryable=False,
+                run_id=run_id,
+                unit_id=unit_id,
+            )
+        return record, repo_result
+
+    def _pace_search(self) -> None:
+        if self.settings.collector_mode == "live" or self.settings.search_pace_enabled:
+            search_pacer().wait()
 
     def webxr(self, request: WebxrRequest) -> WebxrResponse:
         html = self.transport.webxr_html()

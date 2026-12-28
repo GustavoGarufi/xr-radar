@@ -49,6 +49,7 @@ class RadarDemoCommand extends Command
 
         $this->info('Demo projects: '.Project::query()->count());
         $this->info('Visible projects: '.Project::query()->publiclyVisible()->count());
+        $this->info('Fixture projects: '.Project::query()->where('provenance', Project::PROVENANCE_FIXTURE)->count());
 
         return self::SUCCESS;
     }
