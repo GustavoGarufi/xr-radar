@@ -1,0 +1,28 @@
+{
+  "91001:11": {
+    "id": 701002,
+    "number": 11,
+    "title": "Ship the starter README",
+    "state": "closed",
+    "draft": false,
+    "html_url": "https://github.com/garufi-labs/webxr-starter/pull/11",
+    "user": {
+      "id": 93015,
+      "login": "docs-author",
+      "type": "User",
+      "html_url": "https://github.com/docs-author",
+      "avatar_url": "https://avatars.githubusercontent.com/u/93015?v=4"
+    },
+    "created_at": "2026-12-05T09:00:00Z",
+    "updated_at": "2026-12-16T12:00:00Z",
+    "closed_at": "2026-12-16T12:00:00Z",
+    "merged_at": "2026-12-16T12:00:00Z",
+    "merged_by": {
+      "id": 93016,
+      "login": "merge-maintainer",
+      "type": "User",
+      "html_url": "https://github.com/merge-maintainer",
+      "avatar_url": "https://avatars.githubusercontent.com/u/93016?v=4"
+    }
+  }
+}

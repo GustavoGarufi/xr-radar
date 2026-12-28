@@ -1,0 +1,24 @@
+{
+  "91001": {
+    "health_percentage": 57,
+    "files": {
+      "code_of_conduct": null,
+      "contributing": {"html_url": "https://github.com/garufi-labs/webxr-starter/blob/main/CONTRIBUTING.md"},
+      "issue_template": null,
+      "pull_request_template": null,
+      "license": {"html_url": "https://github.com/garufi-labs/webxr-starter/blob/main/LICENSE"},
+      "readme": {"html_url": "https://github.com/garufi-labs/webxr-starter/blob/main/README.md"}
+    }
+  },
+  "91008": {
+    "health_percentage": 28,
+    "files": {
+      "code_of_conduct": null,
+      "contributing": null,
+      "issue_template": null,
+      "pull_request_template": null,
+      "license": {"html_url": "https://github.com/orbitkit/webxr-engine/blob/main/LICENSE"},
+      "readme": {"html_url": "https://github.com/orbitkit/webxr-engine/blob/main/README.md"}
+    }
+  }
+}

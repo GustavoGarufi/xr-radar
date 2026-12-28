@@ -51,6 +51,12 @@ class Project extends Model
             'last_issue_success_at' => 'datetime',
             'last_contributor_check_at' => 'datetime',
             'last_contributor_success_at' => 'datetime',
+            'last_issue_history_check_at' => 'datetime',
+            'last_issue_history_success_at' => 'datetime',
+            'last_pull_check_at' => 'datetime',
+            'last_pull_success_at' => 'datetime',
+            'last_community_check_at' => 'datetime',
+            'last_community_success_at' => 'datetime',
             'contributor_list_incomplete' => 'boolean',
             'hidden_at' => 'datetime',
             'source_observed_at' => 'datetime',
@@ -75,6 +81,31 @@ class Project extends Model
     public function accountRoles(): HasMany
     {
         return $this->hasMany(ProjectAccountRole::class);
+    }
+
+    public function issues(): HasMany
+    {
+        return $this->hasMany(Issue::class)->orderByDesc('github_updated_at');
+    }
+
+    public function pullRequests(): HasMany
+    {
+        return $this->hasMany(PullRequest::class)->orderByDesc('github_updated_at');
+    }
+
+    public function issueSyncCursor(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(IssueSyncCursor::class);
+    }
+
+    public function communitySnapshots(): HasMany
+    {
+        return $this->hasMany(CommunitySnapshot::class)->orderByDesc('observed_on');
+    }
+
+    public function issueObservations(): HasMany
+    {
+        return $this->hasMany(IssueObservation::class)->orderBy('observed_on');
     }
 
     public function topics(): BelongsToMany
@@ -200,6 +231,38 @@ class Project extends Model
     public function contributorsAreStale(): bool
     {
         return $this->domainSuccessIsStale($this->last_contributor_success_at);
+    }
+
+    public function issueHistoryNeverCollected(): bool
+    {
+        return $this->last_issue_history_success_at === null
+            && ($this->issueSyncCursor?->issue_coverage ?? 'unknown') === 'unknown';
+    }
+
+    public function pullsNeverCollected(): bool
+    {
+        return $this->last_pull_success_at === null
+            && ($this->issueSyncCursor?->pull_coverage ?? 'unknown') === 'unknown';
+    }
+
+    public function communityNeverCollected(): bool
+    {
+        return $this->last_community_success_at === null;
+    }
+
+    public function issueHistoryAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_issue_history_success_at);
+    }
+
+    public function pullsAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_pull_success_at);
+    }
+
+    public function communityAreStale(): bool
+    {
+        return $this->domainSuccessIsStale($this->last_community_success_at);
     }
 
     public function contributorCoverageLabel(): string

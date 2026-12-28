@@ -41,7 +41,15 @@ class PostgresIntegrityTest extends TestCase
         $this->assertTrue(Schema::hasTable('collection_heartbeats'));
         $this->assertTrue(Schema::hasTable('github_accounts'));
         $this->assertTrue(Schema::hasTable('repository_contributors'));
+        $this->assertTrue(Schema::hasTable('issues'));
+        $this->assertTrue(Schema::hasTable('pull_requests'));
+        $this->assertTrue(Schema::hasTable('pull_request_reviews'));
+        $this->assertTrue(Schema::hasTable('issue_sync_cursors'));
+        $this->assertTrue(Schema::hasTable('community_snapshots'));
+        $this->assertTrue(Schema::hasTable('issue_observations'));
+        $this->assertTrue(Schema::hasTable('participation_observations'));
         $this->assertTrue(Schema::hasColumn('projects', 'owner_account_id'));
+        $this->assertTrue(Schema::hasColumn('projects', 'last_issue_history_success_at'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'core_budget_used'));
         $this->assertTrue(Schema::hasColumn('collection_runs', 'search_budget_used'));
     }
@@ -139,6 +147,127 @@ class PostgresIntegrityTest extends TestCase
             'acquired_at' => '2026-12-20T18:00:00Z',
         ]));
         $this->assertSame(1, \App\Models\RepositoryContributor::query()->count());
+
+        \App\Models\Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '501001',
+            'number' => 12,
+            'title' => 'First issue',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/unique-one/issues/12',
+            'labels' => ['good first issue'],
+            'opportunity' => true,
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '501001',
+            'number' => 99,
+            'title' => 'Duplicate issue id',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/unique-one/issues/99',
+            'labels' => [],
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]));
+        $this->assertUniqueViolation(fn () => \App\Models\Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '501099',
+            'number' => 12,
+            'title' => 'Duplicate issue number',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/unique-one/issues/12',
+            'labels' => [],
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\Issue::query()->count());
+
+        $pull = \App\Models\PullRequest::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '601001',
+            'number' => 14,
+            'title' => 'Document the session lifecycle',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/unique-one/pull/14',
+            'github_created_at' => '2026-12-17T09:00:00Z',
+            'github_updated_at' => '2026-12-19T16:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\PullRequest::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '601001',
+            'number' => 15,
+            'title' => 'Duplicate pull id',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/unique-one/pull/15',
+            'github_created_at' => '2026-12-17T09:00:00Z',
+            'github_updated_at' => '2026-12-19T16:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\PullRequest::query()->count());
+
+        \App\Models\PullRequestReview::query()->create([
+            'pull_request_id' => $pull->id,
+            'project_id' => $project->id,
+            'external_id' => '701001',
+            'state' => 'APPROVED',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\PullRequestReview::query()->create([
+            'pull_request_id' => $pull->id,
+            'project_id' => $project->id,
+            'external_id' => '701001',
+            'state' => 'COMMENTED',
+            'acquired_at' => '2026-12-20T13:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\PullRequestReview::query()->count());
+
+        \App\Models\IssueSyncCursor::query()->create([
+            'project_id' => $project->id,
+            'issue_coverage' => 'complete',
+            'pull_coverage' => 'sampled',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\IssueSyncCursor::query()->create([
+            'project_id' => $project->id,
+            'issue_coverage' => 'capped',
+            'pull_coverage' => 'unknown',
+        ]));
+        $this->assertSame(1, \App\Models\IssueSyncCursor::query()->count());
+
+        \App\Models\CommunitySnapshot::query()->create([
+            'project_id' => $project->id,
+            'observed_on' => '2026-12-20',
+            'health_percentage' => 57,
+            'available' => true,
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\CommunitySnapshot::query()->create([
+            'project_id' => $project->id,
+            'observed_on' => '2026-12-20',
+            'health_percentage' => 80,
+            'available' => true,
+            'acquired_at' => '2026-12-20T18:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\CommunitySnapshot::query()->count());
+
+        \App\Models\ParticipationObservation::query()->create([
+            'account_id' => $account->id,
+            'observed_on' => '2026-12-20',
+            'owned_repositories' => 1,
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->assertUniqueViolation(fn () => \App\Models\ParticipationObservation::query()->create([
+            'account_id' => $account->id,
+            'observed_on' => '2026-12-20',
+            'owned_repositories' => 2,
+            'acquired_at' => '2026-12-20T18:00:00Z',
+        ]));
+        $this->assertSame(1, \App\Models\ParticipationObservation::query()->count());
     }
 
     public function test_language_and_snapshot_uniqueness_hold_on_replay(): void

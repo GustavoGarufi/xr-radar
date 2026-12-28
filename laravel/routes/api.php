@@ -10,7 +10,12 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
     Route::get('/projects/{id}/observations', [V1Controller::class, 'observations'])->whereNumber('id');
     Route::get('/projects/{id}/releases', [V1Controller::class, 'releases'])->whereNumber('id');
     Route::get('/projects/{id}/contributors', [V1Controller::class, 'contributors'])->whereNumber('id');
+    Route::get('/projects/{id}/issues', [V1Controller::class, 'issues'])->whereNumber('id');
+    Route::get('/projects/{id}/pulls', [V1Controller::class, 'pulls'])->whereNumber('id');
+    Route::get('/projects/{id}/opportunities', [V1Controller::class, 'opportunities'])->whereNumber('id');
+    Route::get('/projects/{id}/health', [V1Controller::class, 'health'])->whereNumber('id');
     Route::get('/accounts/{id}', [V1Controller::class, 'account'])->whereNumber('id');
+    Route::get('/accounts/{id}/participation', [V1Controller::class, 'participation'])->whereNumber('id');
     Route::get('/trending', [V1Controller::class, 'trending']);
     Route::get('/categories', [V1Controller::class, 'categories']);
     Route::get('/aggregations', [V1Controller::class, 'aggregations']);

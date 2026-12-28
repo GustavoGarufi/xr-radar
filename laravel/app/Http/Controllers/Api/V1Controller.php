@@ -35,6 +35,7 @@ class V1Controller extends Controller
             'language' => ['nullable', 'string', 'max:100'],
             'license' => ['nullable', 'string', 'max:50'],
             'activity' => ['nullable', 'in:recent,unknown'],
+            'opportunities' => ['nullable', 'in:1'],
             'sort' => ['nullable', 'in:first_seen,pushed,stars,growth,name,language,license'],
             'dir' => ['nullable', 'in:asc,desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
@@ -130,6 +131,95 @@ class V1Controller extends Controller
         ]);
     }
 
+    public function issues(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $view = $this->catalog->projectIssues($project);
+
+        return response()->json(['data' => $this->issueListPayload($view)]);
+    }
+
+    public function pulls(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $view = $this->catalog->projectPulls($project);
+
+        return response()->json([
+            'data' => [
+                'project_id' => $project->id,
+                'pulls' => $view['pulls']->map(fn ($pull) => [
+                    'id' => $pull->external_id,
+                    'number' => $pull->number,
+                    'title' => $pull->title,
+                    'state' => $pull->state,
+                    'draft' => $pull->draft,
+                    'html_url' => $pull->html_url,
+                    'author' => $this->accountPayload($pull->author),
+                    'merger' => $this->accountPayload($pull->merger),
+                    'merged_at' => $pull->merged_at?->utc()->toIso8601String(),
+                    'reviews_sampled' => $pull->reviews_sampled,
+                    'reviews' => $pull->reviews->map(fn ($review) => [
+                        'id' => $review->external_id,
+                        'state' => $review->state,
+                        'reviewer' => $this->accountPayload($review->reviewer),
+                        'submitted_at' => $review->submitted_at?->utc()->toIso8601String(),
+                    ])->values(),
+                ])->values(),
+                'coverage' => $view['coverage'],
+                'since' => $view['since']?->utc()->toIso8601String(),
+                'incomplete' => $view['incomplete'],
+                'never_collected' => $view['never_collected'],
+                'stale' => $view['stale'],
+                'last_success_at' => $view['last_success_at']?->utc()->toIso8601String(),
+                'sample_note' => $view['sample_note'],
+            ],
+        ]);
+    }
+
+    public function opportunities(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $view = $this->catalog->projectOpportunities($project);
+
+        return response()->json([
+            'data' => [
+                ...$this->issueListPayload($view),
+                'opportunities' => $view['opportunities']->map(fn ($issue) => $this->issuePayload($issue))->values(),
+                'sample_note' => $view['sample_note'],
+            ],
+        ]);
+    }
+
+    public function health(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+        $view = $this->catalog->projectHealth($project);
+
+        return response()->json([
+            'data' => [
+                'project_id' => $project->id,
+                'signals' => $view['signals'],
+                'issue_coverage' => $view['issue_coverage'],
+                'pull_coverage' => $view['pull_coverage'],
+                'community_coverage' => $view['community_coverage'],
+                'freshness' => $view['freshness'],
+                'incomplete' => $view['incomplete'],
+            ],
+        ]);
+    }
+
+    public function participation(int $id): JsonResponse
+    {
+        $account = $this->catalog->account($id);
+
+        return response()->json([
+            'data' => [
+                'account' => $this->accountPayload($account),
+                ...$this->catalog->accountParticipation($account),
+            ],
+        ]);
+    }
+
     public function account(int $id): JsonResponse
     {
         $profile = $this->catalog->accountProfile($this->catalog->account($id));
@@ -147,6 +237,7 @@ class V1Controller extends Controller
                     'role' => 'commit_contributor',
                 ])->values(),
                 'maintainers_note' => $profile['maintainers_note'],
+                'participation' => $profile['participation'],
             ],
         ]);
     }
@@ -252,6 +343,46 @@ class V1Controller extends Controller
         return response()->json([
             'data' => $this->catalog->lookoutProjects()->map(fn ($project) => $this->projectPayload($project))->values(),
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $view
+     * @return array<string, mixed>
+     */
+    private function issueListPayload(array $view): array
+    {
+        return [
+            'project_id' => $view['project']->id,
+            'issues' => $view['issues']->map(fn ($issue) => $this->issuePayload($issue))->values(),
+            'coverage' => $view['coverage'],
+            'since' => $view['since']?->utc()->toIso8601String(),
+            'incomplete' => $view['incomplete'],
+            'never_collected' => $view['never_collected'],
+            'stale' => $view['stale'],
+            'last_success_at' => $view['last_success_at']?->utc()->toIso8601String(),
+            'sample_note' => $view['sample_note'],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function issuePayload($issue): array
+    {
+        return [
+            'id' => $issue->external_id,
+            'number' => $issue->number,
+            'title' => $issue->title,
+            'state' => $issue->state,
+            'html_url' => $issue->html_url,
+            'labels' => $issue->labels,
+            'opportunity' => $issue->opportunity,
+            'reporter' => $this->accountPayload($issue->reporter),
+            'closer' => $this->accountPayload($issue->closer),
+            'created_at' => $issue->github_created_at?->utc()->toIso8601String(),
+            'updated_at' => $issue->github_updated_at?->utc()->toIso8601String(),
+            'closed_at' => $issue->closed_at?->utc()->toIso8601String(),
+        ];
     }
 
     private function accountPayload(?GithubAccount $account): ?array

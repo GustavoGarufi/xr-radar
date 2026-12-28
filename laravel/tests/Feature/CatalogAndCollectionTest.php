@@ -59,7 +59,7 @@ class CatalogAndCollectionTest extends TestCase
             ->assertOk()
             ->assertSee('Get started')
             ->assertSee('About directory filters')
-            ->assertSee('Search matches project name, owner, and description.');
+            ->assertSee('Search matches project name, owner, and description without regard to letter case.');
         $this->get('/aggregations')
             ->assertOk()
             ->assertSee('About most-used languages')

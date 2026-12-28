@@ -23,6 +23,9 @@ class CollectionPriority
         'releases' => ['success' => 'last_release_success_at', 'rotate' => 'last_release_check_at'],
         'languages' => ['success' => 'last_language_success_at', 'rotate' => 'last_language_check_at'],
         'issues' => ['success' => 'last_issue_success_at', 'rotate' => 'last_issue_check_at'],
+        'issue_history' => ['success' => 'last_issue_history_success_at', 'rotate' => 'last_issue_history_check_at'],
+        'pulls' => ['success' => 'last_pull_success_at', 'rotate' => 'last_pull_check_at'],
+        'community' => ['success' => 'last_community_success_at', 'rotate' => 'last_community_check_at'],
         'contributors' => ['success' => 'last_contributor_success_at', 'rotate' => 'last_contributor_check_at'],
     ];
 
@@ -175,7 +178,7 @@ class CollectionPriority
     {
         $shares = [];
         foreach (self::TIERS as $tier) {
-            $shares[$tier] = in_array($domain, ['issues', 'contributors'], true)
+            $shares[$tier] = in_array($domain, ['issues', 'issue_history', 'pulls', 'community', 'contributors'], true)
                 ? (int) $settings['tiers'][$tier]['issue_share']
                 : (int) $settings['tiers'][$tier]['share'];
         }

@@ -75,6 +75,35 @@ class ContributorsRequest(StrictModel):
     max_pages: int = Field(default=2, ge=1, le=5)
 
 
+class IssueListRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    since: datetime | None = None
+    page: int = Field(default=1, ge=1, le=20)
+    per_page: int = Field(default=50, ge=1, le=100)
+    max_pages: int = Field(default=2, ge=1, le=5)
+
+
+class PullsRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    since: datetime | None = None
+    page: int = Field(default=1, ge=1, le=20)
+    per_page: int = Field(default=50, ge=1, le=100)
+    max_pages: int = Field(default=2, ge=1, le=5)
+    known_merged_ids: list[str] = Field(default_factory=list, max_length=200)
+    merged_by_limit: int = Field(default=3, ge=0, le=10)
+    review_sample: int = Field(default=2, ge=0, le=5)
+
+
+class CommunityProfileRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+
+
 class AccountRepositoriesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -241,6 +270,114 @@ class ContributorsResponse(StrictModel):
     coverage_reason: str | None
     incomplete: bool
     has_more: bool
+    quota: Quota
+
+
+class AccountRef(StrictModel):
+    account_external_id: str
+    login: str
+    account_type: Literal["User", "Organization"] | None
+    html_url: str
+    avatar_url: str | None
+
+
+class IssueRecord(StrictModel):
+    external_id: str
+    number: int = Field(ge=1)
+    title: str
+    state: Literal["open", "closed"]
+    html_url: str
+    labels: list[str]
+    reporter: AccountRef | None
+    closer: AccountRef | None
+    github_created_at: datetime
+    github_updated_at: datetime
+    closed_at: datetime | None
+
+
+class IssueListResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    items: list[IssueRecord]
+    dropped_pull_requests: int
+    rejected_count: int
+    page: int
+    per_page: int
+    pages_fetched: int
+    has_more: bool
+    capped: bool
+    incomplete: bool
+    next_page: int | None
+    since: datetime | None
+    newest_updated_at: datetime | None
+    quota: Quota
+
+
+class ReviewRecord(StrictModel):
+    external_id: str
+    state: str
+    html_url: str | None
+    reviewer: AccountRef | None
+    submitted_at: datetime | None
+
+
+class PullRecord(StrictModel):
+    external_id: str
+    number: int = Field(ge=1)
+    title: str
+    state: Literal["open", "closed"]
+    draft: bool
+    html_url: str
+    author: AccountRef | None
+    merger: AccountRef | None
+    github_created_at: datetime
+    github_updated_at: datetime
+    closed_at: datetime | None
+    merged_at: datetime | None
+    reviews: list[ReviewRecord]
+    reviews_sampled: bool
+
+
+class PullsResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    items: list[PullRecord]
+    rejected_count: int
+    page: int
+    per_page: int
+    pages_fetched: int
+    has_more: bool
+    capped: bool
+    incomplete: bool
+    next_page: int | None
+    since: datetime | None
+    newest_updated_at: datetime | None
+    merged_by_fetched: int
+    reviews_sampled: int
+    quota: Quota
+
+
+class CommunityProfileResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    available: bool
+    coverage_reason: str | None
+    health_percentage: int | None
+    has_code_of_conduct: bool | None
+    has_contributing: bool | None
+    has_issue_template: bool | None
+    has_pull_request_template: bool | None
+    has_license: bool | None
+    has_readme: bool | None
     quota: Quota
 
 

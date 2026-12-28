@@ -3,9 +3,14 @@
 namespace App\Services;
 
 use App\Models\Category;
+use App\Models\CommunitySnapshot;
 use App\Models\GithubAccount;
+use App\Models\Issue;
+use App\Models\IssueObservation;
 use App\Models\Observation;
+use App\Models\ParticipationObservation;
 use App\Models\Project;
+use App\Models\PullRequest;
 use App\Models\RepositoryContributor;
 use App\Models\ProjectLanguage;
 use App\Models\Release;
@@ -55,9 +60,9 @@ class CatalogQuery
         if (! empty($filters['q'])) {
             $term = '%'.$filters['q'].'%';
             $query->where(function (Builder $inner) use ($term) {
-                $inner->where('full_name', 'like', $term)
-                    ->orWhere('owner', 'like', $term)
-                    ->orWhere('description', 'like', $term);
+                $inner->whereLike('full_name', $term)
+                    ->orWhereLike('owner', $term)
+                    ->orWhereLike('description', $term);
             });
         }
         if (! empty($filters['topic'])) {
@@ -87,6 +92,11 @@ class CatalogQuery
         }
         if (! empty($filters['discovered_after'])) {
             $query->whereDate('first_seen_at', '>=', $filters['discovered_after']);
+        }
+        if (($filters['opportunities'] ?? null) === '1' || ($filters['opportunities'] ?? null) === 1 || ($filters['opportunities'] ?? null) === true) {
+            $query->whereHas('issues', function (Builder $issue) {
+                $issue->where('state', 'open')->where('opportunity', true);
+            });
         }
 
         $sort = $filters['sort'] ?? 'first_seen';
@@ -246,6 +256,209 @@ class CatalogQuery
             'owned' => $owned,
             'contributed' => $contributed,
             'maintainers_note' => 'This view lists repository ownership and commit contributions only. It is not a quality score.',
+            'participation' => $this->accountParticipation($account),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function projectIssues(Project $project): array
+    {
+        $project->loadMissing('issueSyncCursor');
+        $cursor = $project->issueSyncCursor;
+        $rows = Issue::query()
+            ->with(['reporter', 'closer'])
+            ->where('project_id', $project->id)
+            ->orderByDesc('github_updated_at')
+            ->orderBy('id')
+            ->limit(50)
+            ->get();
+
+        return [
+            'project' => $project,
+            'issues' => $rows,
+            'coverage' => $cursor?->issue_coverage ?? 'unknown',
+            'since' => $cursor?->issue_since,
+            'next_page' => $cursor?->issue_next_page,
+            'incomplete' => in_array($cursor?->issue_coverage, ['capped', 'unknown'], true),
+            'never_collected' => $project->issueHistoryNeverCollected(),
+            'stale' => $project->issueHistoryAreStale(),
+            'last_success_at' => $project->last_issue_history_success_at,
+            'sample_note' => 'Issue history is collected from GitHub list endpoints. Pull requests are stored separately. A capped sync stays incomplete.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function projectPulls(Project $project): array
+    {
+        $project->loadMissing('issueSyncCursor');
+        $cursor = $project->issueSyncCursor;
+        $rows = PullRequest::query()
+            ->with(['author', 'merger', 'reviews.reviewer'])
+            ->where('project_id', $project->id)
+            ->orderByDesc('github_updated_at')
+            ->orderBy('id')
+            ->limit(50)
+            ->get();
+
+        return [
+            'project' => $project,
+            'pulls' => $rows,
+            'coverage' => $cursor?->pull_coverage ?? 'unknown',
+            'since' => $cursor?->pull_since,
+            'next_page' => $cursor?->pull_next_page,
+            'incomplete' => in_array($cursor?->pull_coverage, ['capped', 'unknown', 'sampled'], true),
+            'never_collected' => $project->pullsNeverCollected(),
+            'stale' => $project->pullsAreStale(),
+            'last_success_at' => $project->last_pull_success_at,
+            'sample_note' => 'Pull request history is collected from GitHub list endpoints. Reviews are sampled. merged_by is fetched only for newly merged pull requests.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function projectOpportunities(Project $project): array
+    {
+        $issues = $this->projectIssues($project);
+        $rows = Issue::query()
+            ->with(['reporter'])
+            ->where('project_id', $project->id)
+            ->where('state', 'open')
+            ->where('opportunity', true)
+            ->orderByDesc('github_updated_at')
+            ->get();
+
+        return [
+            ...$issues,
+            'opportunities' => $rows,
+            'sample_note' => 'Contribution opportunities are open issues whose GitHub labels include good first issue or help wanted. Labels come from GitHub, not from the difficulty hint.',
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function projectHealth(Project $project): array
+    {
+        $project->loadMissing(['issueSyncCursor', 'releases']);
+        $community = CommunitySnapshot::query()
+            ->where('project_id', $project->id)
+            ->orderByDesc('observed_on')
+            ->first();
+        $observation = IssueObservation::query()
+            ->where('project_id', $project->id)
+            ->orderByDesc('observed_on')
+            ->first();
+        $issuesCollected = ! $project->issueHistoryNeverCollected();
+        $pullsCollected = ! $project->pullsNeverCollected();
+        $latestRelease = $project->releases->first();
+
+        return [
+            'project' => $project,
+            'signals' => [
+                'archived' => [
+                    'label' => 'Archive state',
+                    'value' => $project->archived ? 'Archived' : 'Active listing',
+                ],
+                'pushed_at' => [
+                    'label' => 'Last push',
+                    'value' => $project->pushed_at?->utc()->toIso8601String() ?: 'Unknown activity',
+                ],
+                'latest_release' => [
+                    'label' => 'Latest observed release',
+                    'value' => $latestRelease?->published_at?->utc()->toIso8601String() ?: 'Not observed',
+                ],
+                'language_freshness' => [
+                    'label' => 'Language freshness',
+                    'value' => $project->last_language_success_at?->utc()->toIso8601String() ?: 'Not collected',
+                ],
+                'open_issue_count' => [
+                    'label' => 'Sampled open issues',
+                    'value' => $project->open_issue_count,
+                ],
+                'open_bug_count' => [
+                    'label' => 'Sampled open bugs',
+                    'value' => $project->open_bug_count,
+                ],
+                'community_health_percentage' => [
+                    'label' => 'Community file share',
+                    'value' => $community?->health_percentage,
+                    'note' => 'Share of recommended community files present. This is not maintenance quality.',
+                ],
+                'has_readme' => ['label' => 'README', 'value' => $community?->has_readme],
+                'has_license' => ['label' => 'License file', 'value' => $community?->has_license],
+                'has_contributing' => ['label' => 'Contributing file', 'value' => $community?->has_contributing],
+                'has_code_of_conduct' => ['label' => 'Code of conduct', 'value' => $community?->has_code_of_conduct],
+                'has_issue_template' => ['label' => 'Issue template', 'value' => $community?->has_issue_template],
+                'has_pull_request_template' => ['label' => 'Pull request template', 'value' => $community?->has_pull_request_template],
+                'median_open_issue_age_hours' => [
+                    'label' => 'Median open issue age (hours)',
+                    'value' => $issuesCollected ? $observation?->median_open_issue_age_hours : null,
+                ],
+                'median_close_hours' => [
+                    'label' => 'Median time to close (hours)',
+                    'value' => $issuesCollected ? $observation?->median_close_hours : null,
+                ],
+                'median_open_pull_age_hours' => [
+                    'label' => 'Median open pull request age (hours)',
+                    'value' => $pullsCollected ? $observation?->median_open_pull_age_hours : null,
+                ],
+                'responsiveness' => [
+                    'label' => 'Responsiveness',
+                    'value' => $issuesCollected ? ($observation?->median_close_hours !== null ? 'Close times stored' : 'Unknown') : 'Unknown',
+                    'note' => 'Responsiveness stays unknown until issues are collected. First response time is not collected.',
+                ],
+                'difficulty' => [
+                    'label' => 'Difficulty hint',
+                    'value' => $project->difficultySignal()['label'],
+                    'note' => 'One labeled input from open issues, stars, and recent pushes. It is not a maintenance score.',
+                ],
+            ],
+            'community' => $community,
+            'issue_coverage' => $project->issueSyncCursor?->issue_coverage ?? 'unknown',
+            'pull_coverage' => $project->issueSyncCursor?->pull_coverage ?? 'unknown',
+            'community_coverage' => $project->communityNeverCollected() ? 'unknown' : ($community?->available ? 'complete' : 'unknown'),
+            'freshness' => [
+                'issues' => $project->last_issue_history_success_at?->utc()->toIso8601String(),
+                'pulls' => $project->last_pull_success_at?->utc()->toIso8601String(),
+                'community' => $project->last_community_success_at?->utc()->toIso8601String(),
+            ],
+            'incomplete' => $project->issueHistoryNeverCollected() || $project->pullsNeverCollected() || $project->communityNeverCollected()
+                || in_array($project->issueSyncCursor?->issue_coverage, ['capped'], true)
+                || in_array($project->issueSyncCursor?->pull_coverage, ['capped', 'sampled'], true),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function accountParticipation(GithubAccount $account): array
+    {
+        $day = ParticipationObservation::query()
+            ->where('account_id', $account->id)
+            ->max('observed_on');
+        $row = null;
+        if ($day) {
+            $row = ParticipationObservation::query()
+                ->where('account_id', $account->id)
+                ->whereDate('observed_on', CarbonImmutable::parse($day)->toDateString())
+                ->first();
+        }
+
+        return [
+            'observed_on' => $row?->observed_on?->toDateString(),
+            'owned_repositories' => $row?->owned_repositories,
+            'commit_contributions' => $row?->commit_contributions,
+            'issues_reported' => $row?->issues_reported,
+            'issues_closed' => $row?->issues_closed,
+            'pull_requests_opened' => $row?->pull_requests_opened,
+            'reviews_submitted' => $row?->reviews_submitted,
+            'pull_requests_merged' => $row?->pull_requests_merged,
+            'coverage_note' => 'Participation counters come from stored roles, not GitHub search. Missing coverage stays blank rather than zero. These are participation signals, not a quality ranking.',
         ];
     }
 

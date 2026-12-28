@@ -1,24 +1,10 @@
 {
-  "openapi": "3.0.3",
+  "openapi": "3.1.0",
   "info": {
     "title": "XR Radar Collector",
     "version": "1.0.0",
     "description": "Private collection contract between Laravel and the Python collector. External GitHub IDs are decimal strings. Optional source values are explicit nulls. Counts are never coerced from unknown to zero."
   },
-  "servers": [
-    {
-      "url": "http://collector:8000",
-      "description": "Compose network"
-    }
-  ],
-  "tags": [
-    {
-      "name": "health"
-    },
-    {
-      "name": "collection"
-    }
-  ],
   "paths": {
     "/health": {
       "get": {
@@ -80,28 +66,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -148,37 +112,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -225,37 +158,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -302,37 +204,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
@@ -379,37 +250,144 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
+          }
+        }
+      }
+    },
+    "/v1/issue-list": {
+      "post": {
+        "summary": "Issue List",
+        "operationId": "issue_list_v1_issue_list_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueListRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/IssueListResponse"
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/pulls": {
+      "post": {
+        "summary": "Pulls",
+        "operationId": "pulls_v1_pulls_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PullsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/community-profile": {
+      "post": {
+        "summary": "Community Profile",
+        "operationId": "community_profile_v1_community_profile_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommunityProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommunityProfileResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -453,16 +431,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContributorsResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -512,16 +480,6 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
           }
         }
       }
@@ -568,55 +526,65 @@
                 }
               }
             }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "502": {
-            "$ref": "#/components/responses/Error"
-          },
-          "504": {
-            "$ref": "#/components/responses/Error"
           }
         }
       }
     }
   },
   "components": {
-    "securitySchemes": {
-      "ServiceToken": {
-        "type": "http",
-        "scheme": "bearer",
-        "bearerFormat": "service-token",
-        "description": "Shared collector service token. Distinct from any GitHub credential. Never log this value."
-      }
-    },
-    "responses": {
-      "Error": {
-        "description": "Shared error envelope",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ErrorEnvelope"
-            }
-          }
-        }
-      }
-    },
     "schemas": {
+      "AccountRef": {
+        "properties": {
+          "account_external_id": {
+            "type": "string",
+            "title": "Account External Id"
+          },
+          "login": {
+            "type": "string",
+            "title": "Login"
+          },
+          "account_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "User",
+                  "Organization"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Type"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "account_external_id",
+          "login",
+          "account_type",
+          "html_url",
+          "avatar_url"
+        ],
+        "title": "AccountRef"
+      },
       "AccountRepositoriesRequest": {
         "properties": {
           "run_id": {
@@ -740,6 +708,175 @@
           "quota"
         ],
         "title": "AccountRepositoriesResponse"
+      },
+      "CommunityProfileRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "CommunityProfileRequest"
+      },
+      "CommunityProfileResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "coverage_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage Reason"
+          },
+          "health_percentage": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Health Percentage"
+          },
+          "has_code_of_conduct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Code Of Conduct"
+          },
+          "has_contributing": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Contributing"
+          },
+          "has_issue_template": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Issue Template"
+          },
+          "has_pull_request_template": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Pull Request Template"
+          },
+          "has_license": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has License"
+          },
+          "has_readme": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Readme"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "available",
+          "coverage_reason",
+          "health_percentage",
+          "has_code_of_conduct",
+          "has_contributing",
+          "has_issue_template",
+          "has_pull_request_template",
+          "has_license",
+          "has_readme",
+          "quota"
+        ],
+        "title": "CommunityProfileResponse"
       },
       "ContributorRecord": {
         "properties": {
@@ -942,6 +1079,287 @@
           "status"
         ],
         "title": "HealthResponse"
+      },
+      "IssueListRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "default": 50
+          },
+          "max_pages": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "default": 2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "IssueListRequest"
+      },
+      "IssueListResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IssueRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "dropped_pull_requests": {
+            "type": "integer",
+            "title": "Dropped Pull Requests"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "title": "Rejected Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "title": "Pages Fetched"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "newest_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Updated At"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "dropped_pull_requests",
+          "rejected_count",
+          "page",
+          "per_page",
+          "pages_fetched",
+          "has_more",
+          "capped",
+          "incomplete",
+          "next_page",
+          "since",
+          "newest_updated_at",
+          "quota"
+        ],
+        "title": "IssueListResponse"
+      },
+      "IssueRecord": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "State"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "reporter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "github_created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Github Created At"
+          },
+          "github_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Github Updated At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "external_id",
+          "number",
+          "title",
+          "state",
+          "html_url",
+          "labels",
+          "reporter",
+          "closer",
+          "github_created_at",
+          "github_updated_at",
+          "closed_at"
+        ],
+        "title": "IssueRecord"
       },
       "IssuesRequest": {
         "properties": {
@@ -1146,6 +1564,337 @@
           "quota"
         ],
         "title": "LanguagesResponse"
+      },
+      "PullRecord": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ],
+            "title": "State"
+          },
+          "draft": {
+            "type": "boolean",
+            "title": "Draft"
+          },
+          "html_url": {
+            "type": "string",
+            "title": "Html Url"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "merger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "github_created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Github Created At"
+          },
+          "github_updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Github Updated At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "merged_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Merged At"
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewRecord"
+            },
+            "type": "array",
+            "title": "Reviews"
+          },
+          "reviews_sampled": {
+            "type": "boolean",
+            "title": "Reviews Sampled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "external_id",
+          "number",
+          "title",
+          "state",
+          "draft",
+          "html_url",
+          "author",
+          "merger",
+          "github_created_at",
+          "github_updated_at",
+          "closed_at",
+          "merged_at",
+          "reviews",
+          "reviews_sampled"
+        ],
+        "title": "PullRecord"
+      },
+      "PullsRequest": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "external_id": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "title": "External Id"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "page": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Per Page",
+            "default": 50
+          },
+          "max_pages": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "default": 2
+          },
+          "known_merged_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Known Merged Ids"
+          },
+          "merged_by_limit": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Merged By Limit",
+            "default": 3
+          },
+          "review_sample": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Review Sample",
+            "default": 2
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "external_id"
+        ],
+        "title": "PullsRequest"
+      },
+      "PullsResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Run Id"
+          },
+          "unit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Unit Id"
+          },
+          "acquired_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Acquired At"
+          },
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PullRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "rejected_count": {
+            "type": "integer",
+            "title": "Rejected Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "title": "Pages Fetched"
+          },
+          "has_more": {
+            "type": "boolean",
+            "title": "Has More"
+          },
+          "capped": {
+            "type": "boolean",
+            "title": "Capped"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "newest_updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest Updated At"
+          },
+          "merged_by_fetched": {
+            "type": "integer",
+            "title": "Merged By Fetched"
+          },
+          "reviews_sampled": {
+            "type": "integer",
+            "title": "Reviews Sampled"
+          },
+          "quota": {
+            "$ref": "#/components/schemas/Quota"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "run_id",
+          "unit_id",
+          "acquired_at",
+          "external_id",
+          "full_name",
+          "items",
+          "rejected_count",
+          "page",
+          "per_page",
+          "pages_fetched",
+          "has_more",
+          "capped",
+          "incomplete",
+          "next_page",
+          "since",
+          "newest_updated_at",
+          "merged_by_fetched",
+          "reviews_sampled",
+          "quota"
+        ],
+        "title": "PullsResponse"
       },
       "Quota": {
         "properties": {
@@ -1712,6 +2461,61 @@
         ],
         "title": "RepositoryResponse"
       },
+      "ReviewRecord": {
+        "properties": {
+          "external_id": {
+            "type": "string",
+            "title": "External Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "html_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Html Url"
+          },
+          "reviewer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccountRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "external_id",
+          "state",
+          "html_url",
+          "reviewer",
+          "submitted_at"
+        ],
+        "title": "ReviewRecord"
+      },
       "SearchRequest": {
         "properties": {
           "run_id": {
@@ -2053,134 +2857,13 @@
           "publisher"
         ],
         "title": "WebxrResponse"
-      },
-      "Uuid": {
-        "type": "string",
-        "format": "uuid"
-      },
-      "UtcDateTime": {
-        "type": "string",
-        "format": "date-time",
-        "description": "UTC timestamp with timezone"
-      },
-      "ExternalId": {
-        "type": "string",
-        "pattern": "^[0-9]+$",
-        "description": "GitHub numeric ID encoded as a decimal string"
-      },
-      "TopicSlug": {
-        "type": "string",
-        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-        "minLength": 1,
-        "maxLength": 50
-      },
-      "SearchMode": {
-        "type": "string",
-        "enum": [
-          "new",
-          "active",
-          "popular"
-        ]
-      },
-      "Visibility": {
-        "type": "string",
-        "enum": [
-          "public",
-          "private",
-          "internal"
-        ]
-      },
-      "ErrorCode": {
-        "type": "string",
-        "enum": [
-          "unauthorized",
-          "invalid_request",
-          "not_found",
-          "private_repository",
-          "identity_mismatch",
-          "rate_limited",
-          "upstream_unavailable",
-          "source_changed",
-          "timeout",
-          "internal_error"
-        ]
-      },
-      "ErrorEnvelope": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "error"
-        ],
-        "properties": {
-          "error": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "code",
-              "message",
-              "retryable",
-              "retry_after_seconds",
-              "quota_reset_at"
-            ],
-            "properties": {
-              "code": {
-                "$ref": "#/components/schemas/ErrorCode"
-              },
-              "message": {
-                "type": "string",
-                "maxLength": 300
-              },
-              "retryable": {
-                "type": "boolean"
-              },
-              "retry_after_seconds": {
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": 0
-              },
-              "quota_reset_at": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/UtcDateTime"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "quota_resource": {
-                "type": "string",
-                "enum": [
-                  "search",
-                  "core"
-                ]
-              }
-            }
-          },
-          "run_id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "unit_id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Uuid"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        }
       }
     }
-  }
+  },
+  "servers": [
+    {
+      "url": "http://collector:8000",
+      "description": "Compose network"
+    }
+  ]
 }

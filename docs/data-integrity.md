@@ -17,6 +17,13 @@ PostgreSQL constraints are the final integrity check.
 | Collection heartbeats | Primary key `collection_heartbeats.component` | Scheduler and worker last-seen times for operations health. |
 | GitHub accounts | Unique `(provider, external_id)` | A rename updates login and keeps the same account ID. The same owner on two repositories is one account. |
 | Contributor snapshots | Unique `(project_id, account_id, observed_on)` | Replay on the same UTC date updates without duplicating. Failed units keep the previous snapshot. |
+| Issues | Unique `(project_id, external_id)` and `(project_id, number)` | Pull requests from the issues list are dropped. Opportunity flags come from GitHub labels. |
+| Pull requests | Unique `(project_id, external_id)` and `(project_id, number)` | `merged_by` is fetched only for newly merged pull requests. |
+| Pull request reviews | Unique `external_id` | Reviews are sampled. Replay updates without duplicating. |
+| Issue sync cursors | Unique `project_id` | A capped sync stores `next_page` and does not advance `since`. |
+| Community snapshots | Unique `(project_id, observed_on)` | Same-day replay updates the snapshot. Unavailable profiles stay unavailable. |
+| Issue observations | Unique `(project_id, observed_on)` | Daily stored issue and pull request age signals. Missing coverage stays `null`. |
+| Participation observations | Unique `(account_id, observed_on)` | Counters come from stored roles. Missing coverage stays `null`. |
 | Units | Unique run, operation and normalized target | A completed unit is a no-op on redelivery. |
 
 ## Collection writes
@@ -32,6 +39,8 @@ Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_fou
 External IDs stay decimal strings in JSON. Laravel validates collector envelopes before writing.
 
 Issue collection resolves the repository by GitHub ID, then searches the current `full_name`. Incomplete search, deadline or budget stops stay `partial`. Failed units keep last-good `open_issue_count` and `open_bug_count`. Unavailable counts stay `null`.
+
+Issue and pull request history use GitHub list endpoints on the core quota. A capped sync is `partial` with an honest `next_page` cursor and does not write a success timestamp. Incremental replay updates existing rows by GitHub ID.
 
 ## Provenance
 

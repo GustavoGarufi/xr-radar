@@ -10,7 +10,7 @@
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About directory filters',
-            'text' => 'Search matches project name, owner, and description. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date.',
+            'text' => 'Search matches project name, owner, and description without regard to letter case. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.',
         ])
     </div>
     <form class="filters" method="get" action="{{ route('directory') }}">
@@ -43,6 +43,12 @@
                 <option value="unknown" @selected(($filters['activity'] ?? '') === 'unknown')>Unknown activity</option>
             </select>
         </label>
+        <label>Opportunities
+            <select name="opportunities">
+                <option value="">Any</option>
+                <option value="1" @selected(($filters['opportunities'] ?? '') === '1')>Has labeled opportunities</option>
+            </select>
+        </label>
         <label>Sort
             <select name="sort">
                 <option value="first_seen" @selected(($filters['sort'] ?? 'first_seen') === 'first_seen')>First seen</option>
@@ -61,11 +67,14 @@
 
     @php
         $activeFilters = [];
-        foreach (['q' => 'Search', 'topic' => 'Topic', 'category' => 'Category', 'language' => 'Language', 'license' => 'License', 'activity' => 'Activity', 'discovered_after' => 'Discovered after'] as $key => $label) {
+        foreach (['q' => 'Search', 'topic' => 'Topic', 'category' => 'Category', 'language' => 'Language', 'license' => 'License', 'activity' => 'Activity', 'opportunities' => 'Opportunities', 'discovered_after' => 'Discovered after'] as $key => $label) {
             if (! empty($filters[$key])) {
                 $value = $filters[$key];
                 if ($key === 'activity') {
                     $value = $value === 'recent' ? 'Pushed in 30 days' : 'Unknown activity';
+                }
+                if ($key === 'opportunities') {
+                    $value = 'Has labeled opportunities';
                 }
                 $activeFilters[] = ['key' => $key, 'label' => $label, 'value' => $value];
             }

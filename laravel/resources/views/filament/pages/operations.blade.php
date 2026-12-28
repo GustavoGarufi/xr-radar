@@ -64,6 +64,10 @@
             <p>Releases backlog: {{ $report['estimated_backlog']['releases'] }}</p>
             <p>Languages backlog: {{ $report['estimated_backlog']['languages'] }}</p>
             <p>Issues backlog: {{ $report['estimated_backlog']['issues'] }}</p>
+            <p>Issue history backlog: {{ $report['estimated_backlog']['issue_history'] }}</p>
+            <p>Pull request backlog: {{ $report['estimated_backlog']['pulls'] }}</p>
+            <p>Community backlog: {{ $report['estimated_backlog']['community'] }}</p>
+            <p>Contributor backlog: {{ $report['estimated_backlog']['contributors'] }}</p>
         </x-filament::section>
         <x-filament::section>
             <x-slot name="heading">Historical coverage</x-slot>
@@ -95,6 +99,10 @@
             <p>Releases: {{ $report['limits']['releases'] }}</p>
             <p>Languages: {{ $report['limits']['languages'] }}</p>
             <p>Issues: {{ $report['limits']['issues'] }}</p>
+            <p>Issue history: {{ $report['limits']['issue_history'] }}</p>
+            <p>Pull requests: {{ $report['limits']['pulls'] }}</p>
+            <p>Community: {{ $report['limits']['community'] }}</p>
+            <p>Contributors: {{ $report['limits']['contributors'] }}</p>
         </x-filament::section>
     </div>
 

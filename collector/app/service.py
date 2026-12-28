@@ -7,16 +7,30 @@ from app.clock import isoformat, utcnow
 from app.config import Settings
 from app.errors import CollectorError
 from app.html_extract import extract_webxr_metadata
-from app.normalize import normalize_contributor, normalize_release, normalize_repository
+from app.normalize import (
+    normalize_community_profile,
+    normalize_contributor,
+    normalize_issue,
+    normalize_pull,
+    normalize_release,
+    normalize_repository,
+    normalize_review,
+)
 from app.pacing import search_pacer
 from app.schemas import (
     Quota,
     AccountRepositoriesRequest,
     AccountRepositoriesResponse,
+    CommunityProfileRequest,
+    CommunityProfileResponse,
     ContributorsRequest,
     ContributorsResponse,
+    IssueListRequest,
+    IssueListResponse,
     IssuesRequest,
     IssuesResponse,
+    PullsRequest,
+    PullsResponse,
     LanguagesRequest,
     LanguagesResponse,
     ReleasesRequest,
@@ -286,6 +300,215 @@ class CollectorService:
                 remaining=min(remaining_values) if remaining_values else None,
                 reset_at=max(reset_values) if reset_values else None,
             ),
+        )
+
+    def issue_list(self, request: IssueListRequest) -> IssueListResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        list_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        since = isoformat(request.since) if request.since else None
+        items: list[dict[str, Any]] = []
+        dropped = 0
+        rejected = 0
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        page = request.page
+        pages_fetched = 0
+        has_more = False
+        newest = None
+        while pages_fetched < request.max_pages:
+            result = self.transport.list_issues(list_key, page, request.per_page, since)
+            remaining = result.remaining if result.remaining is not None else remaining
+            reset_at = result.reset_at or reset_at
+            raw_items = result.payload if isinstance(result.payload, list) else []
+            pages_fetched += 1
+            for row in raw_items:
+                if isinstance(row, dict) and row.get("pull_request"):
+                    dropped += 1
+                    continue
+                try:
+                    normalized = normalize_issue(row)
+                except (ValueError, TypeError, KeyError):
+                    rejected += 1
+                    continue
+                if normalized is None:
+                    dropped += 1
+                    continue
+                items.append(normalized)
+                updated = normalized["github_updated_at"]
+                if newest is None or updated > newest:
+                    newest = updated
+            has_more = bool(result.link_next)
+            if not has_more:
+                break
+            page += 1
+        capped = has_more
+        return IssueListResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            items=items,
+            dropped_pull_requests=dropped,
+            rejected_count=rejected,
+            page=request.page,
+            per_page=request.per_page,
+            pages_fetched=pages_fetched,
+            has_more=has_more,
+            capped=capped,
+            incomplete=capped or rejected > 0,
+            next_page=(request.page + pages_fetched) if capped else None,
+            since=request.since,
+            newest_updated_at=newest,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
+    def pulls(self, request: PullsRequest) -> PullsResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        list_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        known_merged = {str(value) for value in request.known_merged_ids}
+        items: list[dict[str, Any]] = []
+        rejected = 0
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        page = request.page
+        pages_fetched = 0
+        has_more = False
+        newest = None
+        reached_since = False
+        merged_by_fetched = 0
+        reviews_sampled = 0
+        while pages_fetched < request.max_pages:
+            result = self.transport.list_pulls(list_key, page, request.per_page)
+            remaining = result.remaining if result.remaining is not None else remaining
+            reset_at = result.reset_at or reset_at
+            raw_items = result.payload if isinstance(result.payload, list) else []
+            pages_fetched += 1
+            stop_page = False
+            for row in raw_items:
+                try:
+                    normalized = normalize_pull(row)
+                except (ValueError, TypeError, KeyError):
+                    rejected += 1
+                    continue
+                updated = normalized["github_updated_at"]
+                if request.since and updated < request.since:
+                    reached_since = True
+                    stop_page = True
+                    continue
+                if newest is None or updated > newest:
+                    newest = updated
+                if (
+                    normalized["merged_at"] is not None
+                    and normalized["external_id"] not in known_merged
+                    and merged_by_fetched < request.merged_by_limit
+                ):
+                    detail = self.transport.pull(list_key, normalized["number"])
+                    remaining = detail.remaining if detail.remaining is not None else remaining
+                    reset_at = detail.reset_at or reset_at
+                    try:
+                        detailed = normalize_pull(detail.payload if isinstance(detail.payload, dict) else {})
+                        normalized["merger"] = detailed["merger"]
+                        if detailed["merged_at"] is not None:
+                            normalized["merged_at"] = detailed["merged_at"]
+                    except (ValueError, TypeError, KeyError):
+                        rejected += 1
+                    merged_by_fetched += 1
+                reviews: list[dict[str, Any]] = []
+                sampled = False
+                if reviews_sampled < request.review_sample:
+                    review_result = self.transport.pull_reviews(list_key, normalized["number"])
+                    remaining = review_result.remaining if review_result.remaining is not None else remaining
+                    reset_at = review_result.reset_at or reset_at
+                    raw_reviews = review_result.payload if isinstance(review_result.payload, list) else []
+                    for review_row in raw_reviews:
+                        try:
+                            reviews.append(normalize_review(review_row))
+                        except (ValueError, TypeError, KeyError):
+                            rejected += 1
+                    sampled = True
+                    reviews_sampled += 1
+                normalized["reviews"] = reviews
+                normalized["reviews_sampled"] = sampled
+                items.append(normalized)
+            has_more = bool(result.link_next) and not reached_since
+            if stop_page or not result.link_next:
+                has_more = False if reached_since or not result.link_next else has_more
+                break
+            page += 1
+        capped = has_more and not reached_since
+        return PullsResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            items=items,
+            rejected_count=rejected,
+            page=request.page,
+            per_page=request.per_page,
+            pages_fetched=pages_fetched,
+            has_more=has_more,
+            capped=capped,
+            incomplete=capped or rejected > 0,
+            next_page=(request.page + pages_fetched) if capped else None,
+            since=request.since,
+            newest_updated_at=newest,
+            merged_by_fetched=merged_by_fetched,
+            reviews_sampled=reviews_sampled,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
+    def community_profile(self, request: CommunityProfileRequest) -> CommunityProfileResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        profile_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        try:
+            result = self.transport.community_profile(profile_key)
+        except CollectorError as exc:
+            if exc.error_code == "not_found":
+                return CommunityProfileResponse(
+                    run_id=request.run_id,
+                    unit_id=request.unit_id,
+                    acquired_at=utcnow(),
+                    external_id=record["external_id"],
+                    full_name=record["full_name"],
+                    available=False,
+                    coverage_reason="unavailable",
+                    health_percentage=None,
+                    has_code_of_conduct=None,
+                    has_contributing=None,
+                    has_issue_template=None,
+                    has_pull_request_template=None,
+                    has_license=None,
+                    has_readme=None,
+                    quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+                )
+            raise
+        remaining = result.remaining if result.remaining is not None else remaining
+        reset_at = result.reset_at or reset_at
+        try:
+            profile = normalize_community_profile(result.payload if isinstance(result.payload, dict) else {})
+        except (ValueError, TypeError, KeyError) as exc:
+            raise CollectorError(
+                "upstream_unavailable",
+                "GitHub returned a community profile that could not be normalized.",
+                status_code=502,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            ) from exc
+        return CommunityProfileResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            available=True,
+            coverage_reason=None,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+            **profile,
         )
 
     def contributors(self, request: ContributorsRequest) -> ContributorsResponse:

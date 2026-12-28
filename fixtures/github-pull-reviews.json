@@ -1,0 +1,32 @@
+{
+  "91001:14": [
+    {
+      "id": 801001,
+      "state": "APPROVED",
+      "submitted_at": "2026-12-19T17:00:00Z",
+      "html_url": "https://github.com/garufi-labs/webxr-starter/pull/14#pullrequestreview-801001",
+      "user": {
+        "id": 93017,
+        "login": "review-bot",
+        "type": "User",
+        "html_url": "https://github.com/review-bot",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93017?v=4"
+      }
+    }
+  ],
+  "91001:11": [
+    {
+      "id": 801002,
+      "state": "COMMENTED",
+      "submitted_at": "2026-12-15T10:00:00Z",
+      "html_url": "https://github.com/garufi-labs/webxr-starter/pull/11#pullrequestreview-801002",
+      "user": {
+        "id": 93017,
+        "login": "review-bot",
+        "type": "User",
+        "html_url": "https://github.com/review-bot",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93017?v=4"
+      }
+    }
+  ]
+}

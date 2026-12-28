@@ -12,6 +12,9 @@ class CollectionSettings
         'releases',
         'languages',
         'issues',
+        'issue_history',
+        'pulls',
+        'community',
         'contributors',
         'webxr',
     ];
@@ -73,6 +76,21 @@ class CollectionSettings
         return $this->limit('contributor_limit', (int) config('radar.contributor_limit', 25), 1, 50);
     }
 
+    public function issueHistoryLimit(): int
+    {
+        return $this->limit('issue_history_limit', (int) config('radar.issue_history_limit', 8), 1, 40);
+    }
+
+    public function pullLimit(): int
+    {
+        return $this->limit('pull_limit', (int) config('radar.pull_limit', 8), 1, 40);
+    }
+
+    public function communityLimit(): int
+    {
+        return $this->limit('community_limit', (int) config('radar.community_limit', 15), 1, 80);
+    }
+
     /**
      * @return array<string, int>
      */
@@ -101,6 +119,9 @@ class CollectionSettings
             'language_limit' => (int) ($payload['language_limit'] ?? $this->languageLimit()),
             'issue_limit' => (int) ($payload['issue_limit'] ?? $this->issueLimit()),
             'contributor_limit' => (int) ($payload['contributor_limit'] ?? $this->contributorLimit()),
+            'issue_history_limit' => (int) ($payload['issue_history_limit'] ?? $this->issueHistoryLimit()),
+            'pull_limit' => (int) ($payload['pull_limit'] ?? $this->pullLimit()),
+            'community_limit' => (int) ($payload['community_limit'] ?? $this->communityLimit()),
             'emerging_window_days' => (int) ($payload['emerging_window_days'] ?? $defaults['emerging_window_days']),
             'active_window_days' => (int) ($payload['active_window_days'] ?? $defaults['active_window_days']),
             'inactive_window_days' => (int) ($payload['inactive_window_days'] ?? $defaults['inactive_window_days']),

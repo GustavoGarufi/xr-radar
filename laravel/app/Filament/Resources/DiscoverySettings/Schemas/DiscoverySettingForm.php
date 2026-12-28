@@ -71,6 +71,10 @@ class DiscoverySettingForm
                 TextInput::make('issue_limit')->numeric()->required()->minValue(1)->maxValue(150),
                 TextInput::make('contributor_limit')->numeric()->required()->minValue(1)->maxValue(50)
                     ->helperText('Contributor units per run. Each unit costs core identity plus contributor pages.'),
+                TextInput::make('issue_history_limit')->numeric()->required()->minValue(1)->maxValue(40)
+                    ->helperText('Issue-list units per run. Search stays on the separate issue-count job.'),
+                TextInput::make('pull_limit')->numeric()->required()->minValue(1)->maxValue(40),
+                TextInput::make('community_limit')->numeric()->required()->minValue(1)->maxValue(80),
             ])->columns(2),
             Section::make('Budgets')->schema([
                 TextInput::make('core_budget')->numeric()->required()->minValue(1)->maxValue(5000)

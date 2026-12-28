@@ -20,6 +20,12 @@
         @endif
         @include('public.partials.local-actions', ['project' => $project])
         <p class="hint">Star, watch, and creator follow are stored in this browser. Follow requires a durable account ID. GitHub login is not required.</p>
+        <nav class="range project-tabs" aria-label="Project sections">
+            <a href="{{ route('project', $project->id) }}" @if(($tab ?? 'overview') === 'overview') aria-current="page" @endif>Overview</a>
+            <a href="{{ route('project', ['id' => $project->id, 'tab' => 'issues']) }}" @if(($tab ?? '') === 'issues') aria-current="page" @endif>Issues</a>
+            <a href="{{ route('project', ['id' => $project->id, 'tab' => 'pulls']) }}" @if(($tab ?? '') === 'pulls') aria-current="page" @endif>Pull requests</a>
+            <a href="{{ route('project', ['id' => $project->id, 'tab' => 'health']) }}" @if(($tab ?? '') === 'health') aria-current="page" @endif>Health</a>
+        </nav>
     </section>
 
     <div class="surface-head">
@@ -246,6 +252,157 @@
             </table>
         @endif
     </section>
+
+    @if(($tab ?? 'overview') === 'issues')
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Issues</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About stored issues',
+                    'text' => 'These rows come from GitHub issue lists. Pull requests are dropped from this table and stored on the pull request tab. Coverage and the last since cursor are shown. A capped sync stays incomplete. Opportunity labels come from GitHub. /api/v1/projects/{id}/issues returns the same stored rows.',
+                ])
+            </div>
+            <p class="hint">Coverage: {{ $issueView['coverage'] }}. Last since cursor: {{ $issueView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $issueView['sample_note'] }}</p>
+            <table class="sortable-table">
+                <caption>Stored issues</caption>
+                <thead><tr>
+                    <th data-sort-type="number">Number</th>
+                    <th data-sort-type="text">Title</th>
+                    <th data-sort-type="text">State</th>
+                    <th data-sort-type="text">Labels</th>
+                    <th data-sort-type="text">Reporter</th>
+                    <th data-sort-type="text">Closer</th>
+                </tr></thead>
+                <tbody>
+                @forelse($issueView['issues'] as $issue)
+                    <tr>
+                        <td class="tabular"><a href="{{ $issue->html_url }}" rel="noreferrer">{{ $issue->number }}</a></td>
+                        <td>{{ $issue->title }}</td>
+                        <td>{{ $issue->state }}</td>
+                        <td>{{ implode(', ', $issue->labels ?? []) ?: '—' }}</td>
+                        <td>
+                            @if($issue->reporter)
+                                <a href="{{ route('account', $issue->reporter->id) }}">{{ $issue->reporter->login }}</a>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td>
+                            @if($issue->closer)
+                                <a href="{{ route('account', $issue->closer->id) }}">{{ $issue->closer->login }}</a>
+                            @else
+                                —
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">{{ $issueView['never_collected'] ? 'Issue history has not been collected yet.' : 'No issues are stored for this project.' }}</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </section>
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Contribution opportunities</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About contribution opportunities',
+                    'text' => 'Open issues with published GitHub labels such as good first issue or help wanted. Labels come from GitHub. The difficulty hint is not used. /api/v1/projects/{id}/opportunities returns the same list.',
+                ])
+            </div>
+            <ul class="release-list">
+                @forelse($opportunityView['opportunities'] as $issue)
+                    <li>
+                        <a href="{{ $issue->html_url }}" rel="noreferrer">#{{ $issue->number }} {{ $issue->title }}</a>
+                        <span>{{ implode(', ', $issue->labels ?? []) }}</span>
+                    </li>
+                @empty
+                    <li class="empty">No stored open issues currently carry a published opportunity label.</li>
+                @endforelse
+            </ul>
+        </section>
+    @endif
+
+    @if(($tab ?? 'overview') === 'pulls')
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Pull requests</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About stored pull requests',
+                    'text' => 'These rows come from GitHub pull request lists. Author, merger, and sampled reviewers stay distinct roles. Coverage and the last since cursor are shown. Review sampling is incomplete by design. /api/v1/projects/{id}/pulls returns the same stored rows.',
+                ])
+            </div>
+            <p class="hint">Coverage: {{ $pullView['coverage'] }}. Last since cursor: {{ $pullView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $pullView['sample_note'] }}</p>
+            <table class="sortable-table">
+                <caption>Stored pull requests</caption>
+                <thead><tr>
+                    <th data-sort-type="number">Number</th>
+                    <th data-sort-type="text">Title</th>
+                    <th data-sort-type="text">State</th>
+                    <th data-sort-type="text">Author</th>
+                    <th data-sort-type="text">Merger</th>
+                    <th data-sort-type="text">Reviews</th>
+                </tr></thead>
+                <tbody>
+                @forelse($pullView['pulls'] as $pull)
+                    <tr>
+                        <td class="tabular"><a href="{{ $pull->html_url }}" rel="noreferrer">{{ $pull->number }}</a></td>
+                        <td>{{ $pull->title }}@if($pull->draft) · draft @endif</td>
+                        <td>{{ $pull->merged_at ? 'merged' : $pull->state }}</td>
+                        <td>
+                            @if($pull->author)
+                                <a href="{{ route('account', $pull->author->id) }}">{{ $pull->author->login }}</a>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td>
+                            @if($pull->merger)
+                                <a href="{{ route('account', $pull->merger->id) }}">{{ $pull->merger->login }}</a>
+                            @else
+                                —
+                            @endif
+                        </td>
+                        <td>{{ $pull->reviews_sampled ? $pull->reviews->count().' sampled' : 'Not sampled' }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">{{ $pullView['never_collected'] ? 'Pull request history has not been collected yet.' : 'No pull requests are stored for this project.' }}</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </section>
+    @endif
+
+    @if(($tab ?? 'overview') === 'health')
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Project health</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About project health',
+                    'text' => 'Each signal is listed separately. Community file share is the share of recommended files present, not maintenance quality. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected. Missing values stay blank. /api/v1/projects/{id}/health returns the same signals.',
+                ])
+            </div>
+            <p class="hint">Issue coverage: {{ $healthView['issue_coverage'] }}. Pull request coverage: {{ $healthView['pull_coverage'] }}. Community coverage: {{ $healthView['community_coverage'] }}.</p>
+            <dl class="facts">
+                @foreach($healthView['signals'] as $signal)
+                    <div>
+                        <dt>{{ $signal['label'] }}</dt>
+                        <dd>
+                            @if($signal['value'] === null)
+                                —
+                            @elseif(is_bool($signal['value']))
+                                {{ $signal['value'] ? 'Present' : 'Absent' }}
+                            @else
+                                {{ $signal['value'] }}
+                            @endif
+                            @if(! empty($signal['note']))
+                                <span class="hint">{{ $signal['note'] }}</span>
+                            @endif
+                        </dd>
+                    </div>
+                @endforeach
+            </dl>
+        </section>
+    @endif
 
     <section class="panel">
         <div class="surface-head">

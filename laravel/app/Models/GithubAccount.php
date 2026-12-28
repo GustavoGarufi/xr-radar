@@ -43,6 +43,9 @@ class GithubAccount extends Model
             $inner->whereHas('ownedProjects', fn (Builder $project) => $project->publiclyVisible())
                 ->orWhereHas('contributions', function (Builder $row) {
                     $row->whereHas('project', fn (Builder $project) => $project->publiclyVisible());
+                })
+                ->orWhereHas('roles', function (Builder $role) {
+                    $role->whereHas('project', fn (Builder $project) => $project->publiclyVisible());
                 });
         });
     }
@@ -50,6 +53,7 @@ class GithubAccount extends Model
     public function hasPublicCatalogPresence(): bool
     {
         return $this->ownedProjects()->publiclyVisible()->exists()
-            || $this->contributions()->whereHas('project', fn (Builder $project) => $project->publiclyVisible())->exists();
+            || $this->contributions()->whereHas('project', fn (Builder $project) => $project->publiclyVisible())->exists()
+            || $this->roles()->whereHas('project', fn (Builder $project) => $project->publiclyVisible())->exists();
     }
 }

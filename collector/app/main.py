@@ -14,10 +14,16 @@ from app.schemas import (
     HealthResponse,
     AccountRepositoriesRequest,
     AccountRepositoriesResponse,
+    CommunityProfileRequest,
+    CommunityProfileResponse,
     ContributorsRequest,
     ContributorsResponse,
+    IssueListRequest,
+    IssueListResponse,
     IssuesRequest,
     IssuesResponse,
+    PullsRequest,
+    PullsResponse,
     LanguagesRequest,
     LanguagesResponse,
     ReleasesRequest,
@@ -124,6 +130,39 @@ def releases(payload: ReleasesRequest, collector: CollectorService = Depends(ser
 def issues(payload: IssuesRequest, collector: CollectorService = Depends(service)) -> IssuesResponse:
     try:
         return collector.issues(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/issue-list", response_model=IssueListResponse, dependencies=[Depends(require_token)])
+def issue_list(payload: IssueListRequest, collector: CollectorService = Depends(service)) -> IssueListResponse:
+    try:
+        return collector.issue_list(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/pulls", response_model=PullsResponse, dependencies=[Depends(require_token)])
+def pulls(payload: PullsRequest, collector: CollectorService = Depends(service)) -> PullsResponse:
+    try:
+        return collector.pulls(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/community-profile", response_model=CommunityProfileResponse, dependencies=[Depends(require_token)])
+def community_profile(
+    payload: CommunityProfileRequest,
+    collector: CollectorService = Depends(service),
+) -> CommunityProfileResponse:
+    try:
+        return collector.community_profile(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

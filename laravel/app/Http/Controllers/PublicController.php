@@ -29,6 +29,7 @@ class PublicController extends Controller
             'language' => ['nullable', 'string', 'max:100'],
             'license' => ['nullable', 'string', 'max:50'],
             'activity' => ['nullable', 'in:recent,unknown'],
+            'opportunities' => ['nullable', 'in:1'],
             'discovered_after' => ['nullable', 'date'],
             'sort' => ['nullable', 'in:first_seen,pushed,stars,growth,name,language,license'],
             'dir' => ['nullable', 'in:asc,desc'],
@@ -116,6 +117,11 @@ class PublicController extends Controller
             'languageBaseline' => $baseline,
             'difficulty' => $project->difficultySignal(),
             'contributorView' => $this->catalog->projectContributors($project),
+            'tab' => in_array(request('tab'), ['issues', 'pulls', 'health'], true) ? request('tab') : 'overview',
+            'issueView' => $this->catalog->projectIssues($project),
+            'pullView' => $this->catalog->projectPulls($project),
+            'opportunityView' => $this->catalog->projectOpportunities($project),
+            'healthView' => $this->catalog->projectHealth($project),
         ]);
     }
 

@@ -325,5 +325,5 @@ def test_webxr_changed_layout(monkeypatch, auth_header):
 
 def test_openapi_lists_contract_operations(client):
     schema = client.get("/openapi.json").json()
-    for path in ["/health", "/v1/search", "/v1/repository", "/v1/languages", "/v1/releases", "/v1/issues", "/v1/webxr"]:
+    for path in ["/health", "/v1/search", "/v1/repository", "/v1/languages", "/v1/releases", "/v1/issues", "/v1/issue-list", "/v1/pulls", "/v1/community-profile", "/v1/contributors", "/v1/account-repositories", "/v1/webxr"]:
         assert path in schema["paths"]

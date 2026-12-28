@@ -117,6 +117,10 @@ class OperationsReport
                 'releases' => $this->settings->releaseLimit(),
                 'languages' => $this->settings->languageLimit(),
                 'issues' => $this->settings->issueLimit(),
+                'issue_history' => $this->settings->issueHistoryLimit(),
+                'pulls' => $this->settings->pullLimit(),
+                'community' => $this->settings->communityLimit(),
+                'contributors' => $this->settings->contributorLimit(),
             ],
         ];
     }
@@ -142,6 +146,18 @@ class OperationsReport
         $issues = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
             $query->whereNull('last_issue_success_at')->orWhere('last_issue_success_at', '<', $freshAfter);
         })->count();
+        $issueHistory = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_issue_history_success_at')->orWhere('last_issue_history_success_at', '<', $freshAfter);
+        })->count();
+        $pulls = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_pull_success_at')->orWhere('last_pull_success_at', '<', $freshAfter);
+        })->count();
+        $community = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_community_success_at')->orWhere('last_community_success_at', '<', $freshAfter);
+        })->count();
+        $contributors = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_contributor_success_at')->orWhere('last_contributor_success_at', '<', $freshAfter);
+        })->count();
         $discovery = DiscoveryPartition::query()->where('status', 'pending')->count()
             + DiscoveryCandidate::query()->where('status', DiscoveryCandidate::STATUS_PENDING)->count();
 
@@ -151,7 +167,11 @@ class OperationsReport
             'releases' => $releases,
             'languages' => $languages,
             'issues' => $issues,
-            'total' => $discovery + $metadata + $releases + $languages + $issues,
+            'issue_history' => $issueHistory,
+            'pulls' => $pulls,
+            'community' => $community,
+            'contributors' => $contributors,
+            'total' => $discovery + $metadata + $releases + $languages + $issues + $issueHistory + $pulls + $community + $contributors,
         ];
     }
 
@@ -189,6 +209,10 @@ class OperationsReport
                 'releases' => $domainCounts('last_release_success_at'),
                 'languages' => $domainCounts('last_language_success_at'),
                 'issues' => $domainCounts('last_issue_success_at'),
+                'issue_history' => $domainCounts('last_issue_history_success_at'),
+                'pulls' => $domainCounts('last_pull_success_at'),
+                'community' => $domainCounts('last_community_success_at'),
+                'contributors' => $domainCounts('last_contributor_success_at'),
                 default => ['fresh' => null, 'stale' => null, 'never' => null],
             };
             $rows[$state->domain] = array_merge($counts, [

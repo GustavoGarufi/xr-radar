@@ -18,7 +18,7 @@ Pytest uses fixture transports, a fixed clock and a test service token. It cover
 python scripts/check_contract.py
 ```
 
-This checks that the required paths exist in `contracts/collector.openapi.json` and in FastAPI's generated schema, then compares request and response schemas. `/v1/languages`, `/v1/issues` and `/v1/contributors` must be present. `/v1/issues` must require `external_id` and must not require `full_name`. Laravel still validates every collector response before writing.
+This checks that the required paths exist in `contracts/collector.openapi.json` and in FastAPI's generated schema, then compares request and response schemas. `/v1/languages`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile` and `/v1/contributors` must be present. `/v1/issues` must require `external_id` and must not require `full_name`. Laravel still validates every collector response before writing.
 
 ## Laravel
 
@@ -30,7 +30,7 @@ npm run build
 php artisan test
 ```
 
-PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, account identity, contributor snapshots, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, priority-tier ordering and rotation, discovery query builders, candidate uniqueness, Filament collection controls, operations dashboard counts, the Get started page, and info-icon copy on public tables and graphs.
+PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, issue and pull request history, contribution opportunities, project health, participation counters, case-insensitive directory search, account identity, contributor snapshots, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, priority-tier ordering and rotation, discovery query builders, candidate uniqueness, Filament collection controls, operations dashboard counts, the Get started page, and info-icon copy on public tables and graphs.
 
 ## PostgreSQL integration
 
@@ -38,7 +38,7 @@ PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T
 bash scripts/pgsql_integration.sh
 ```
 
-The script starts a disposable PostgreSQL 16 container, creates `radar_m1_test`, runs `laravel/phpunit.pgsql.xml`, then removes the container. It refuses the live database name `radar`. The suite repeats the Laravel feature tests on PostgreSQL and checks unique catalog constraints, provenance classification and language snapshot replay.
+The script starts a disposable PostgreSQL 16 container, creates `radar_m1_test`, runs `laravel/phpunit.pgsql.xml`, then removes the container. It refuses the live database name `radar`. The suite repeats the Laravel feature tests on PostgreSQL and checks unique catalog constraints, issue and pull request uniqueness, provenance classification and language snapshot replay.
 
 ## Compose smoke
 

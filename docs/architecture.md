@@ -10,7 +10,7 @@ XR Radar is a local catalog of public XR software. Laravel owns persistence, sch
 | Laravel `worker` | Database queue jobs that call the collector | Direct GitHub or WebXR HTTP |
 | Laravel `scheduler` | Minute due-work dispatch (`radar:dispatch`) and `radar:recover` | Collection HTTP itself |
 | Collector | GitHub REST, fixture payloads, WebXR HTML extraction, contract responses | PostgreSQL, sessions, publication policy |
-| PostgreSQL | Projects, accounts, contributor snapshots, observations, releases, languages, runs, leases, queue, audit | Upstream credentials |
+| PostgreSQL | Projects, accounts, contributor snapshots, issues, pull requests, reviews, community snapshots, observations, releases, languages, runs, leases, queue, audit | Upstream credentials |
 
 The browser talks only to Laravel. Workers call the collector on the Compose network with `COLLECTOR_SERVICE_TOKEN`. GitHub tokens stay in the collector environment.
 
@@ -27,11 +27,14 @@ The private contract covers these collection operations:
 | `POST /v1/languages` | GitHub ID, then current name | Language byte counts |
 | `POST /v1/releases` | GitHub ID, then current name | First public release page |
 | `POST /v1/issues` | GitHub ID, then current name | Open `is:issue` and bug-labeled counts |
+| `POST /v1/issue-list` | GitHub ID, then current name | Issue history without pull requests |
+| `POST /v1/pulls` | GitHub ID, then current name | Pull request history, newly merged `merged_by`, sampled reviews |
+| `POST /v1/community-profile` | GitHub ID, then current name | Community file share and recommended files |
 | `POST /v1/contributors` | GitHub ID, then current name | Identified commit contributors and anonymous remainder |
 | `POST /v1/account-repositories` | Account GitHub ID, then current login | Public repositories owned by that account |
 | `POST /v1/webxr` | Approved source URL | Publication title and date |
 
-Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `contributors` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `/api/v1` exposes overview, projects, observations, releases, contributors, accounts, trending, categories, aggregations, lookout and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields.
+Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `issue_history`, `pulls`, `community`, `contributors` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `/api/v1` exposes overview, projects, observations, releases, contributors, issues, pulls, opportunities, health, accounts, participation, trending, categories, aggregations, lookout and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields.
 
 ## Runtime defaults
 

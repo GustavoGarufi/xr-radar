@@ -24,15 +24,17 @@
 - Expanded discovery with a candidate queue, relevance evidence, rejection reasons, keyword/technology/recent/date-partition/untagged/curated sources, and public copy for the observed accepted catalog. Creator and contributor sources stay unimplemented until Milestone 4.
 - Added Filament collection controls and an operations dashboard. Operators can pause collection and change intervals, tiers, per-domain limits and core/search budgets without a code edit.
 - Persisted durable GitHub accounts, owner IDs, contributor snapshots, public account pages, and local creator follows. Creator and contributor discovery still require XR relevance.
+- Collected issue and pull request history from GitHub list endpoints, stored distinct reporter, closer, author, merger and reviewer roles, sampled reviews, community profile snapshots, contribution opportunities from GitHub labels, project health signals, and participation counters. Search stays a cheap sampled open-count job. Directory search matches name, owner and description without regard to letter case.
 
 ## Outstanding
 
-- Issue/PR history.
+- Shared-contributor relationships, repository comparison, and technology trend series.
 
 ## Current operating facts
 
-- Collector operations are search, repository, languages, releases, issues, contributors, account-repositories and WebXR.
+- Collector operations are search, repository, languages, releases, issues, issue-list, pulls, community-profile, contributors, account-repositories and WebXR.
 - `/v1/issues` resolves the repository by GitHub ID, then searches the current `full_name`.
+- `/v1/issue-list` and `/v1/pulls` resolve the repository by GitHub ID, page with a per-run cap, and keep honest `since` cursors. Pull requests are never stored as issues.
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.

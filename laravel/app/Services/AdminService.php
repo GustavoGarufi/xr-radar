@@ -210,6 +210,9 @@ class AdminService
             'language_limit' => (int) ($payload['language_limit'] ?? config('radar.language_limit', 150)),
             'issue_limit' => (int) ($payload['issue_limit'] ?? config('radar.issue_limit', 150)),
             'contributor_limit' => (int) ($payload['contributor_limit'] ?? config('radar.contributor_limit', 25)),
+            'issue_history_limit' => (int) ($payload['issue_history_limit'] ?? config('radar.issue_history_limit', 8)),
+            'pull_limit' => (int) ($payload['pull_limit'] ?? config('radar.pull_limit', 8)),
+            'community_limit' => (int) ($payload['community_limit'] ?? config('radar.community_limit', 15)),
             'core_budget' => (int) ($payload['core_budget'] ?? config('radar.core_budget', 400)),
             'search_budget' => (int) ($payload['search_budget'] ?? config('radar.search_budget', 400)),
             'enabled' => (bool) ($payload['enabled'] ?? true),
@@ -268,6 +271,15 @@ class AdminService
         }
         if ($normalized['contributor_limit'] < 1 || $normalized['contributor_limit'] > 50) {
             throw ValidationException::withMessages(['contributor_limit' => 'Contributor limit must be between 1 and 50.']);
+        }
+        if ($normalized['issue_history_limit'] < 1 || $normalized['issue_history_limit'] > 40) {
+            throw ValidationException::withMessages(['issue_history_limit' => 'Issue history limit must be between 1 and 40.']);
+        }
+        if ($normalized['pull_limit'] < 1 || $normalized['pull_limit'] > 40) {
+            throw ValidationException::withMessages(['pull_limit' => 'Pull request limit must be between 1 and 40.']);
+        }
+        if ($normalized['community_limit'] < 1 || $normalized['community_limit'] > 80) {
+            throw ValidationException::withMessages(['community_limit' => 'Community profile limit must be between 1 and 80.']);
         }
         if ($normalized['core_budget'] < 1 || $normalized['core_budget'] > 5000) {
             throw ValidationException::withMessages(['core_budget' => 'Core budget must be between 1 and 5000.']);

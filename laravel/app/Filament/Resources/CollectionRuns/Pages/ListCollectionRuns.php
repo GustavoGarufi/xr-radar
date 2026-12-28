@@ -25,7 +25,11 @@ class ListCollectionRuns extends ListRecords
                             'refresh' => 'Refresh',
                             'releases' => 'Releases',
                             'languages' => 'Languages',
-                            'issues' => 'Issues',
+                            'issues' => 'Issue counts',
+                            'issue_history' => 'Issue history',
+                            'pulls' => 'Pull requests',
+                            'community' => 'Community profile',
+                            'contributors' => 'Contributors',
                             'webxr' => 'WebXR',
                         ])
                         ->required(),
@@ -38,6 +42,10 @@ class ListCollectionRuns extends ListRecords
                         'releases' => $collection->startReleases(trigger: 'manual'),
                         'languages' => $collection->startLanguages(trigger: 'manual'),
                         'issues' => $collection->startIssues(trigger: 'manual'),
+                        'issue_history' => $collection->startIssueHistory(trigger: 'manual'),
+                        'pulls' => $collection->startPulls(trigger: 'manual'),
+                        'community' => $collection->startCommunity(trigger: 'manual'),
+                        'contributors' => $collection->startContributors(trigger: 'manual'),
                         'webxr' => $collection->startWebxr(trigger: 'manual'),
                         default => null,
                     };

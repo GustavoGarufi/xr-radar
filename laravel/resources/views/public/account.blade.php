@@ -61,4 +61,24 @@
             </tbody>
         </table>
     </section>
+
+    <section class="panel">
+        <div class="surface-head">
+            <h2>Participation</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About participation',
+                'text' => 'These counters come from stored roles: ownership, commit contributions, issue reports, issue closes, pull request authorship, sampled reviews, and merges. Missing coverage stays blank rather than zero. This is not a quality ranking. /api/v1/accounts/{id}/participation returns the same counters.',
+            ])
+        </div>
+        <p class="hint">{{ $participation['coverage_note'] }}</p>
+        <dl class="facts">
+            <div><dt>Owned repositories</dt><dd>{{ $participation['owned_repositories'] ?? '—' }}</dd></div>
+            <div><dt>Commit contributions</dt><dd>{{ $participation['commit_contributions'] ?? '—' }}</dd></div>
+            <div><dt>Issues reported</dt><dd>{{ $participation['issues_reported'] ?? '—' }}</dd></div>
+            <div><dt>Issues closed</dt><dd>{{ $participation['issues_closed'] ?? '—' }}</dd></div>
+            <div><dt>Pull requests opened</dt><dd>{{ $participation['pull_requests_opened'] ?? '—' }}</dd></div>
+            <div><dt>Reviews submitted</dt><dd>{{ $participation['reviews_submitted'] ?? '—' }}</dd></div>
+            <div><dt>Pull requests merged</dt><dd>{{ $participation['pull_requests_merged'] ?? '—' }}</dd></div>
+        </dl>
+    </section>
 @endsection

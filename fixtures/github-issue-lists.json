@@ -1,0 +1,116 @@
+{
+  "91001": [
+    {
+      "id": 501001,
+      "number": 12,
+      "title": "Add a first WebXR session sample",
+      "state": "open",
+      "html_url": "https://github.com/garufi-labs/webxr-starter/issues/12",
+      "user": {
+        "id": 93011,
+        "login": "issue-reporter",
+        "type": "User",
+        "html_url": "https://github.com/issue-reporter",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93011?v=4"
+      },
+      "labels": [
+        {"name": "good first issue"},
+        {"name": "help wanted"}
+      ],
+      "created_at": "2026-12-10T09:00:00Z",
+      "updated_at": "2026-12-18T11:00:00Z",
+      "closed_at": null,
+      "closed_by": null
+    },
+    {
+      "id": 501002,
+      "number": 13,
+      "title": "Crash when entering immersive mode",
+      "state": "closed",
+      "html_url": "https://github.com/garufi-labs/webxr-starter/issues/13",
+      "user": {
+        "id": 93012,
+        "login": "bug-finder",
+        "type": "User",
+        "html_url": "https://github.com/bug-finder",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93012?v=4"
+      },
+      "labels": [{"name": "bug"}],
+      "created_at": "2026-12-08T09:00:00Z",
+      "updated_at": "2026-12-19T15:00:00Z",
+      "closed_at": "2026-12-19T15:00:00Z",
+      "closed_by": {
+        "id": 92001,
+        "login": "garufi-labs",
+        "type": "Organization",
+        "html_url": "https://github.com/garufi-labs",
+        "avatar_url": "https://avatars.githubusercontent.com/u/92001?v=4"
+      }
+    },
+    {
+      "id": 601001,
+      "number": 14,
+      "title": "Document the session lifecycle",
+      "state": "open",
+      "html_url": "https://github.com/garufi-labs/webxr-starter/pull/14",
+      "user": {
+        "id": 93013,
+        "login": "pr-author",
+        "type": "User",
+        "html_url": "https://github.com/pr-author",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93013?v=4"
+      },
+      "labels": [],
+      "created_at": "2026-12-17T09:00:00Z",
+      "updated_at": "2026-12-19T16:00:00Z",
+      "closed_at": null,
+      "closed_by": null,
+      "pull_request": {
+        "url": "https://api.github.com/repos/garufi-labs/webxr-starter/pulls/14",
+        "html_url": "https://github.com/garufi-labs/webxr-starter/pull/14"
+      }
+    }
+  ],
+  "91008": [
+    {
+      "id": 501101,
+      "number": 3,
+      "title": "Help wanted: document the render loop",
+      "state": "open",
+      "html_url": "https://github.com/orbitkit/webxr-engine/issues/3",
+      "user": {
+        "id": 93011,
+        "login": "issue-reporter",
+        "type": "User",
+        "html_url": "https://github.com/issue-reporter",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93011?v=4"
+      },
+      "labels": [{"name": "help wanted"}],
+      "created_at": "2026-12-12T09:00:00Z",
+      "updated_at": "2026-12-19T10:00:00Z",
+      "closed_at": null,
+      "closed_by": null
+    }
+  ],
+  "91009": [
+    {
+      "id": 501201,
+      "number": 1,
+      "title": "Rename-safe issue identity",
+      "state": "open",
+      "html_url": "https://github.com/signal-yard/xr-hud/issues/1",
+      "user": {
+        "id": 93014,
+        "login": "hud-reporter",
+        "type": "User",
+        "html_url": "https://github.com/hud-reporter",
+        "avatar_url": "https://avatars.githubusercontent.com/u/93014?v=4"
+      },
+      "labels": [{"name": "good first issue"}],
+      "created_at": "2026-12-11T09:00:00Z",
+      "updated_at": "2026-12-19T12:00:00Z",
+      "closed_at": null,
+      "closed_by": null
+    }
+  ]
+}

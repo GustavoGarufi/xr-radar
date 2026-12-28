@@ -180,6 +180,157 @@ def normalize_contributor(payload: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def normalize_account_ref(payload: Any) -> dict[str, Any] | None:
+    if not isinstance(payload, dict):
+        return None
+    account_id = payload.get("id")
+    login = payload.get("login")
+    if isinstance(account_id, bool) or not isinstance(account_id, int) or account_id <= 0 or not login:
+        return None
+    account_type = payload.get("type")
+    html_url = payload.get("html_url")
+    if not isinstance(html_url, str) or not html_url.startswith("https://github.com/"):
+        html_url = f"https://github.com/{login}"
+    return {
+        "account_external_id": str(account_id),
+        "login": str(login)[:100],
+        "account_type": account_type if account_type in {"User", "Organization"} else None,
+        "html_url": html_url.split("?", 1)[0],
+        "avatar_url": clean_text(payload.get("avatar_url"), 300),
+    }
+
+
+def normalize_labels(values: Any) -> list[str]:
+    if values is None:
+        return []
+    if not isinstance(values, list):
+        raise ValueError("labels must be a list")
+    labels: list[str] = []
+    for item in values:
+        name = item.get("name") if isinstance(item, dict) else item
+        text = clean_text(name, 100)
+        if text and text not in labels:
+            labels.append(text)
+        if len(labels) == 30:
+            break
+    return labels
+
+
+def normalize_issue(payload: dict[str, Any]) -> dict[str, Any] | None:
+    if not isinstance(payload, dict):
+        raise ValueError("issue row is not an object")
+    if payload.get("pull_request"):
+        return None
+    issue_id = payload.get("id")
+    number = payload.get("number")
+    if isinstance(issue_id, bool) or not isinstance(issue_id, int):
+        raise ValueError("issue id missing")
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise ValueError("issue number missing")
+    created_at = parse_utc(payload.get("created_at"))
+    updated_at = parse_utc(payload.get("updated_at"))
+    if created_at is None or updated_at is None:
+        raise ValueError("issue timestamps missing")
+    html_url = payload.get("html_url")
+    if not isinstance(html_url, str) or "/issues/" not in html_url or not html_url.startswith("https://github.com/"):
+        raise ValueError("issue url invalid")
+    state = payload.get("state")
+    if state not in {"open", "closed"}:
+        raise ValueError("issue state invalid")
+    title = clean_text(payload.get("title"), 300)
+    if not title:
+        raise ValueError("issue title missing")
+    return {
+        "external_id": str(issue_id),
+        "number": number,
+        "title": title,
+        "state": state,
+        "html_url": html_url.split("?", 1)[0],
+        "labels": normalize_labels(payload.get("labels")),
+        "reporter": normalize_account_ref(payload.get("user")),
+        "closer": normalize_account_ref(payload.get("closed_by")),
+        "github_created_at": created_at,
+        "github_updated_at": updated_at,
+        "closed_at": parse_utc(payload.get("closed_at")),
+    }
+
+
+def normalize_pull(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("pull request row is not an object")
+    pull_id = payload.get("id")
+    number = payload.get("number")
+    if isinstance(pull_id, bool) or not isinstance(pull_id, int):
+        raise ValueError("pull request id missing")
+    if isinstance(number, bool) or not isinstance(number, int) or number < 1:
+        raise ValueError("pull request number missing")
+    created_at = parse_utc(payload.get("created_at"))
+    updated_at = parse_utc(payload.get("updated_at"))
+    if created_at is None or updated_at is None:
+        raise ValueError("pull request timestamps missing")
+    html_url = payload.get("html_url")
+    if not isinstance(html_url, str) or "/pull/" not in html_url or not html_url.startswith("https://github.com/"):
+        raise ValueError("pull request url invalid")
+    state = payload.get("state")
+    if state not in {"open", "closed"}:
+        raise ValueError("pull request state invalid")
+    title = clean_text(payload.get("title"), 300)
+    if not title:
+        raise ValueError("pull request title missing")
+    return {
+        "external_id": str(pull_id),
+        "number": number,
+        "title": title,
+        "state": state,
+        "draft": bool(payload.get("draft")),
+        "html_url": html_url.split("?", 1)[0],
+        "author": normalize_account_ref(payload.get("user")),
+        "merger": normalize_account_ref(payload.get("merged_by")),
+        "github_created_at": created_at,
+        "github_updated_at": updated_at,
+        "closed_at": parse_utc(payload.get("closed_at")),
+        "merged_at": parse_utc(payload.get("merged_at")),
+    }
+
+
+def normalize_review(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("review row is not an object")
+    review_id = payload.get("id")
+    if isinstance(review_id, bool) or not isinstance(review_id, int):
+        raise ValueError("review id missing")
+    submitted_at = parse_utc(payload.get("submitted_at"))
+    state = clean_text(payload.get("state"), 40) or "COMMENTED"
+    html_url = payload.get("html_url")
+    if html_url is not None and (not isinstance(html_url, str) or not html_url.startswith("https://github.com/")):
+        raise ValueError("review url invalid")
+    return {
+        "external_id": str(review_id),
+        "state": state,
+        "html_url": html_url.split("?", 1)[0] if isinstance(html_url, str) else None,
+        "reviewer": normalize_account_ref(payload.get("user")),
+        "submitted_at": submitted_at,
+    }
+
+
+def normalize_community_profile(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ValueError("community profile is not an object")
+    files = payload.get("files") if isinstance(payload.get("files"), dict) else {}
+    health = payload.get("health_percentage")
+    if health is not None and (isinstance(health, bool) or not isinstance(health, int) or health < 0 or health > 100):
+        health = None
+    return {
+        "health_percentage": health,
+        "has_code_of_conduct": bool(files.get("code_of_conduct")),
+        "has_contributing": bool(files.get("contributing")),
+        "has_issue_template": bool(files.get("issue_template")),
+        "has_pull_request_template": bool(files.get("pull_request_template")),
+        "has_license": bool(files.get("license")),
+        "has_readme": bool(files.get("readme")),
+    }
+
+
 def normalize_release(payload: dict[str, Any]) -> dict[str, Any] | None:
     if payload.get("draft") is True:
         return None

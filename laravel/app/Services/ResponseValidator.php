@@ -119,6 +119,70 @@ class ResponseValidator
         return $body;
     }
 
+    public function issueList(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Issue list identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Issue list items are invalid.', false);
+        }
+        foreach ($body['items'] as $item) {
+            if (! is_array($item) || ! preg_match('/^[0-9]+$/', (string) ($item['external_id'] ?? ''))) {
+                throw new CollectorException('invalid_contract', 'Issue ID must be a decimal string.', false);
+            }
+            if (isset($item['pull_request'])) {
+                throw new CollectorException('invalid_contract', 'Pull requests must not appear in the issue list.', false);
+            }
+            if (! isset($item['number']) || ! is_int($item['number']) || $item['number'] < 1) {
+                throw new CollectorException('invalid_contract', 'Issue number is invalid.', false);
+            }
+            if (! is_string($item['html_url'] ?? null) || ! str_contains($item['html_url'], '/issues/')) {
+                throw new CollectorException('invalid_contract', 'Issue URL is invalid.', false);
+            }
+        }
+
+        return $body;
+    }
+
+    public function pulls(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Pull request identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Pull request items are invalid.', false);
+        }
+        foreach ($body['items'] as $item) {
+            if (! is_array($item) || ! preg_match('/^[0-9]+$/', (string) ($item['external_id'] ?? ''))) {
+                throw new CollectorException('invalid_contract', 'Pull request ID must be a decimal string.', false);
+            }
+            if (! is_string($item['html_url'] ?? null) || ! str_contains($item['html_url'], '/pull/')) {
+                throw new CollectorException('invalid_contract', 'Pull request URL is invalid.', false);
+            }
+        }
+
+        return $body;
+    }
+
+    public function communityProfile(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Community profile identity did not match.', false);
+        }
+        if (! array_key_exists('available', $body) || ! is_bool($body['available'])) {
+            throw new CollectorException('invalid_contract', 'Community profile availability flag is missing.', false);
+        }
+        if (array_key_exists('health_percentage', $body) && $body['health_percentage'] !== null && ! is_int($body['health_percentage'])) {
+            throw new CollectorException('invalid_contract', 'Community health percentage must be an integer or null.', false);
+        }
+
+        return $body;
+    }
+
     public function contributors(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);

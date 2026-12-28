@@ -38,8 +38,8 @@
             <li>
                 <a href="{{ route('directory') }}">Use Directory</a> to find a project.
                 <ul>
-                    <li>Search matches project name, owner, and description.</li>
-                    <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date.</li>
+                    <li>Search matches project name, owner, and description without regard to letter case.</li>
+                    <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.</li>
                     <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
                     <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
                     <li>The table shows languages, recognized license, stars, last push, and first seen. Never refreshed and stale labels appear when metadata freshness needs attention. Missing star counts stay blank.</li>
@@ -55,13 +55,16 @@
                     <li>Observed releases list published releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.</li>
                     <li>The owner account links to a public account page when a durable GitHub account ID is stored. Original creator stays unknown unless it can be established. The maintainer list shows the owner and commit contributors only.</li>
                     <li>Contributor lists disclose GitHub’s cache delay and any anonymous remainder. Empty or unavailable lists stay empty with a coverage reason. Commit counts are not a quality score.</li>
+                    <li>Issue and pull request tabs list stored GitHub history. Pull requests are never stored as issues. Coverage and the last since cursor are shown. A capped sync stays incomplete.</li>
+                    <li>Contribution opportunities are open issues with published GitHub labels such as good first issue or help wanted.</li>
+                    <li>The health tab lists archive state, push recency, community files, issue age, and responsiveness separately. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected.</li>
                     <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
                 </ul>
             </li>
             <li>
                 Open an account page from a project owner or contributor link.
                 <ul>
-                    <li>The account page lists publicly visible owned repositories and stored commit contributions.</li>
+                    <li>The account page lists publicly visible owned repositories, stored commit contributions, and participation counters from stored roles. Missing coverage stays blank. These are not a quality ranking.</li>
                     <li>A renamed login keeps the same account ID. The same owner on two catalog repositories is one account.</li>
                     <li>Follow stores that account ID in this browser. Follow is unavailable until an account ID exists.</li>
                 </ul>
@@ -98,6 +101,7 @@
             <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>
             <li>Release, language, and issue freshness use their own success timestamps. A project can be fresh for metadata and still waiting on languages, releases, or issue counts.</li>
             <li>Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. GitHub’s repository open-issue count includes pull requests and is a different stored figure. Issue counts stay blank until collection succeeds.</li>
+            <li>Issue and pull request history use GitHub list endpoints. Search stays a cheap sampled count. Opportunity labels come from GitHub. Participation counters come from stored roles.</li>
             <li>Seven-day rankings and project charts need real observation days. Missing days stay gaps. XR Radar does not invent history to fill a chart.</li>
             <li>Look for the ⓘ icon beside a table, graph, metric group, or list when you need the rule behind that surface. The icon opens on hover, keyboard focus, or tap, and closes with Escape.</li>
             <li>The moon or sun button in the header switches light and dark mode for this browser.</li>

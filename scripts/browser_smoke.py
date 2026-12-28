@@ -90,10 +90,21 @@ def main() -> int:
             project_html = fetch("/projects/" + str(first["id"]))
             if "Maintainers and commit contributors" not in project_html:
                 raise SystemExit("Project page is missing the contributor list")
+            issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
+            if "Contribution opportunities" not in issues_html:
+                raise SystemExit("Project issues tab did not render")
+            pulls_html = fetch("/projects/" + str(first["id"]) + "?tab=pulls")
+            if "Stored pull requests" not in pulls_html:
+                raise SystemExit("Project pull request tab did not render")
+            health_html = fetch("/projects/" + str(first["id"]) + "?tab=health")
+            if "Project health" not in health_html:
+                raise SystemExit("Project health tab did not render")
             if first.get("owner_account_id"):
                 account_html = fetch("/accounts/" + str(first["owner_account_id"]))
                 if "Owned repositories" not in account_html:
                     raise SystemExit("Account page did not render")
+                if "Participation" not in account_html:
+                    raise SystemExit("Account page is missing participation")
     except SystemExit:
         raise
     except Exception as exc:
@@ -101,7 +112,7 @@ def main() -> int:
     login = chrome_dump("/admin/login")
     if "Sign in" not in login and "Login" not in login and "email" not in login.lower():
         raise SystemExit("Admin login page did not render")
-    print("Browser smoke checks passed for overview, directory, project, account and admin login.")
+    print("Browser smoke checks passed for overview, directory, project tabs, account and admin login.")
     return 0
 
 

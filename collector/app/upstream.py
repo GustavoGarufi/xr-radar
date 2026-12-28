@@ -141,6 +141,64 @@ class FixtureTransport:
             link_next=start + per_page < len(items),
         )
 
+    def list_issues(self, external_id: str, page: int, per_page: int, since: str | None) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-issue-lists.json").read_text())
+        rows = list(catalog.get(str(external_id), []))
+        if since:
+            rows = [row for row in rows if str(row.get("updated_at") or "") >= since]
+        rows.sort(key=lambda row: str(row.get("updated_at") or ""))
+        start = (page - 1) * per_page
+        page_rows = rows[start : start + per_page]
+        return UpstreamResult(
+            page_rows,
+            remaining=4984,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=start + per_page < len(rows),
+        )
+
+    def list_pulls(self, external_id: str, page: int, per_page: int) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-pulls.json").read_text())
+        rows = list(catalog.get(str(external_id), []))
+        rows.sort(key=lambda row: str(row.get("updated_at") or ""), reverse=True)
+        start = (page - 1) * per_page
+        page_rows = rows[start : start + per_page]
+        return UpstreamResult(
+            page_rows,
+            remaining=4983,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=start + per_page < len(rows),
+        )
+
+    def pull(self, external_id: str, number: int) -> UpstreamResult:
+        self._maybe_fail()
+        details = json.loads((self.root / "github-pull-details.json").read_text())
+        payload = details.get(f"{external_id}:{number}")
+        if payload is None:
+            catalog = json.loads((self.root / "github-pulls.json").read_text())
+            for row in catalog.get(str(external_id), []):
+                if int(row.get("number") or 0) == number:
+                    payload = dict(row)
+                    break
+        if payload is None:
+            raise CollectorError("not_found", "GitHub did not return this pull request.", status_code=404, retryable=False)
+        return UpstreamResult(payload, remaining=4982, reset_at=utcnow() + timedelta(hours=1))
+
+    def pull_reviews(self, external_id: str, number: int) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-pull-reviews.json").read_text())
+        rows = catalog.get(f"{external_id}:{number}", [])
+        return UpstreamResult(rows, remaining=4981, reset_at=utcnow() + timedelta(hours=1), link_next=False)
+
+    def community_profile(self, external_id: str) -> UpstreamResult:
+        self._maybe_fail()
+        catalog = json.loads((self.root / "github-community.json").read_text())
+        payload = catalog.get(str(external_id))
+        if payload is None:
+            raise CollectorError("not_found", "GitHub did not return this community profile.", status_code=404, retryable=False)
+        return UpstreamResult(payload, remaining=4980, reset_at=utcnow() + timedelta(hours=1))
+
     def search_issues(self, query: str) -> UpstreamResult:
         self._maybe_fail("search")
         if self.settings.fixture_scenario == "incomplete_issues":
@@ -261,6 +319,33 @@ class LiveTransport:
 
     def releases(self, full_name: str, per_page: int) -> UpstreamResult:
         return self._github(f"/repos/{full_name}/releases", {"per_page": per_page, "page": 1})
+
+    def list_issues(self, full_name: str, page: int, per_page: int, since: str | None) -> UpstreamResult:
+        params: dict[str, Any] = {
+            "state": "all",
+            "sort": "updated",
+            "direction": "asc",
+            "per_page": per_page,
+            "page": page,
+        }
+        if since:
+            params["since"] = since
+        return self._github(f"/repos/{full_name}/issues", params)
+
+    def list_pulls(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
+        return self._github(
+            f"/repos/{full_name}/pulls",
+            {"state": "all", "sort": "updated", "direction": "desc", "per_page": per_page, "page": page},
+        )
+
+    def pull(self, full_name: str, number: int) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/pulls/{number}")
+
+    def pull_reviews(self, full_name: str, number: int) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/pulls/{number}/reviews", {"per_page": 30, "page": 1})
+
+    def community_profile(self, full_name: str) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/community/profile")
 
     def search_issues(self, query: str) -> UpstreamResult:
         return self._github("/search/issues", {"q": query, "per_page": 1})
