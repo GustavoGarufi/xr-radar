@@ -1,7 +1,7 @@
 @extends('layouts.public')
 @section('title', $account->login.' — XR Radar')
 @section('content')
-    <p class="eyebrow"><a href="{{ route('directory') }}">Directory</a></p>
+    <p class="eyebrow"><a href="{{ route('accounts') }}">Accounts</a></p>
     <section class="hero compact">
         <h1>{{ $account->login }}</h1>
         <p class="lede">{{ $account->account_type ?: 'GitHub account' }} · durable ID {{ $account->external_id }}</p>

@@ -27,7 +27,7 @@
                 <h2>Stored facts</h2>
                 @include('public.partials.info-tip', [
                     'label' => 'About compared facts',
-                    'text' => 'Each column is one visible project. Stars, forks, license, languages, last push, archive state, collected issue counts, owner, latest observed release, and documented compatibility come from stored catalog facts. Compatibility facts cite a stored source path. Absence means not documented here, not incompatible. Missing metrics stay blank and are not filled as zero.',
+                    'text' => 'Each column is one visible project. Stars, forks, license, languages, last push, archive state, collected issue counts, owner, latest observed release, documented compatibility, and stored health signals come from catalog facts. Compatibility facts cite a stored source path. Absence means not documented here, not incompatible. Missing metrics stay blank and are not filled as zero. Health signals are not a quality score.',
                 ])
             </div>
             <p class="hint">{{ $sample_note ?? 'Comparison uses stored catalog facts only. Missing metrics stay blank.' }}</p>
@@ -107,6 +107,48 @@
                             <td>Latest observed release</td>
                             @foreach($projects as $project)
                                 <td>{{ $project['latest_release_at'] ?: '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Community file share</td>
+                            @foreach($projects as $project)
+                                <td class="tabular">{{ $project['health']['community_health_percentage'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Responsiveness</td>
+                            @foreach($projects as $project)
+                                <td>{{ $project['health']['responsiveness'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Median time to close (hours)</td>
+                            @foreach($projects as $project)
+                                <td class="tabular">{{ $project['health']['median_close_hours'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Median open issue age (hours)</td>
+                            @foreach($projects as $project)
+                                <td class="tabular">{{ $project['health']['median_open_issue_age_hours'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Issue history coverage</td>
+                            @foreach($projects as $project)
+                                <td>{{ $project['health']['issue_coverage'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Pull request coverage</td>
+                            @foreach($projects as $project)
+                                <td>{{ $project['health']['pull_coverage'] ?? '—' }}</td>
+                            @endforeach
+                        </tr>
+                        <tr>
+                            <td>Community coverage</td>
+                            @foreach($projects as $project)
+                                <td>{{ $project['health']['community_coverage'] ?? '—' }}</td>
                             @endforeach
                         </tr>
                         <tr>

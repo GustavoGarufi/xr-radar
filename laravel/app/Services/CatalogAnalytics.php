@@ -280,9 +280,36 @@ class CatalogAnalytics
                 : ($project->compatibilityFacts->isEmpty()
                     ? 'Not documented here.'
                     : null),
+            'health' => $this->compareHealth($project),
             'last_successful_refresh_at' => $project->last_successful_refresh_at?->utc()->toIso8601String(),
             'never_refreshed' => $project->metadataNeverRefreshed(),
             'stale' => $project->metadataIsStale(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function compareHealth(Project $project): array
+    {
+        $health = $this->catalog->projectHealth($project);
+        $blank = function (mixed $value): mixed {
+            if ($value === null || $value === '' || $value === 'Not collected' || $value === 'Unknown' || $value === 'Unknown activity' || $value === 'Not observed') {
+                return null;
+            }
+
+            return $value;
+        };
+
+        return [
+            'community_health_percentage' => $blank($health['signals']['community_health_percentage']['value'] ?? null),
+            'responsiveness' => $blank($health['signals']['responsiveness']['value'] ?? null),
+            'median_close_hours' => $blank($health['signals']['median_close_hours']['value'] ?? null),
+            'median_open_issue_age_hours' => $blank($health['signals']['median_open_issue_age_hours']['value'] ?? null),
+            'issue_coverage' => $health['issue_coverage'] === 'unknown' ? null : $health['issue_coverage'],
+            'pull_coverage' => $health['pull_coverage'] === 'unknown' ? null : $health['pull_coverage'],
+            'community_coverage' => $health['community_coverage'] === 'unknown' ? null : $health['community_coverage'],
+            'health_note' => 'Stored health signals only. Missing values stay blank. This is not a quality score.',
         ];
     }
 

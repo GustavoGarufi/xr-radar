@@ -18,7 +18,7 @@ Pytest uses fixture transports, a fixed clock and a test service token. It cover
 python scripts/check_contract.py
 ```
 
-This checks that the required paths exist in `contracts/collector.openapi.json` and in FastAPI's generated schema, then compares request and response schemas. `/v1/languages`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility` and `/v1/contributors` must be present. `/v1/issues` must require `external_id` and must not require `full_name`. Laravel still validates every collector response before writing.
+This checks that the required paths exist in `contracts/collector.openapi.json` and in FastAPI's generated schema, then compares request and response schemas. `/v1/languages`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility`, `/v1/contributors` and `/v1/account` must be present. `/v1/issues` must require `external_id` and must not require `full_name`. Laravel still validates every collector response before writing.
 
 ## Laravel
 
@@ -30,7 +30,7 @@ npm run build
 php artisan test
 ```
 
-PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, issue and pull request history, contribution opportunities, project health, participation counters and per-account nulls, capped history freshness, case-insensitive directory search, account identity, contributor snapshots, shared-owner and shared-contributor edges, comparison publication policy, catalog language and category observation gaps, local library and feed publication policy, compatibility source-path citations, API parity, Filament authorization, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, priority-tier ordering, initial-population reservation and rotation, capped release resume, discovery query builders, candidate uniqueness, Filament collection controls, operations dashboard counts, the Get started page, and info-icon copy on public tables and graphs.
+PHPUnit uses in-memory SQLite, a stub collector URL and `RADAR_CLOCK=2026-12-20T12:00:00Z`. Coverage includes public visibility, provenance isolation, fixture import, trending, chart gaps, freshness, language snapshots, issue collection, issue and pull request history, contribution opportunities, project health, participation counters and per-account nulls, capped history freshness, case-insensitive directory and account search, account identity, contributor snapshots, emerging lists distinct from lookout, operator-tracked creators, shared-owner and shared-contributor edges, comparison publication policy and stored health blanks, catalog language and category observation gaps, local library and feed publication policy, compatibility source-path citations, API parity, Filament authorization, candidate browsing, hide/restore audit, lease replay, cooldown deferral, non-retryable `not_found`, frozen-clock due-work dispatch, independent core and search budgets, priority-tier ordering, initial-population reservation and rotation, capped release resume, discovery query builders, candidate uniqueness, Filament collection controls, operations dashboard counts, the Get started page, and info-icon copy on public tables and graphs.
 
 ## PostgreSQL integration
 

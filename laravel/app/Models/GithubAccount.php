@@ -14,6 +14,8 @@ class GithubAccount extends Model
     {
         return [
             'last_seen_at' => 'datetime',
+            'last_profile_check_at' => 'datetime',
+            'last_profile_success_at' => 'datetime',
         ];
     }
 
@@ -35,6 +37,11 @@ class GithubAccount extends Model
     public function roles(): HasMany
     {
         return $this->hasMany(ProjectAccountRole::class, 'account_id');
+    }
+
+    public function trackedCreator(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(TrackedCreator::class, 'account_id');
     }
 
     public function scopeWithPublicCatalogPresence(Builder $query): Builder

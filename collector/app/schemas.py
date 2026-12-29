@@ -112,6 +112,12 @@ class CompatibilityRequest(StrictModel):
     external_id: str = Field(pattern=r"^[0-9]+$")
 
 
+class AccountRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    account_external_id: str = Field(pattern=r"^[0-9]+$")
+
+
 class AccountRepositoriesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -421,6 +427,18 @@ class CommunityProfileResponse(StrictModel):
     has_pull_request_template: bool | None
     has_license: bool | None
     has_readme: bool | None
+    quota: Quota
+
+
+class AccountResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    account_external_id: str
+    login: str
+    account_type: Literal["User", "Organization"] | None
+    html_url: str | None
+    avatar_url: str | None
     quota: Quota
 
 

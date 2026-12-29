@@ -88,7 +88,7 @@ class FilamentOperationsTest extends TestCase
         $this->assertSame(25, app(DomainSchedule::class)->coreBudget());
         $this->assertSame(30, app(DomainSchedule::class)->searchBudget());
         $this->assertSame(15, (int) CollectionDomain::query()->find('metadata')->interval_minutes);
-        $this->assertSame(11, CollectionDomain::query()->where('paused', true)->count());
+        $this->assertSame(count(DomainSchedule::DOMAINS), CollectionDomain::query()->where('paused', true)->count());
 
         $this->project('paused-refresh', '6101');
         $this->fakeCollector();

@@ -151,6 +151,32 @@ class AccountImporter
         });
     }
 
+    /**
+     * @param  array<string, mixed>  $body
+     */
+    public function refreshProfile(GithubAccount $account, array $body, string $acquiredAt): void
+    {
+        $acquired = CarbonImmutable::parse($acquiredAt)->utc();
+        $account->last_profile_check_at = $acquired;
+        $this->upsertAccount([
+            'external_id' => (string) $account->external_id,
+            'login' => (string) $body['login'],
+            'account_type' => $body['account_type'] ?? $account->account_type,
+            'html_url' => $body['html_url'] ?? $account->html_url,
+            'avatar_url' => $body['avatar_url'] ?? $account->avatar_url,
+        ], $acquired);
+        $account->refresh();
+        $account->last_profile_check_at = $acquired;
+        $account->last_profile_success_at = $acquired;
+        $account->save();
+    }
+
+    public function markProfileAttempt(GithubAccount $account, string $acquiredAt): void
+    {
+        $account->last_profile_check_at = CarbonImmutable::parse($acquiredAt)->utc();
+        $account->save();
+    }
+
     public function markContributorAttempt(Project $project, string $acquiredAt, ?string $reason = null): void
     {
         $project->last_contributor_check_at = CarbonImmutable::parse($acquiredAt)->utc();

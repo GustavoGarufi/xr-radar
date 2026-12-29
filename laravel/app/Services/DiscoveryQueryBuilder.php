@@ -6,6 +6,7 @@ use App\Models\DiscoveryPartition;
 use App\Models\DiscoverySetting;
 use App\Models\GithubAccount;
 use App\Models\Topic;
+use App\Models\TrackedCreator;
 use Carbon\CarbonImmutable;
 
 class DiscoveryQueryBuilder
@@ -261,12 +262,35 @@ class DiscoveryQueryBuilder
                 ->orderBy('id')
                 ->get();
 
-        if ($accounts->isEmpty()) {
+        if ($accounts->isEmpty() && $source !== 'creator') {
             return [];
         }
 
-        $offset = ((int) $asOf->utc()->format('z') + (int) $asOf->utc()->format('G')) % $accounts->count();
-        $rotated = $accounts->slice($offset)->concat($accounts->slice(0, $offset))->take($limit);
+        $rotate = function ($rows) use ($asOf, $limit) {
+            if ($rows->isEmpty()) {
+                return $rows;
+            }
+            $offset = ((int) $asOf->utc()->format('z') + (int) $asOf->utc()->format('G')) % $rows->count();
+
+            return $rows->slice($offset)->concat($rows->slice(0, $offset))->take($limit)->values();
+        };
+
+        if ($source === 'creator') {
+            $tracked = TrackedCreator::query()->with('account')->orderBy('id')->get()
+                ->pluck('account')
+                ->filter()
+                ->values();
+            $trackedRotated = $rotate($tracked);
+            $remaining = max(0, $limit - $trackedRotated->count());
+            $owners = $accounts->reject(fn ($account) => $trackedRotated->contains('id', $account->id))->values();
+            $rotated = $trackedRotated->concat($rotate($owners)->take($remaining))->values();
+        } else {
+            $rotated = $rotate($accounts);
+        }
+
+        if ($rotated->isEmpty()) {
+            return [];
+        }
         $units = [];
         foreach ($rotated as $account) {
             $units[] = [

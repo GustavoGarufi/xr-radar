@@ -21,6 +21,7 @@ class DomainSchedule
         'community' => 'community',
         'compatibility' => 'compatibility',
         'contributors' => 'contributors',
+        'accounts' => 'accounts',
         'webxr' => 'webxr',
     ];
 

@@ -6,8 +6,10 @@ use App\Models\AuditEvent;
 use App\Models\Category;
 use App\Models\CollectionDomain;
 use App\Models\DiscoverySetting;
+use App\Models\GithubAccount;
 use App\Models\Project;
 use App\Models\Topic;
+use App\Models\TrackedCreator;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -174,6 +176,55 @@ class AdminService
         });
     }
 
+    public function trackCreator(string $lookup, ?string $note, string $reason, ?User $actor): TrackedCreator
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required.']);
+        }
+        $account = $this->findTrackableAccount($lookup);
+        if (! $account) {
+            throw ValidationException::withMessages(['account_lookup' => 'No stored GitHub account matches that login or ID.']);
+        }
+
+        return DB::transaction(function () use ($account, $note, $reason, $actor) {
+            $existing = TrackedCreator::query()->where('account_id', $account->id)->lockForUpdate()->first();
+            if ($existing) {
+                throw ValidationException::withMessages(['account_lookup' => 'That account is already tracked.']);
+            }
+            $row = TrackedCreator::query()->create([
+                'account_id' => $account->id,
+                'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
+                'created_by' => $actor?->id,
+            ]);
+            $this->audit($actor, 'creator.track', 'tracked_creator', (string) $row->id, null, [
+                'account_id' => $account->id,
+                'login' => $account->login,
+                'external_id' => $account->external_id,
+            ], $reason);
+
+            return $row;
+        });
+    }
+
+    public function untrackCreator(TrackedCreator $tracked, string $reason, ?User $actor): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw ValidationException::withMessages(['reason' => 'A reason is required.']);
+        }
+
+        DB::transaction(function () use ($tracked, $reason, $actor) {
+            $locked = TrackedCreator::query()->whereKey($tracked->id)->lockForUpdate()->firstOrFail();
+            $before = [
+                'account_id' => $locked->account_id,
+                'note' => $locked->note,
+            ];
+            $locked->delete();
+            $this->audit($actor, 'creator.untrack', 'tracked_creator', (string) $tracked->id, $before, null, $reason);
+        });
+    }
+
     public function reverse(AuditEvent $event, string $reason, ?User $actor): void
     {
         $reason = trim($reason);
@@ -214,6 +265,7 @@ class AdminService
             'pull_limit' => (int) ($payload['pull_limit'] ?? config('radar.pull_limit', 8)),
             'community_limit' => (int) ($payload['community_limit'] ?? config('radar.community_limit', 15)),
             'compatibility_limit' => (int) ($payload['compatibility_limit'] ?? config('radar.compatibility_limit', 8)),
+            'account_limit' => (int) ($payload['account_limit'] ?? config('radar.account_limit', 20)),
             'core_budget' => (int) ($payload['core_budget'] ?? config('radar.core_budget', 400)),
             'search_budget' => (int) ($payload['search_budget'] ?? config('radar.search_budget', 400)),
             'enabled' => (bool) ($payload['enabled'] ?? true),
@@ -284,6 +336,9 @@ class AdminService
         }
         if ($normalized['compatibility_limit'] < 1 || $normalized['compatibility_limit'] > 40) {
             throw ValidationException::withMessages(['compatibility_limit' => 'Compatibility limit must be between 1 and 40.']);
+        }
+        if ($normalized['account_limit'] < 1 || $normalized['account_limit'] > 40) {
+            throw ValidationException::withMessages(['account_limit' => 'Account profile limit must be between 1 and 40.']);
         }
         if ($normalized['core_budget'] < 1 || $normalized['core_budget'] > 5000) {
             throw ValidationException::withMessages(['core_budget' => 'Core budget must be between 1 and 5000.']);
@@ -483,6 +538,28 @@ class AdminService
             'hidden_reason' => $project->hidden_reason,
             'visibility' => $project->visibility,
         ];
+    }
+
+    private function findTrackableAccount(string $lookup): ?GithubAccount
+    {
+        $lookup = trim($lookup);
+        if ($lookup === '') {
+            return null;
+        }
+        if (preg_match('/^[0-9]+$/', $lookup)) {
+            $byId = GithubAccount::query()->whereKey((int) $lookup)->first();
+            if ($byId) {
+                return $byId;
+            }
+
+            return GithubAccount::query()->where('provider', 'github')->where('external_id', $lookup)->first();
+        }
+
+        return GithubAccount::query()
+            ->where('provider', 'github')
+            ->whereRaw('lower(login) = ?', [strtolower($lookup)])
+            ->orderBy('id')
+            ->first();
     }
 
     private function audit(?User $actor, string $action, string $targetType, string $targetId, mixed $before, mixed $after, string $reason): void

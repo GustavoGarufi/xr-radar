@@ -32,10 +32,11 @@ The private contract covers these collection operations:
 | `POST /v1/community-profile` | GitHub ID, then current name | Community file share and recommended files |
 | `POST /v1/compatibility` | GitHub ID, then current name | Documented README/manifest facts with source path, URL, excerpt and observed time |
 | `POST /v1/contributors` | GitHub ID, then current name | Identified commit contributors and anonymous remainder |
+| `POST /v1/account` | Account GitHub ID | Current login, type, URL and avatar for that same ID |
 | `POST /v1/account-repositories` | Account GitHub ID, then current login | Public repositories owned by that account |
 | `POST /v1/webxr` | Approved source URL | Publication title and date |
 
-Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `issue_history`, `pulls`, `community`, `compatibility`, `contributors` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `radar:observe-catalog` records daily language and category observations from stored facts. `/api/v1` exposes overview, projects, observations, releases, contributors, issues, pulls, opportunities, health, related projects, compare, compatibility, accounts, participation, account repositories, trending, categories, aggregations, language and category trend series, lookout and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields. Personal library and feed stay in the browser. There is no public API of personal feeds.
+Laravel `radar:collect` accepts `discovery`, `refresh`, `releases`, `languages`, `issues`, `issue_history`, `pulls`, `community`, `compatibility`, `contributors`, `accounts` and `webxr`. `radar:dispatch` starts those jobs when a domain is due. `radar:observe-catalog` records daily language and category observations from stored facts. `/api/v1` exposes overview, projects, observations, releases, contributors, issues, pulls, opportunities, health, related projects, compare, compatibility, accounts, participation, account repositories, trending, categories, aggregations, language and category trend series, lookout, emerging and sources. Project payloads include language breakdowns, collected issue counts, owner account IDs and freshness fields. Personal library and feed stay in the browser. There is no public API of personal feeds.
 
 ## Runtime defaults
 
@@ -60,7 +61,7 @@ Unavailable counts stay `null`. They are never coerced to zero.
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside the 48-hour window. Discovery and `last_observed_at` do not count as refreshes. Never-refreshed projects are reported separately from stale ones in the overview, project pages, Filament and `/api/v1/sources`. Releases, languages, issue counts, contributors, issue history, pull requests, community profiles and compatibility use their own success timestamps.
+Metadata is fresh only after `last_successful_refresh_at` inside the 48-hour window. Discovery and `last_observed_at` do not count as refreshes. Never-refreshed projects are reported separately from stale ones in the overview, project pages, Filament and `/api/v1/sources`. Releases, languages, issue counts, contributors, issue history, pull requests, community profiles, compatibility and account profiles use their own success timestamps.
 
 Collection runs first reserve capacity for repositories missing a domain’s first successful collection, then select remaining due projects by priority tier. Followed projects rank first once follows exist. Emerging, established active, general catalog, and inactive or archived projects follow. Tier shares allocate a run limit. Unused slots spill so the eligible catalog still rotates. Per-run limits and request budgets are operational caps, not a maximum catalog size.
 

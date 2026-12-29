@@ -178,7 +178,7 @@ class ApiParityTest extends TestCase
         $htmlLookout = $this->get('/')->assertOk()->getContent();
         $lookoutSection = strstr($htmlLookout, 'New projects to look out for');
         $this->assertNotFalse($lookoutSection);
-        $lookoutSection = explode('Recent discoveries', $lookoutSection)[0];
+        $lookoutSection = explode('Emerging projects', $lookoutSection)[0];
         $this->assertStringContainsString('demo/alpha', $lookoutSection);
         $this->assertStringContainsString('demo/beta', $lookoutSection);
         $this->assertStringNotContainsString('demo/old-repo', $lookoutSection);

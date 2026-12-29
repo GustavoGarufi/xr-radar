@@ -82,6 +82,34 @@ def test_unavailable_contributors_are_not_zero(client, auth_header, monkeypatch)
     assert body["coverage_reason"] == "unavailable"
 
 
+def test_account_profile_refresh_resolves_by_id(client, auth_header):
+    response = client.post(
+        "/v1/account",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "account_external_id": "92001"},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["account_external_id"] == "92001"
+    assert body["login"] == "garufi-labs"
+    assert body["account_type"] == "Organization"
+
+
+def test_account_profile_rejects_extra_contract_fields(client, auth_header):
+    response = client.post(
+        "/v1/account",
+        headers=auth_header,
+        json={
+            "run_id": RUN,
+            "unit_id": UNIT,
+            "account_external_id": "92001",
+            "login": "garufi-labs",
+        },
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["error"]["code"] == "invalid_request"
+
+
 def test_account_repositories_reject_extra_contract_fields(client, auth_header):
     response = client.post(
         "/v1/account-repositories",

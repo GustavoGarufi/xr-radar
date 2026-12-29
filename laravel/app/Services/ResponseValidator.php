@@ -245,6 +245,19 @@ class ResponseValidator
         return $body;
     }
 
+    public function account(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['account_external_id'] ?? null) !== $expected['account_external_id']) {
+            throw new CollectorException('identity_mismatch', 'Account identity did not match.', false);
+        }
+        if (! is_string($body['login'] ?? null) || $body['login'] === '') {
+            throw new CollectorException('invalid_contract', 'Account login is missing.', false);
+        }
+
+        return $body;
+    }
+
     public function accountRepositories(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);

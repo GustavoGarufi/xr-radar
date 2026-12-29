@@ -59,6 +59,57 @@
         @endforelse
     </section>
 
+    <section class="panel">
+        <div class="panel-head">
+            <div class="surface-head">
+                <h2>Emerging projects</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About emerging projects',
+                    'text' => 'Accepted visible projects first seen or created in the last 90 days, excluding the lookout list above. Lookout stays the separate 90-day star ranking. XR relevance is already required for catalog membership. /api/v1/emerging returns the same lists.',
+                ])
+            </div>
+            <a href="{{ route('emerging') }}">Open emerging</a>
+        </div>
+        <p class="hint">{{ $emerging['lookout_note'] }} {{ $emerging['relevance_note'] }}</p>
+        @include('public.partials.emerging-list', [
+            'projects' => $emerging['projects'],
+            'empty' => 'No emerging catalog projects are outside the current lookout list.',
+        ])
+    </section>
+
+    <div class="grid-2">
+        <section class="panel compact-list-panel">
+            <div class="panel-head">
+                <div class="surface-head">
+                    <h2>New from established XR contributors</h2>
+                    @include('public.partials.info-tip', [
+                        'label' => 'About established-contributor leads',
+                        'text' => 'Recent accepted visible projects owned by accounts with stored commit contributions on at least two publicly visible projects. Empty while contributor coverage is still a sample.',
+                    ])
+                </div>
+            </div>
+            @include('public.partials.emerging-list', [
+                'projects' => $emerging['established_contributors'],
+                'empty' => 'No recent catalog projects from established XR contributors are stored yet.',
+            ])
+        </section>
+        <section class="panel compact-list-panel">
+            <div class="panel-head">
+                <div class="surface-head">
+                    <h2>From operator-tracked creators</h2>
+                    @include('public.partials.info-tip', [
+                        'label' => 'About tracked-creator leads',
+                        'text' => 'Accepted visible projects owned by operator-tracked creators. Browser Follow does not drive this list. Tracking does not import every repository a creator owns.',
+                    ])
+                </div>
+            </div>
+            @include('public.partials.emerging-list', [
+                'projects' => $emerging['tracked_creators'],
+                'empty' => 'No accepted catalog projects from operator-tracked creators are stored yet.',
+            ])
+        </section>
+    </div>
+
     <div class="grid-2">
         <section class="panel compact-list-panel">
             <div class="panel-head">

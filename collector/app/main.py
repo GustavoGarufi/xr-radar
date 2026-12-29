@@ -12,6 +12,8 @@ from app.errors import (
 )
 from app.schemas import (
     HealthResponse,
+    AccountRequest,
+    AccountResponse,
     AccountRepositoriesRequest,
     AccountRepositoriesResponse,
     CommunityProfileRequest,
@@ -188,6 +190,16 @@ def compatibility(
 def contributors(payload: ContributorsRequest, collector: CollectorService = Depends(service)) -> ContributorsResponse:
     try:
         return collector.contributors(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/account", response_model=AccountResponse, dependencies=[Depends(require_token)])
+def account(payload: AccountRequest, collector: CollectorService = Depends(service)) -> AccountResponse:
+    try:
+        return collector.account(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

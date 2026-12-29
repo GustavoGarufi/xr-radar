@@ -12,7 +12,7 @@ The browser talks only to Laravel. Workers call the collector on the Compose net
 
 ## Contract decisions
 
-The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility`, `/v1/contributors`, `/v1/account-repositories` and `/v1/webxr`.
+The checked-in contract originally contained only `GET /health`. Version 1.0.0 now covers the collection operations: `POST /v1/search`, `/v1/repository`, `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility`, `/v1/contributors`, `/v1/account`, `/v1/account-repositories` and `/v1/webxr`.
 
 `scripts/check_contract.py` compares those paths and the request/response schemas with FastAPI's generated OpenAPI. `/v1/languages`, `/v1/releases`, `/v1/issues`, `/v1/issue-list`, `/v1/pulls`, `/v1/community-profile`, `/v1/compatibility` and `/v1/contributors` resolve the repository by GitHub ID. Compatibility reads README and at most one manifest through contents/readme endpoints, stores source path, URL, excerpt and observed time, and treats a missing file as not documented here. `/v1/issues` requires `external_id`. Optional `full_name` is ignored. Repository normalization keeps `owner.id` and `owner.type`. Issue lists drop rows with a `pull_request` key. Pull request lists fetch `merged_by` only for newly merged pull requests and sample reviews.
 
@@ -41,7 +41,7 @@ Trending ranks positive seven-day star gains only. Declines remain visible on th
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue, pull request or release sync stays incomplete and is not treated as complete freshness. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility, contributors and account profiles keep their own success timestamps. A capped issue, pull request or release sync stays incomplete and is not treated as complete freshness. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
 
 ## Collection safeguards
 
@@ -54,7 +54,8 @@ Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshnes
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
 - `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
 - Discovery uses topic, keyword, technology, recent, date-partition, untagged, and curated-list sources. Keep per-run caps. Do not add a catalog-size ceiling.
-- Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery list public repositories for catalog accounts and still require XR relevance. A follow is not catalog membership.
+- Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery list public repositories for catalog accounts and still require XR relevance. A follow is not catalog membership. Operator-tracked creators are a separate list from browser follows and do not import every repository a creator owns.
+- Account profile refresh is its own domain. It looks up stored accounts by GitHub ID and updates login on the same account ID. Original creator stays unknown unless public evidence establishes it.
 - Select due collection work by priority tiers. Prefer repositories missing that domain’s first successful collection, including metadata rows that still lack an owner account ID. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
 - Operators pause collection and change intervals, tiers, per-domain limits, and core/search budgets in Filament. Manual runs still work while a domain is paused.
 

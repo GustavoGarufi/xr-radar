@@ -20,6 +20,8 @@ from app.normalize import (
 from app.pacing import search_pacer
 from app.schemas import (
     Quota,
+    AccountRequest,
+    AccountResponse,
     AccountRepositoriesRequest,
     AccountRepositoriesResponse,
     CommunityProfileRequest,
@@ -703,6 +705,35 @@ class CollectorService:
             incomplete=incomplete,
             has_more=has_more,
             quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
+    def account(self, request: AccountRequest) -> AccountResponse:
+        account_result = self.transport.account(request.account_external_id)
+        payload = account_result.payload if isinstance(account_result.payload, dict) else {}
+        login = payload.get("login")
+        account_id = payload.get("id")
+        if not login or str(account_id) != request.account_external_id:
+            raise CollectorError(
+                "identity_mismatch" if account_id and str(account_id) != request.account_external_id else "upstream_unavailable",
+                "GitHub returned an account that could not be normalized.",
+                status_code=409 if account_id and str(account_id) != request.account_external_id else 502,
+                retryable=False,
+                run_id=str(request.run_id),
+                unit_id=str(request.unit_id),
+            )
+        account_type = payload.get("type") if payload.get("type") in {"User", "Organization"} else None
+        html_url = payload.get("html_url") if isinstance(payload.get("html_url"), str) else None
+        avatar_url = payload.get("avatar_url") if isinstance(payload.get("avatar_url"), str) else None
+        return AccountResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            account_external_id=request.account_external_id,
+            login=str(login),
+            account_type=account_type,
+            html_url=html_url,
+            avatar_url=avatar_url,
+            quota=Quota(resource="core", remaining=account_result.remaining, reset_at=account_result.reset_at),
         )
 
     def account_repositories(self, request: AccountRepositoriesRequest) -> AccountRepositoriesResponse:

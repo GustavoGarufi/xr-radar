@@ -8,6 +8,7 @@ use App\Models\CollectionRun;
 use App\Models\CollectionUnit;
 use App\Models\DiscoveryCandidate;
 use App\Models\DiscoveryPartition;
+use App\Models\GithubAccount;
 use App\Models\Observation;
 use App\Models\Project;
 use Carbon\CarbonImmutable;
@@ -122,6 +123,7 @@ class OperationsReport
                 'community' => $this->settings->communityLimit(),
                 'compatibility' => $this->settings->compatibilityLimit(),
                 'contributors' => $this->settings->contributorLimit(),
+                'accounts' => $this->settings->accountLimit(),
             ],
         ];
     }
@@ -162,6 +164,9 @@ class OperationsReport
         $contributors = Project::query()->forCurrentProvenance()->publiclyVisible()->where(function ($query) use ($freshAfter) {
             $query->whereNull('last_contributor_success_at')->orWhere('last_contributor_success_at', '<', $freshAfter);
         })->count();
+        $accounts = GithubAccount::query()->withPublicCatalogPresence()->where(function ($query) use ($freshAfter) {
+            $query->whereNull('last_profile_success_at')->orWhere('last_profile_success_at', '<', $freshAfter);
+        })->count();
         $discovery = DiscoveryPartition::query()->where('status', 'pending')->count()
             + DiscoveryCandidate::query()->where('status', DiscoveryCandidate::STATUS_PENDING)->count();
 
@@ -176,7 +181,8 @@ class OperationsReport
             'community' => $community,
             'compatibility' => $compatibility,
             'contributors' => $contributors,
-            'total' => $discovery + $metadata + $releases + $languages + $issues + $issueHistory + $pulls + $community + $compatibility + $contributors,
+            'accounts' => $accounts,
+            'total' => $discovery + $metadata + $releases + $languages + $issues + $issueHistory + $pulls + $community + $compatibility + $contributors + $accounts,
         ];
     }
 
@@ -232,6 +238,7 @@ class OperationsReport
                 'community' => $domainCounts('last_community_success_at'),
                 'compatibility' => $domainCounts('last_compatibility_success_at'),
                 'contributors' => $domainCounts('last_contributor_success_at'),
+                'accounts' => $this->accountFreshness($freshAfter),
                 default => ['fresh' => null, 'stale' => null, 'never' => null],
             };
             $rows[$state->domain] = array_merge($counts, [
@@ -245,6 +252,23 @@ class OperationsReport
         }
 
         return $rows;
+    }
+
+    /**
+     * @return array{fresh: int, stale: int, never: int}
+     */
+    private function accountFreshness(CarbonImmutable $freshAfter): array
+    {
+        $base = GithubAccount::query()->withPublicCatalogPresence();
+        $never = (clone $base)->whereNull('last_profile_success_at')->count();
+        $fresh = (clone $base)->whereNotNull('last_profile_success_at')->where('last_profile_success_at', '>=', $freshAfter)->count();
+        $stale = (clone $base)->whereNotNull('last_profile_success_at')->where('last_profile_success_at', '<', $freshAfter)->count();
+
+        return [
+            'fresh' => $fresh,
+            'stale' => $stale,
+            'never' => $never,
+        ];
     }
 
     /**

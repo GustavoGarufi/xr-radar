@@ -53,6 +53,24 @@ class PublicController extends Controller
         ]);
     }
 
+    public function accounts(Request $request): View
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'type' => ['nullable', 'in:user,organization'],
+        ]);
+
+        return view('public.accounts', [
+            'accounts' => $this->catalog->accountDirectory($filters),
+            'filters' => $filters,
+        ]);
+    }
+
+    public function emerging(): View
+    {
+        return view('public.emerging', $this->catalog->emerging());
+    }
+
     public function aggregations(): View
     {
         return view('public.aggregations', [

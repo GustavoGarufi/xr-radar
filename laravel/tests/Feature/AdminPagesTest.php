@@ -46,5 +46,7 @@ class AdminPagesTest extends TestCase
         $this->actingAs($admin)->get('/admin/source-snapshots')->assertOk();
         $this->actingAs($admin)->get('/admin/quota-cooldowns')->assertOk();
         $this->actingAs($admin)->get('/admin/categories')->assertOk();
+        $this->actingAs($admin)->get('/admin/discovery-candidates')->assertOk()->assertSee('Candidates');
+        $this->actingAs($admin)->get('/admin/tracked-creators')->assertOk()->assertSee('Tracked creators');
     }
 }

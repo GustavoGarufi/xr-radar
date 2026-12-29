@@ -79,6 +79,17 @@ def main() -> int:
     directory = fetch("/projects")
     if "Projects" not in directory and "directory" not in directory.lower():
         raise SystemExit("Directory did not render")
+    spider = fetch("/projects?q=spider")
+    if "Directory" not in spider:
+        raise SystemExit("Directory search did not render")
+    accounts = fetch("/accounts")
+    if "Accounts" not in accounts or "Developers and organizations" not in accounts and "No accounts match these filters." not in accounts:
+        raise SystemExit("Account directory did not render")
+    emerging = fetch("/emerging")
+    if "Emerging projects" not in emerging or "operator-tracked creators" not in emerging:
+        raise SystemExit("Emerging page did not render")
+    if "Emerging projects" not in overview:
+        raise SystemExit("Overview is missing emerging sections")
     aggregations = fetch("/aggregations")
     if "Language trends" not in aggregations or "Category trends" not in aggregations:
         raise SystemExit("Aggregations is missing trend series")
@@ -112,6 +123,8 @@ def main() -> int:
                 raise SystemExit("Compare page did not show the visible project")
             if "Documented compatibility" not in compare_html:
                 raise SystemExit("Compare page is missing documented compatibility")
+            if "Community file share" not in compare_html:
+                raise SystemExit("Compare page is missing stored health signals")
             if "Documented compatibility" not in project_html:
                 raise SystemExit("Project page is missing documented compatibility")
             issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
@@ -139,7 +152,7 @@ def main() -> int:
     operations = chrome_dump("/admin/operations")
     if "Sign in" not in operations and "Login" not in operations and "email" not in operations.lower():
         raise SystemExit("Admin operations did not stay behind login")
-    print("Browser smoke checks passed for overview, directory, related, compare, library, feed, aggregations, project tabs, account, admin login and admin operations.")
+    print("Browser smoke checks passed for overview, directory, accounts, emerging, related, compare, library, feed, aggregations, project tabs, account, admin login and admin operations.")
     return 0
 
 

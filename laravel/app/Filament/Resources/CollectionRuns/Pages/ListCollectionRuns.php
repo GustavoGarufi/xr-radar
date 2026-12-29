@@ -31,6 +31,7 @@ class ListCollectionRuns extends ListRecords
                             'community' => 'Community profile',
                             'compatibility' => 'Compatibility',
                             'contributors' => 'Contributors',
+                            'accounts' => 'Account profiles',
                             'webxr' => 'WebXR',
                         ])
                         ->required(),
@@ -48,6 +49,7 @@ class ListCollectionRuns extends ListRecords
                         'community' => $collection->startCommunity(trigger: 'manual'),
                         'compatibility' => $collection->startCompatibility(trigger: 'manual'),
                         'contributors' => $collection->startContributors(trigger: 'manual'),
+                        'accounts' => $collection->startAccounts(trigger: 'manual'),
                         'webxr' => $collection->startWebxr(trigger: 'manual'),
                         default => null,
                     };

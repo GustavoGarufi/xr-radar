@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, project pages, Aggregations, Compare, Library, and Feed. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, Accounts, Emerging, project pages, Aggregations, Compare, Library, and Feed. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
@@ -28,6 +28,7 @@
                 <ul>
                     <li>Catalog metrics count visible projects, discoveries in the last 7 days, projects pushed in the last 30 days, and recent releases.</li>
                     <li>New projects to look out for lists the top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push.</li>
+                    <li>Emerging projects lists accepted visible projects first seen or created in the last 90 days that are not already on lookout. Separate sections list recent projects from established XR contributors and from operator-tracked creators. Those lists can be empty while coverage is still a sample. <a href="{{ route('emerging') }}">Open Emerging</a> for the same lists.</li>
                     <li>Recent discoveries are the newest projects added to this catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.</li>
                     <li>Seven-day star change ranks positive gains only. Declines stay on the project page. A ranking needs two observations seven UTC days apart, with the latest sample at most 48 hours old. If history is too short, the list stays empty instead of inventing a trend.</li>
                     <li>Categories count a project once in each matching category and once in the overall total. Open a category to filter Directory.</li>
@@ -65,8 +66,9 @@
                 </ul>
             </li>
             <li>
-                Open an account page from a project owner or contributor link.
+                <a href="{{ route('accounts') }}">Use Accounts</a> to find a developer or organization, or open an account page from a project owner or contributor link.
                 <ul>
+                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. Filter to users or organizations.</li>
                     <li>The account page lists publicly visible owned repositories, stored commit contributions, and participation counters from stored roles. Missing coverage stays blank. These are not a quality ranking.</li>
                     <li>A renamed login keeps the same account ID. The same owner on two catalog repositories is one account.</li>
                     <li>The repository graph is a table of owned repositories and commit contributions. Shared owners and commit contributors stay labeled separately. It is not a follower graph.</li>
@@ -102,6 +104,7 @@
                     <li>Enter up to four catalog project IDs. Comparison uses stored facts only and makes no GitHub request.</li>
                     <li>Missing metrics stay blank. Hidden, private, unrecognized-license, and unknown IDs are refused.</li>
                     <li>Documented compatibility appears beside the other stored facts. Each fact cites a source path. Absence means not documented here, not incompatible.</li>
+                    <li>Stored health signals appear as separate rows: community file share, responsiveness, median close time, median open issue age, and coverage. Missing values stay blank. These signals are not a quality score.</li>
                 </ul>
             </li>
         </ol>
@@ -110,7 +113,7 @@
     <section class="panel">
         <h2>How to read the numbers</h2>
         <ul class="get-started-notes">
-            <li>The catalog is the observed set of accepted public XR repositories, not a complete XR census. Remaining discovery gaps include GitHub’s 1,000-result search cap and repositories that never matched a configured query. Creator and contributor discovery still require XR relevance evidence. A follow or a prior contribution is a lead, not automatic catalog membership.</li>
+            <li>The catalog is the observed set of accepted public XR repositories, not a complete XR census. Remaining discovery gaps include GitHub’s 1,000-result search cap and repositories that never matched a configured query. Creator and contributor discovery still require XR relevance evidence. A follow, an operator track, or a prior contribution is a lead, not automatic catalog membership. Tracking a creator does not import every repository they own.</li>
             <li>Contributor statistics can be a few hours old. Anonymous authors stay separate from identified accounts. Missing contributor lists stay empty with a coverage reason.</li>
             <li>Missing values stay blank, show as a dash, or appear as a gap. They are not filled in as zero.</li>
             <li>Metadata is fresh only after a successful repository refresh inside the {{ config('radar.freshness_hours') }}-hour window. Discovery observations do not count as refreshes. Never refreshed is reported separately from stale.</li>

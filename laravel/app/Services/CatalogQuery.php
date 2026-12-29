@@ -15,6 +15,7 @@ use App\Models\ProjectLanguage;
 use App\Models\Release;
 use App\Models\SourceSnapshot;
 use App\Models\Topic;
+use App\Models\TrackedCreator;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,6 +46,7 @@ class CatalogQuery
             'recent_releases' => $recentReleases,
             'recent_discovery_list' => (clone $visible)->orderByDesc('first_seen_at')->limit(8)->get(),
             'lookout' => $this->lookoutProjects(),
+            'emerging' => $this->emerging(),
             'trending' => $this->trending(),
             'categories' => $this->categoryBreakdown(),
             'history' => $this->discoveryHistory(30),
@@ -169,6 +171,122 @@ class CatalogQuery
             ->orderByDesc('github_created_at')
             ->limit(5)
             ->get();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function emerging(): array
+    {
+        $lookoutIds = $this->lookoutProjects()->pluck('id')->all();
+        $since = radar_now()->subDays(90);
+        $establishedIds = $this->establishedContributorIds();
+        $trackedIds = TrackedCreator::query()->pluck('account_id')->all();
+
+        $emergingProjects = $this->visible()
+            ->with(['ownerAccount', 'creatorAccount'])
+            ->whereNotIn('id', $lookoutIds ?: [0])
+            ->where(function (Builder $query) use ($since) {
+                $query->where('first_seen_at', '>=', $since)
+                    ->orWhere('github_created_at', '>=', $since);
+            })
+            ->orderByDesc('first_seen_at')
+            ->orderByDesc('github_created_at')
+            ->limit(8)
+            ->get();
+
+        $contributorProjects = $this->visible()
+            ->with(['ownerAccount', 'creatorAccount'])
+            ->whereIn('owner_account_id', $establishedIds ?: [0])
+            ->whereNotIn('id', $lookoutIds ?: [0])
+            ->where(function (Builder $query) use ($since) {
+                $query->where('first_seen_at', '>=', $since)
+                    ->orWhere('github_created_at', '>=', $since);
+            })
+            ->orderByDesc('first_seen_at')
+            ->limit(8)
+            ->get();
+
+        $trackedProjects = $this->visible()
+            ->with(['ownerAccount', 'creatorAccount'])
+            ->whereIn('owner_account_id', $trackedIds ?: [0])
+            ->whereNotIn('id', $lookoutIds ?: [0])
+            ->orderByDesc('first_seen_at')
+            ->limit(8)
+            ->get();
+
+        return [
+            'projects' => $emergingProjects,
+            'established_contributors' => $contributorProjects,
+            'tracked_creators' => $trackedProjects,
+            'lookout_note' => 'Lookout remains the separate 90-day star-ranked list. Emerging lists stay distinct from that ranking.',
+            'relevance_note' => 'These lists use accepted catalog projects only. XR relevance is required before a repository enters the catalog. A followed or tracked creator is a lead, not automatic catalog membership.',
+            'sample_note' => 'Contributor and tracked-creator lists can be empty while coverage is still a sample.',
+        ];
+    }
+
+    public function accountDirectory(array $filters): LengthAwarePaginator
+    {
+        $query = GithubAccount::query()->withPublicCatalogPresence();
+        if (! empty($filters['q'])) {
+            $term = '%'.$filters['q'].'%';
+            $query->where(function (Builder $inner) use ($term) {
+                $inner->whereLike('login', $term)
+                    ->orWhereLike('account_type', $term)
+                    ->orWhereHas('ownedProjects', function (Builder $project) use ($term) {
+                        $project->publiclyVisible()->where(function (Builder $owned) use ($term) {
+                            $owned->whereLike('full_name', $term)
+                                ->orWhereLike('name', $term);
+                        });
+                    });
+            });
+        }
+        if (($filters['type'] ?? null) === 'user') {
+            $query->where('account_type', 'User');
+        }
+        if (($filters['type'] ?? null) === 'organization') {
+            $query->where('account_type', 'Organization');
+        }
+
+        return $query->orderBy('login')->orderBy('id')->paginate(min(100, (int) ($filters['per_page'] ?? 20)))->withQueryString();
+    }
+
+    /**
+     * @return list<int>
+     */
+    public function establishedContributorIds(): array
+    {
+        $visibleIds = $this->visible()->pluck('id');
+        if ($visibleIds->isEmpty()) {
+            return [];
+        }
+
+        $latest = RepositoryContributor::query()
+            ->selectRaw('project_id, max(observed_on) as latest_on')
+            ->whereIn('project_id', $visibleIds)
+            ->groupBy('project_id')
+            ->pluck('latest_on', 'project_id');
+
+        $counts = [];
+        $rows = RepositoryContributor::query()
+            ->whereIn('project_id', $visibleIds)
+            ->get(['account_id', 'project_id', 'observed_on']);
+        foreach ($rows as $row) {
+            $latestDay = $latest[$row->project_id] ?? null;
+            if (! $latestDay || $row->observed_on->toDateString() !== CarbonImmutable::parse($latestDay)->toDateString()) {
+                continue;
+            }
+            $counts[$row->account_id][$row->project_id] = true;
+        }
+
+        $ids = [];
+        foreach ($counts as $accountId => $projects) {
+            if (count($projects) >= 2) {
+                $ids[] = (int) $accountId;
+            }
+        }
+
+        return $ids;
     }
 
     public function project(int $id): Project

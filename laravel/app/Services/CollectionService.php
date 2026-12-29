@@ -8,6 +8,7 @@ use App\Models\CollectionRun;
 use App\Models\CollectionUnit;
 use App\Models\DiscoveryPartition;
 use App\Models\DiscoverySetting;
+use App\Models\GithubAccount;
 use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
@@ -415,6 +416,41 @@ class CollectionService
         });
     }
 
+    public function startAccounts(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $limit = app(CollectionSettings::class)->accountLimit();
+        $occurrence = $this->occurrenceKey('accounts', $trigger);
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('accounts');
+            $run = $this->createRun('accounts', $trigger, $occurrence, $asOf, null);
+
+            $accounts = GithubAccount::query()
+                ->withPublicCatalogPresence()
+                ->orderByRaw('last_profile_success_at is null desc')
+                ->orderBy('last_profile_check_at')
+                ->orderBy('id')
+                ->limit($limit)
+                ->get();
+
+            foreach ($accounts as $account) {
+                $this->addUnit($run, 'account', $account->external_id, [
+                    'account_external_id' => $account->external_id,
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
     public function startWebxr(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
@@ -542,6 +578,7 @@ class CollectionService
                 'community-profile' => $this->handleCommunity($unit, $payload, $token),
                 'compatibility' => $this->handleCompatibility($unit, $payload, $token),
                 'contributors' => $this->handleContributors($unit, $payload, $token),
+                'account' => $this->handleAccount($unit, $payload, $token),
                 'account-repositories' => $this->handleAccountRepositories($unit, $payload, $token),
                 'webxr' => $this->handleWebxr($unit, $payload, $token),
                 default => throw new CollectorException('invalid_contract', 'Unknown operation.', false),
@@ -1216,6 +1253,44 @@ class CollectionService
         });
     }
 
+    private function handleAccount(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $body = $this->validator->account($this->collector->post('/v1/account', [
+            'run_id' => $payload['run_id'],
+            'unit_id' => $payload['unit_id'],
+            'account_external_id' => $payload['account_external_id'],
+        ]), $payload);
+        DB::transaction(function () use ($unit, $payload, $token, $body) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $account = GithubAccount::query()
+                ->where('provider', 'github')
+                ->where('external_id', $payload['account_external_id'])
+                ->lockForUpdate()
+                ->first();
+            if (! $account) {
+                $fresh->fill([
+                    'status' => 'failed',
+                    'error_code' => 'not_found',
+                    'error_message' => 'Account row was missing.',
+                    'finished_at' => CarbonImmutable::now('UTC'),
+                ])->save();
+
+                return;
+            }
+            $this->accounts->refreshProfile($account, $body, $fresh->run->as_of->toIso8601String());
+            $fresh->fill([
+                'status' => 'succeeded',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->save();
+        });
+    }
+
     private function handleAccountRepositories(CollectionUnit $unit, array $payload, string $token): void
     {
         $body = $this->validator->accountRepositories($this->collector->post('/v1/account-repositories', [
@@ -1349,6 +1424,16 @@ class CollectionService
             'available_at' => $available,
             'finished_at' => $retry ? null : CarbonImmutable::now('UTC'),
         ])->save();
+
+        if ($fresh->operation === 'account') {
+            $account = GithubAccount::query()
+                ->where('provider', 'github')
+                ->where('external_id', (string) ($fresh->payload['account_external_id'] ?? $fresh->target))
+                ->first();
+            if ($account) {
+                $this->accounts->markProfileAttempt($account, radar_now()->toIso8601String());
+            }
+        }
 
         $run = $fresh->run;
         $run->partial_coverage = true;
@@ -1615,6 +1700,7 @@ class CollectionService
             'releases' => ['core' => 1 + max(1, (int) config('radar.release_max_pages', 2)), 'search' => 0],
             'languages' => ['core' => 2, 'search' => 0],
             'contributors' => ['core' => 3, 'search' => 0],
+            'account' => ['core' => 1, 'search' => 0],
             'account-repositories' => ['core' => 2, 'search' => 0],
             'issues' => ['core' => 1, 'search' => 2],
             'issue-list' => ['core' => 3, 'search' => 0],

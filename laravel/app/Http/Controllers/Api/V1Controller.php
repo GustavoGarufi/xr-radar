@@ -224,6 +224,41 @@ class V1Controller extends Controller
         ]);
     }
 
+    public function accounts(Request $request): JsonResponse
+    {
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'type' => ['nullable', 'in:user,organization'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+        $page = $this->catalog->accountDirectory($filters);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (GithubAccount $account) => $this->accountPayload($account))->values(),
+            'meta' => [
+                'page' => $page->currentPage(),
+                'per_page' => $page->perPage(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
+    public function emerging(): JsonResponse
+    {
+        $view = $this->catalog->emerging();
+
+        return response()->json([
+            'data' => [
+                'projects' => $view['projects']->map(fn ($project) => $this->projectPayload($project))->values(),
+                'established_contributors' => $view['established_contributors']->map(fn ($project) => $this->projectPayload($project))->values(),
+                'tracked_creators' => $view['tracked_creators']->map(fn ($project) => $this->projectPayload($project))->values(),
+            ],
+            'lookout_note' => $view['lookout_note'],
+            'relevance_note' => $view['relevance_note'],
+            'sample_note' => $view['sample_note'],
+        ]);
+    }
+
     public function account(int $id): JsonResponse
     {
         $profile = $this->catalog->accountProfile($this->catalog->account($id));
