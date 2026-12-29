@@ -74,7 +74,7 @@
         <h2>Project metrics</h2>
         @include('public.partials.info-tip', [
             'label' => 'About project metrics',
-            'text' => 'Stars, forks, and license come from stored GitHub observations. Collected open issues exclude pull requests. Open bugs are open issues labeled bug. GitHub’s repository open-issue count includes pull requests and is stored separately. Difficulty is a labeled hint from open issues, stars, and recent pushes. It is not a quality score. Missing counts stay blank. /api/v1/projects/{id} returns the same collected issue counts.',
+            'text' => 'Stars, forks, and license come from stored GitHub observations. Collected open issues exclude pull requests. Open bugs are open issues labeled bug. Counts come from GitHub search and stay blank until collected. GitHub’s repository metadata count includes pull requests and is not this figure. Difficulty is a labeled hint from open issues, stars, and recent pushes. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. '.$difficulty['detail'].' '.$contribution['forks']['history_note'].' It is not a quality score. Missing counts stay blank. /api/v1/projects/{id} returns the same collected issue counts.',
         ])
     </div>
     <section class="metrics metrics-compact">
@@ -97,7 +97,6 @@
             <div class="metric"><span>Fork-to-star</span><strong>{{ $contribution['forks']['fork_to_star'] ?? '—' }}</strong></div>
             <div class="metric"><span>Observed new forks, 30 days</span><strong>{{ $contribution['forks']['observed_new_forks']['count'] ?? 'Unknown' }}</strong></div>
         </section>
-        <p class="hint">Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. GitHub’s repository metadata count includes pull requests and is not this figure. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }} {{ $contribution['forks']['history_note'] }}</p>
     </details>
 
     @if($overview)
@@ -292,7 +291,6 @@
                 'text' => 'This thin maintainer view lists the repository owner and stored commit contributors only. GitHub contributor statistics can be a few hours old. Anonymous authors stay in a separate remainder and are not invented as accounts. Empty or unavailable lists stay empty with a coverage reason. They are not shown as zero. Commit counts are participation signals, not a quality score. Hidden, private, and unrecognized-license projects stay unpublished. /api/v1/projects/{id}/contributors returns the same stored list.',
             ])
         </div>
-        <p class="hint">{{ $contributorView['cache_delay'] }} Anonymous remainder is counted separately. These are commit contributions, not a quality score.</p>
         <dl class="facts">
             <div><dt>Owner</dt><dd>
                 @if($contributorView['owner'])
@@ -360,14 +358,12 @@
             <h2>Contribution opportunities</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About project contribution opportunities',
-                'text' => 'Beginner-friendly and help-wanted lists use stored GitHub label variations. Guidelines appear when a community snapshot reported a contributing file. Issue closure time is the stored time from issue creation to close. Maintainer response time is a different metric and stays unknown unless a stored maintainer reply exists.',
+                'text' => 'Beginner-friendly and help-wanted lists use stored GitHub label variations. Opportunity labels are derived from stored GitHub labels, including common variations. Guidelines appear when a community snapshot reported a contributing file. Issue closure time is the stored time from issue creation to close. Maintainer response time is a different metric and stays unknown unless a stored maintainer reply exists.',
             ])
         </div>
         <p>Issue closure time: {{ $contribution['responsiveness']['label'] }}. Maintainer response time: Unknown.</p>
-        @if($project->issueHistoryNeverCollected() && $contribution['opportunities']->isEmpty())
+        @if($project->issueHistoryNeverCollected())
             <p class="status-compact">Issue history has not been collected yet.</p>
-        @else
-            <p class="hint">{{ $contribution['coverage_note'] }}</p>
         @endif
         @if($contribution['guidelines']['available'])
             <p>Contribution guidelines: <a href="{{ $contribution['guidelines']['url'] }}" rel="noreferrer">CONTRIBUTING.md on GitHub</a></p>
@@ -417,7 +413,7 @@
             <h2>Fork relationships</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About fork relationships',
-                'text' => 'Lineage edges connect this repository to stored public forks. Developer participation stays on the account graph. A fork is not treated as actively developed merely because it was synchronized with upstream. Traversal stays on the bounded stored list.',
+                'text' => 'Lineage edges connect this repository to stored public forks. Developer participation stays on the account graph. A fork is not treated as actively developed merely because it was synchronized with upstream. Traversal stays on the bounded stored list. Dashed teal edges are repository lineage. Solid brown edges are developer participation. Circles distinguish repositories from fork owners.',
             ])
         </div>
         @if(($contribution['fork_rows']['status'] ?? '') === 'unknown')
@@ -463,7 +459,6 @@
                     <text x="{{ $x + 12 }}" y="{{ $y + 4 }}" font-size="11">{{ \Illuminate\Support\Str::limit($node['label'], 18) }}</text>
                 @endforeach
             </svg>
-            <p class="hint">Dashed teal edges are repository lineage. Solid brown edges are developer participation. Circles distinguish repositories from fork owners.</p>
             @if(($forkGraph['stored'] ?? 0) > ($forkGraph['shown'] ?? 0) && empty($forkGraph['expanded']))
                 <p><a href="{{ route('project', ['id' => $project->id, 'forks' => 'expanded']) }}#forks">Show more stored forks</a></p>
             @elseif(! empty($forkGraph['expanded']))

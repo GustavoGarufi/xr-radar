@@ -43,6 +43,9 @@ class UiRefinementTest extends TestCase
         $this->assertStringNotContainsString('<iframe', $html);
         $this->assertStringContainsString('Maintainer response time: Unknown', $html);
         $this->assertStringContainsString('Issue closure time:', $html);
+        $this->assertStringContainsString('Collected open issues exclude pull requests.', $html);
+        $this->assertStringNotContainsString('<p class="hint">Collected open issues exclude pull requests.', $html);
+        $this->assertStringNotContainsString('Opportunity labels are derived from stored GitHub labels, including common variations.</p>', $html);
     }
 
     public function test_missing_language_collection_is_not_treated_as_unchanged(): void
@@ -150,6 +153,36 @@ class UiRefinementTest extends TestCase
         $this->assertStringContainsString('Developer network', $html);
         $this->assertDoesNotMatchRegularExpression('/<p class="lede">[^<]*durable ID/', $html);
         $this->assertStringContainsString('Durable ID', $html);
+    }
+
+    public function test_directories_expose_optional_column_controls(): void
+    {
+        $this->project('column-engine', '94007');
+        GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '94008',
+            'login' => 'column-dev',
+            'account_type' => 'User',
+            'html_url' => 'https://github.com/column-dev',
+        ]);
+
+        $projects = $this->get('/projects')->assertOk()->getContent();
+        $this->assertStringContainsString('data-column-selector="projects"', $projects);
+        $this->assertStringContainsString('Optional columns', $projects);
+        $this->assertStringContainsString('data-project-directory', $projects);
+        $this->assertStringContainsString('data-optional-col="freshness"', $projects);
+
+        $accounts = $this->get('/accounts')->assertOk()->getContent();
+        $this->assertStringContainsString('data-column-selector="accounts"', $accounts);
+        $this->assertStringContainsString('Optional columns', $accounts);
+        $this->assertStringContainsString('data-column-toggle="coverage"', $accounts);
+        $detailsStart = strpos($accounts, '<details class="advanced-filters"');
+        $detailsEnd = strpos($accounts, '</details>', $detailsStart === false ? 0 : $detailsStart);
+        $selector = strpos($accounts, 'data-column-selector="accounts"');
+        $this->assertNotFalse($detailsStart);
+        $this->assertNotFalse($detailsEnd);
+        $this->assertNotFalse($selector);
+        $this->assertGreaterThan($detailsEnd, $selector);
     }
 
     public function test_filter_pages_do_not_call_github(): void

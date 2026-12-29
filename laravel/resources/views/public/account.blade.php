@@ -124,10 +124,9 @@
             <h2>Commit contributions</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About commit contributions',
-                'text' => 'This list shows stored commit counts on publicly visible catalog projects. Total observed commits and the number of projects contributed to are different figures. GitHub contributor statistics can be a few hours old. Counts are participation signals, not a quality score. /api/v1/accounts/{id} returns the same visible projects.',
+                'text' => ($maintainers_note ?? 'This view lists repository ownership and commit contributions only. It is not a quality score.').' This list shows stored commit counts on publicly visible catalog projects. Total observed commits and the number of projects contributed to are different figures. GitHub contributor statistics can be a few hours old. Counts are participation signals, not a quality score. /api/v1/accounts/{id} returns the same visible projects.',
             ])
         </div>
-        <p class="hint">{{ $maintainers_note }} GitHub contributor statistics can be a few hours old.</p>
         <div class="table-wrap bounded-scroll">
         <table class="sortable-table" data-bounded-table>
             <caption>Latest stored commit contributions</caption>
@@ -166,7 +165,6 @@
                 'text' => 'This table lists publicly visible owned repositories and stored commit contributions. Shared owners and commit contributors stay labeled separately. Hidden, private, and unrecognized-license projects never appear. It is not a follower graph. /api/v1/accounts/{id}/repositories returns the same rows.',
             ])
         </div>
-        <p class="hint">{{ $repositoryGraph['sample_note'] }}</p>
         <div class="table-wrap bounded-scroll">
         <table class="sortable-table" data-bounded-table>
             <caption>Owned repositories and commit contributions</caption>
@@ -226,10 +224,12 @@
             <h2>Developer network</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About the developer network',
-                'text' => 'The graph places this account at the center and draws stored neighbors from shared repository contributions, relative commit participation, shared issue and pull request activity, review interactions, and common XR topics. Default view shows up to six strongest direct connections and up to six second-degree connections chosen from stored evidence. Weights are normalized so large repositories, automated accounts, and overall popularity do not dominate. These are observed ecosystem relationships, not friendships or confirmed collaboration. Rendering uses stored catalog data only.',
+                'text' => 'The graph places this account at the center and draws stored neighbors from shared repository contributions, relative commit participation, shared issue and pull request activity, review interactions, and common XR topics. Default view shows up to six strongest direct connections and up to six second-degree connections chosen from stored evidence. Weights are normalized so large repositories, automated accounts, and overall popularity do not dominate. These are observed ecosystem relationships, not friendships or confirmed collaboration. Rendering uses stored catalog data only. Hover or select an edge to see relationship types, scoring breakdown, shared repositories, contribution counts, issue, pull request, and review interactions, and coverage limitations.',
             ])
         </div>
-        <p class="hint">{{ $relationshipGraph['note'] }}</p>
+        @if(($relationshipGraph['shown'] ?? 0) === 0)
+            <p class="status-compact">{{ $relationshipGraph['note'] }}</p>
+        @endif
         <div class="network-modes" role="tablist" aria-label="Graph viewing modes">
             <button type="button" role="tab" data-network-mode="projects" aria-selected="true">Projects</button>
             <button type="button" role="tab" data-network-mode="network" aria-selected="false">Network</button>
@@ -318,7 +318,7 @@
                 </p>
             </aside>
         </div>
-        <p class="hint" data-relationship-evidence>Hover or select an edge to see relationship types, scoring breakdown, shared repositories, contribution counts, issue, pull request, and review interactions, and coverage limitations.</p>
+        <p class="visually-hidden" data-relationship-evidence></p>
         <div class="network-evidence" data-network-evidence hidden></div>
         <details class="network-table">
             <summary>View all connections</summary>

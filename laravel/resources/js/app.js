@@ -1349,6 +1349,22 @@ document.querySelector('[data-readme-open]')?.addEventListener('click', async ()
     if (! readmeDrawer || ! button) {
         return;
     }
+    const placeReadmeDrawer = () => {
+        const header = document.querySelector('.site-header');
+        const sectionNav = document.querySelector('[data-section-nav]');
+        if (header && sectionNav) {
+            const headerBottom = header.getBoundingClientRect().bottom;
+            const navTop = sectionNav.getBoundingClientRect().top;
+            if (navTop > headerBottom + 1) {
+                window.scrollBy(0, navTop - headerBottom);
+            }
+        }
+        const headerBottom = header?.getBoundingClientRect().bottom || 64;
+        const sectionBottom = sectionNav?.getBoundingClientRect().bottom || headerBottom;
+        const top = Math.ceil(Math.max(headerBottom, sectionBottom) + 8);
+        readmeDrawer.style.setProperty('--readme-top', `${Math.max(top, 8)}px`);
+    };
+    placeReadmeDrawer();
     readmeDrawer.showModal();
     if (status) {
         status.textContent = 'Loading README preview…';
@@ -1374,4 +1390,15 @@ document.querySelector('[data-readme-open]')?.addEventListener('click', async ()
             status.textContent = 'The README preview could not be loaded.';
         }
     }
+});
+window.addEventListener('resize', () => {
+    if (! readmeDrawer?.open) {
+        return;
+    }
+    const header = document.querySelector('.site-header');
+    const sectionNav = document.querySelector('[data-section-nav]');
+    const headerBottom = header?.getBoundingClientRect().bottom || 64;
+    const sectionBottom = sectionNav?.getBoundingClientRect().bottom || headerBottom;
+    const top = Math.ceil(Math.max(headerBottom, sectionBottom) + 8);
+    readmeDrawer.style.setProperty('--readme-top', `${Math.max(top, 8)}px`);
 });

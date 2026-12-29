@@ -337,17 +337,45 @@ td.tabular, th[data-sort-type="number"] { text-align: right; }
 .snapshot-removed { color: var(--share-down); }
 .snapshot-changed { color: var(--stale); }
 .readme-drawer {
-    width: min(42rem, calc(100% - 2rem));
-    max-height: 80vh;
+    position: fixed;
+    inset: auto;
+    top: var(--readme-top, calc(var(--section-offset) + 0.75rem));
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    width: min(42rem, calc(100% - 1.5rem));
+    max-height: calc(100dvh - var(--readme-top, 8rem) - 1rem);
+    overflow: auto;
     border: 1px solid var(--line);
     border-radius: 16px;
     background: var(--card);
     color: var(--ink);
     padding: var(--space-4);
 }
-.readme-drawer-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
-.readme-body { overflow: auto; max-height: 55vh; }
+.readme-drawer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--card);
+    padding-bottom: var(--space-2);
+}
+.readme-drawer-bar button {
+    flex: 0 0 auto;
+    min-height: 2.5rem;
+    min-width: 4.5rem;
+}
+.readme-body { overflow: auto; max-height: min(55vh, calc(100dvh - var(--readme-top, 8rem) - 8rem)); }
 .readme-body img { max-width: 100%; height: auto; }
+.project-directory [data-optional-col] { display: none; }
+.project-directory.show-description [data-optional-col="description"],
+.project-directory.show-issues [data-optional-col="issues"],
+.project-directory.show-bugs [data-optional-col="bugs"],
+.project-directory.show-freshness [data-optional-col="freshness"],
+.project-directory.show-created [data-optional-col="created"] { display: table-cell; }
 .visually-hidden {
     position: absolute;
     width: 1px;

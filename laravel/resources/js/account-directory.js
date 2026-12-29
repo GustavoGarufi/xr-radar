@@ -1,42 +1,57 @@
-const optionalColumns = ['owned', 'issues', 'bugs', 'closed', 'pulls', 'reviews', 'kind', 'coverage'];
+const accountOptionalColumns = ['owned', 'issues', 'bugs', 'closed', 'pulls', 'reviews', 'kind', 'coverage'];
+const projectOptionalColumns = ['description', 'issues', 'bugs', 'freshness', 'created'];
 
-const storedColumns = () => {
+const storedColumns = (storageKey, optionalColumns) => {
     try {
-        const parsed = JSON.parse(localStorage.getItem('xr-radar-account-columns') || '[]');
+        const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
         return Array.isArray(parsed) ? parsed.filter((column) => optionalColumns.includes(column)) : [];
     } catch (error) {
         return [];
     }
 };
 
-const writeColumns = (columns) => {
+const writeColumns = (storageKey, columns) => {
     try {
-        localStorage.setItem('xr-radar-account-columns', JSON.stringify(columns));
+        localStorage.setItem(storageKey, JSON.stringify(columns));
     } catch (error) {
         // Column preference is best-effort if storage is blocked.
     }
 };
 
-export function mountAccountDirectory() {
-    const table = document.querySelector('[data-account-directory]');
-    const selector = document.querySelector('[data-column-selector]');
-    if (table && selector) {
-        const apply = (columns) => {
-            optionalColumns.forEach((column) => {
-                table.classList.toggle(`show-${column}`, columns.includes(column));
-            });
-            selector.querySelectorAll('[data-column-toggle]').forEach((input) => {
-                input.checked = columns.includes(input.getAttribute('data-column-toggle'));
-            });
-        };
-        apply(storedColumns());
-        selector.addEventListener('change', () => {
-            const columns = [...selector.querySelectorAll('[data-column-toggle]:checked')]
-                .map((input) => input.getAttribute('data-column-toggle'));
-            writeColumns(columns);
-            apply(columns);
-        });
+const mountColumnSelector = (table, selector, optionalColumns, storageKey) => {
+    if (! table || ! selector) {
+        return;
     }
+    const apply = (columns) => {
+        optionalColumns.forEach((column) => {
+            table.classList.toggle(`show-${column}`, columns.includes(column));
+        });
+        selector.querySelectorAll('[data-column-toggle]').forEach((input) => {
+            input.checked = columns.includes(input.getAttribute('data-column-toggle'));
+        });
+    };
+    apply(storedColumns(storageKey, optionalColumns));
+    selector.addEventListener('change', () => {
+        const columns = [...selector.querySelectorAll('[data-column-toggle]:checked')]
+            .map((input) => input.getAttribute('data-column-toggle'));
+        writeColumns(storageKey, columns);
+        apply(columns);
+    });
+};
+
+export function mountAccountDirectory() {
+    mountColumnSelector(
+        document.querySelector('[data-account-directory]'),
+        document.querySelector('[data-column-selector="accounts"]') || document.querySelector('[data-column-selector]'),
+        accountOptionalColumns,
+        'xr-radar-account-columns',
+    );
+    mountColumnSelector(
+        document.querySelector('[data-project-directory]'),
+        document.querySelector('[data-column-selector="projects"]'),
+        projectOptionalColumns,
+        'xr-radar-project-columns',
+    );
 
     document.querySelectorAll('[data-tag-more]').forEach((button) => {
         button.addEventListener('click', () => {

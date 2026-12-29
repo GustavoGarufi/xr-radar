@@ -74,7 +74,7 @@
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About account filters',
-            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to ordinary accounts whose identity is personal or still unknown. Kind separates personal accounts, organizations, bots, AI agents, and unknown identities. GitHub User is stored separately and is not proof of a human identity. Participation tags are clickable filters and can be combined. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automated accounts are not ranked as personal developers.',
+            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to ordinary accounts whose identity is personal or still unknown. Kind separates personal accounts, organizations, bots, AI agents, and unknown identities. GitHub User is stored separately and is not proof of a human identity. Organizations, bots, and AI agents stay available through filters. Default order uses stored participation. Filters stay in the URL. Participation tags are clickable filters and can be combined. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automated accounts are not ranked as personal developers. Optional columns keep owned projects, issue and pull request counts, account kind, and coverage reachable.',
         ])
     </div>
     <form class="filters account-filters" method="get" action="{{ route('accounts') }}">
@@ -136,22 +136,22 @@
             </label>
             <button type="submit">Apply advanced filters</button>
         </form>
-        <div class="column-selector" data-column-selector>
-            <p class="hint">Optional columns</p>
-            @foreach([
-                'owned' => 'Projects owned',
-                'issues' => 'Issues reported',
-                'bugs' => 'Bugs reported',
-                'closed' => 'Issues closed',
-                'pulls' => 'Pull requests authored',
-                'reviews' => 'Reviews submitted',
-                'kind' => 'Account kind',
-                'coverage' => 'Data coverage',
-            ] as $column => $label)
-                <label><input type="checkbox" data-column-toggle="{{ $column }}"> {{ $label }}</label>
-            @endforeach
-        </div>
     </details>
+    <div class="column-selector" data-column-selector="accounts">
+        <p class="hint">Optional columns</p>
+        @foreach([
+            'owned' => 'Projects owned',
+            'issues' => 'Issues reported',
+            'bugs' => 'Bugs reported',
+            'closed' => 'Issues closed',
+            'pulls' => 'Pull requests authored',
+            'reviews' => 'Reviews submitted',
+            'kind' => 'Account kind',
+            'coverage' => 'Data coverage',
+        ] as $column => $label)
+            <label><input type="checkbox" data-column-toggle="{{ $column }}"> {{ $label }}</label>
+        @endforeach
+    </div>
 
     @if($activeFilters !== [])
         <div class="filter-pills" aria-label="Active filters">

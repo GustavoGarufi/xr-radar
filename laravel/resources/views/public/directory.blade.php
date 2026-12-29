@@ -10,7 +10,7 @@
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About directory filters',
-            'text' => 'Search matches project name, owner, and description without regard to letter case. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted. Save this search stores the current URL filters in this browser.',
+            'text' => 'Search matches project name, owner, and description without regard to letter case. Topic, language, and license filters accept typing and keep the choice in the URL. Recently active means a push in the last 30 days. Unknown activity means GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted. Save this search stores the current URL filters in this browser. Saved searches stay in this browser and restore Directory filters from the URL. Clearing site data deletes the local library. Optional columns keep description, issue counts, freshness, and created date reachable without crowding the default table.',
         ])
     </div>
     <form class="filters" method="get" action="{{ route('directory') }}">
@@ -66,7 +66,18 @@
         <button type="submit">Apply</button>
         <button type="button" data-save-search>Save this search</button>
     </form>
-    <p class="hint">Saved searches stay in this browser and restore Directory filters from the URL. Clearing site data deletes the local library.</p>
+    <div class="column-selector" data-column-selector="projects">
+        <p class="hint">Optional columns</p>
+        @foreach([
+            'description' => 'Description',
+            'issues' => 'Open issues',
+            'bugs' => 'Open bugs',
+            'freshness' => 'Freshness',
+            'created' => 'GitHub created',
+        ] as $column => $label)
+            <label><input type="checkbox" data-column-toggle="{{ $column }}"> {{ $label }}</label>
+        @endforeach
+    </div>
 
     @php
         $activeFilters = [];
@@ -109,7 +120,7 @@
             ])
         </div>
         <div class="table-wrap desktop-only">
-            <table>
+            <table class="project-directory" data-project-directory>
                 <thead>
                     <tr>
                         @include('public.partials.sort-header', ['column' => 'name', 'label' => 'Project', 'filters' => $filters])
@@ -119,6 +130,11 @@
                         @include('public.partials.sort-header', ['column' => 'forks', 'label' => 'Forks', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'pushed', 'label' => 'Last push', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'first_seen', 'label' => 'First seen', 'filters' => $filters])
+                        <th data-optional-col="description">Description</th>
+                        <th data-optional-col="issues">Open issues</th>
+                        <th data-optional-col="bugs">Open bugs</th>
+                        <th data-optional-col="freshness">Freshness</th>
+                        <th data-optional-col="created">GitHub created</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -138,6 +154,11 @@
                         <td class="tabular">{{ $project->forks ?? '—' }}</td>
                         <td>{{ radar_date($project->pushed_at?->utc(), 'Unknown') }}</td>
                         <td>{{ radar_date($project->first_seen_at?->utc()) }}</td>
+                        <td data-optional-col="description">{{ $project->description ?: '—' }}</td>
+                        <td class="tabular" data-optional-col="issues">{{ $project->open_issue_count ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="bugs">{{ $project->open_bug_count ?? '—' }}</td>
+                        <td data-optional-col="freshness" class="{{ $project->metadataNeverRefreshed() ? 'never-refreshed' : ($project->metadataIsStale() ? 'stale' : '') }}">{{ $project->metadataFreshnessLabel() }}</td>
+                        <td data-optional-col="created">{{ radar_date($project->github_created_at?->utc()) }}</td>
                     </tr>
                 @endforeach
                 </tbody>
