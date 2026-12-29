@@ -4,6 +4,8 @@ Public catalog of XR software. Laravel owns persistence, scheduling, the public 
 
 This is an independently owned open-source project. It runs locally with Docker Compose. No paid services, public hosting, accounts or monetization are required.
 
+The public catalog stores accepted GitHub XR repositories and the observations behind them. Overview is the catalog snapshot. Directory lists projects, accounts, and contribution opportunities. Account pages show identity classification, participation, and a Developer network graph built from stored relationship evidence. Contribute is an opportunity board of stored open issues. Emerging is a discovery view with presets, coverage-aware growth, and contribution-impact scores. Library, Compare, Star, Watch, Follow, bookmarks, and display preferences stay in the browser. Get started is its own help page. Other explanations stay on a small ⓘ icon beside the surface they describe.
+
 ## Requirements
 
 - Docker Engine and Compose
@@ -20,7 +22,9 @@ docker compose exec web php artisan radar:demo
 
 Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`. Public demo views read `projects.provenance = fixture`.
 
-Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation. Primary navigation is Overview, Directory (Projects and Accounts), Emerging, Analytics, Library, the Get started icon, and the theme toggle. The Admin icon appears only for a signed-in administrator. Get started stays its own page. Compare is a sticky drawer on public pages, with `/compare` kept as a deep-link fallback. Feed is a Library tab, and `/feed` still opens that tab. The header has no API link.
+Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation. Primary navigation is Overview, Directory (Projects, Accounts, and Contribute), Emerging, Analytics, Library, the Get started icon, and the theme toggle. The Admin icon appears only for a signed-in administrator. Get started stays its own page. Compare is a sticky drawer on public pages, with `/compare` kept as a deep-link fallback. Feed is a Library tab, and `/feed` still opens that tab. The header has no API link.
+
+Local-only preferences include the light or dark theme, starred and watched projects, followed accounts, saved Directory searches, Contribute bookmarks and tracker status, contribution recommendation preferences, Emerging card or table view, and the comparison selection in the current tab. These stay in this browser and do not change GitHub.
 
 If port 8080 is already in use, set `WEB_PORT` in `.env` to a free port and open that URL instead. This checkout's local live stack uses `WEB_PORT=19090`.
 

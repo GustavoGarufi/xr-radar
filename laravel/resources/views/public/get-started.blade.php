@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, Accounts, Emerging, project pages, Analytics, Library, and the comparison drawer. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, Accounts, Contribute, Emerging, project pages, Analytics, Library, and the comparison drawer. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
@@ -15,7 +15,7 @@
             <li>A project can belong to more than one category, topic, or language. Totals count unique projects unless a table says otherwise.</li>
             <li>The public directory shows recognized SPDX licenses only. Missing or unrecognized licenses stay out of that view. Visibility is never used to infer a license.</li>
             <li>Maintenance signals such as recent pushes, stars, forks, and open issues are not a quality score.</li>
-            <li>Star, Watch, and creator Follow stay in this browser. Follow is keyed by a durable account ID. They are not GitHub stars, watches, or follows, and they do not need a GitHub login.</li>
+            <li>Star, Watch, and creator Follow stay in this browser. Follow is keyed by a durable account ID. They are not GitHub stars, watches, or follows, and they do not need a GitHub login. Contribute bookmarks, tracker status, recommendation preferences, Emerging card or table view, saved searches, and the theme toggle also stay in this browser.</li>
         </ul>
     </section>
 
@@ -28,7 +28,7 @@
                 <ul>
                     <li>Catalog metrics count visible projects, discoveries in the last 7 days, projects pushed in the last 30 days, and recent releases.</li>
                     <li>New projects to look out for lists the top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push.</li>
-                    <li>Emerging projects lists accepted visible projects first seen or created in the last 90 days that are not already on lookout. Separate sections list recent projects from established XR contributors and from operator-tracked creators. Those lists can be empty while coverage is still a sample. <a href="{{ route('emerging') }}">Open Emerging</a> for the same lists plus 7, 30, and 90 day filters, configurable presets, and contribution-impact scores. Missing growth history stays unknown.</li>
+                    <li>Emerging projects lists accepted visible projects first seen or created in the last 90 days that are not already on lookout. Separate sections list recent projects from established XR contributors and from operator-tracked creators. Those lists can be empty while coverage is still a sample. <a href="{{ route('emerging') }}">Open Emerging</a> for discovery cards, clickable presets, 7, 30, and 90 day filters, and contribution-impact scores. Missing growth history stays unknown and appears as a dash, not as zero growth. Card or table view stays in this browser.</li>
                     <li>Recent discoveries are the newest projects added to this catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.</li>
                     <li>Seven-day star change ranks positive gains only. Declines stay on the project page. A ranking needs two observations seven UTC days apart, with the latest sample at most 48 hours old. If history is too short, the list stays empty instead of inventing a trend.</li>
                     <li>Categories count a project once in each matching category and once in the overall total. Open a category to filter Directory.</li>
@@ -41,7 +41,7 @@
                 <a href="{{ route('directory') }}">Use Directory</a> to find a project or account.
                 <ul>
                     <li>Directory opens Projects, Accounts, or Contribute. Search matches project name, owner, and description without regard to letter case.</li>
-                    <li><a href="{{ route('contribute') }}">Open Contribute</a> for stored open issues with contribution label variations. Assignment unknown stays unknown. Unassigned does not mean available. Preferences, bookmarks, and tracker status stay in this browser and do not change GitHub.</li>
+                    <li><a href="{{ route('contribute') }}">Open Contribute</a> for a board of stored open issues with contribution label variations. Cards show languages, topics, assignment, and a score footer. Assignment unknown stays unknown. Unassigned does not mean available. Preferences, bookmarks, and tracker status stay in this browser and do not change GitHub.</li>
                     <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.</li>
                     <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
                     <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
@@ -68,7 +68,7 @@
                     <li>Default columns show avatar and username, tags, observed commits, projects contributed to, merged pull requests, and last activity where space permits. Optional columns keep every other stored metric reachable. Sort and pagination run on the server across the filtered catalog.</li>
                     <li>Observed commits and projects contributed to are different figures. Missing coverage stays blank. Sampled or capped history is labeled. Uncollected activity is not treated as inactivity.</li>
                     <li>Participation tags describe stored roles such as project owner, core contributor, reviewer, or automation. Recently observed means the first stored participation evidence is recent. It does not mean the person is a new developer. Tags are not a quality ranking.</li>
-                    <li>The account page lists owned repositories, commit contributions, participation counters, and a Developer network graph with a table alternative. Graph edges are stored ecosystem relationships, not friendships. Relationship filters recalculate stored evidence and do not collect from GitHub.</li>
+                    <li>The account page lists identity classification, owned repositories, commit contributions, participation counters, and a Developer network graph with a table alternative. GitHub User is not treated as proof of a personal identity. Graph edges are stored ecosystem relationships, not friendships. Relationship filters recalculate stored evidence and do not collect from GitHub.</li>
                     <li>A renamed login keeps the same account ID. Follow stores that account ID in this browser.</li>
                 </ul>
             </li>
