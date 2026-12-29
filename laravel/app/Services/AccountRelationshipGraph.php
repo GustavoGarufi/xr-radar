@@ -15,6 +15,9 @@ class AccountRelationshipGraph
     /** @var array<int, Collection<int, object>> */
     private array $contributionCache = [];
 
+    /** @var array<string, array{issues: int, pulls: int, reviews: int}> */
+    private array $activityCache = [];
+
     private ?Collection $visibleProjectIds = null;
 
     /** @var array<string, mixed> */
@@ -32,7 +35,10 @@ class AccountRelationshipGraph
     public function forAccount(GithubAccount $account, bool $expanded = false, bool $includeAutomation = false, bool $withNetwork = true, array $filters = []): array
     {
         $this->filters = $this->scoring->normalizeFilters($filters);
+        $this->filters['expand_repo'] = $this->expandRepoIds($filters['expand_repo'] ?? []);
+        $this->filters['repo_limit'] = isset($filters['repo_limit']) ? (int) $filters['repo_limit'] : null;
         $this->contributionCache = [];
+        $this->activityCache = [];
         $config = config('radar.account_graph', []);
         $limit = $expanded
             ? (int) ($config['expanded_neighbors'] ?? 12)
@@ -235,7 +241,7 @@ class AccountRelationshipGraph
             ->values()
             ->all();
 
-        return [
+        return $this->withRepositoryHubs($account, [
             'center' => $center,
             'nodes' => $nodes,
             'edges' => $shown,
@@ -253,7 +259,7 @@ class AccountRelationshipGraph
             'type_catalog' => $this->scoring->typeCatalog(),
             'coverage_note' => $this->coverageNote($shown),
             'note' => 'These are observed ecosystem relationships from stored catalog contributions, issues, pull requests, reviews, and XR topics. Direct interactions include issues, pull requests, reviews, and maintainer/contributor roles. Shared repositories, overlapping commits, and shared topics are inferred associations. They are not friendships or confirmed collaboration. Enormous repositories and automated accounts are down-weighted. Rendering uses stored PostgreSQL data only.',
-        ];
+        ], $projects, $contributions, $includeAutomation);
     }
 
     /**
@@ -279,6 +285,12 @@ class AccountRelationshipGraph
             'type_catalog' => $this->scoring->typeCatalog(),
             'coverage_note' => 'No stored neighbors are available yet. Missing collection is not treated as inactivity.',
             'note' => 'No stored shared-repository, issue, pull request, or review neighbors are available for this account yet. Missing collection is not treated as inactivity.',
+            'repositories' => [],
+            'repository_nodes' => [],
+            'repository_links' => [],
+            'default_mode' => 'projects',
+            'limits' => $this->graphLimits(false),
+            'expanded_repositories' => [],
         ];
     }
 
@@ -291,6 +303,7 @@ class AccountRelationshipGraph
 
         return [
             'id' => $account->id,
+            'node_type' => $this->classifier->kind($account->login, $account->account_type) === 'organization' ? 'organization' : 'developer',
             'login' => $this->displayLogin($login),
             'kind' => $this->classifier->kind($account->login, $account->account_type),
             'kind_label' => $this->classifier->kindLabel($this->classifier->kind($account->login, $account->account_type)),
@@ -873,6 +886,322 @@ class AccountRelationshipGraph
     /**
      * @param  list<array<string, mixed>>  $edges
      */
+    /**
+     * @param  array<string, mixed>  $graph
+     * @param  Collection<int, Project>  $projects
+     * @param  Collection<int, object>  $contributions
+     * @return array<string, mixed>
+     */
+    private function withRepositoryHubs(GithubAccount $account, array $graph, Collection $projects, Collection $contributions, bool $includeAutomation): array
+    {
+        $limits = $this->graphLimits((bool) ($graph['expanded'] ?? false));
+        $expandIds = $this->filters['expand_repo'] ?? [];
+        $developerIds = collect($graph['nodes'] ?? [])->pluck('id')->map(fn ($id) => (int) $id)->unique()->values();
+        $ranked = [];
+        foreach ($projects as $project) {
+            $centerCommits = (int) ($contributions->first(fn ($row) => (int) $row->project_id === (int) $project->id && (int) $row->account_id === (int) $account->id)->contributions ?? 0);
+            $shownContributors = $contributions->where('project_id', $project->id)
+                ->pluck('account_id')
+                ->map(fn ($id) => (int) $id)
+                ->intersect($developerIds->all())
+                ->unique()
+                ->count();
+            $owns = (int) $project->owner_account_id === (int) $account->id;
+            if ($centerCommits === 0 && ! $owns && $shownContributors === 0) {
+                continue;
+            }
+            $ranked[] = [
+                'project' => $project,
+                'score' => ($owns ? 8 : 0) + $centerCommits + ($shownContributors * 3),
+            ];
+        }
+        usort($ranked, fn ($left, $right) => [$right['score'], $left['project']->full_name] <=> [$left['score'], $right['project']->full_name]);
+        $picked = array_slice($ranked, 0, $limits['repositories']);
+        $pickedIds = collect($picked)->map(fn ($row) => (int) $row['project']->id);
+        foreach ($expandIds as $expandId) {
+            if ($pickedIds->contains($expandId)) {
+                continue;
+            }
+            $match = collect($ranked)->first(fn ($row) => (int) $row['project']->id === $expandId);
+            if ($match && $pickedIds->count() < $limits['max_repository_hubs']) {
+                $picked[] = $match;
+                $pickedIds->push($expandId);
+            }
+        }
+
+        $ownerIds = collect($picked)->map(fn ($row) => (int) $row['project']->owner_account_id)->filter()->unique()->values();
+        $owners = GithubAccount::query()->whereIn('id', $ownerIds->all() ?: [0])->get()->keyBy('id');
+        $this->preloadRepositoryActivity(
+            $developerIds->merge($ownerIds)->unique()->values(),
+            collect($picked)->map(fn ($row) => (int) $row['project']->id)->values()
+        );
+        $repoNodes = [];
+        $repoLinks = [];
+        $extraNodes = [];
+        $expandedRepos = [];
+        foreach ($picked as $row) {
+            /** @var Project $project */
+            $project = $row['project'];
+            $owner = $owners->get((int) $project->owner_account_id);
+            $languages = $project->displayLanguages();
+            $coverage = $project->contributor_list_incomplete ? 'capped' : ($project->last_contributor_success_at ? 'stored' : 'unknown');
+            $repoNodes[] = [
+                'id' => 'repo-'.$project->id,
+                'node_type' => 'repository',
+                'project_id' => $project->id,
+                'login' => $project->name ?: $project->full_name,
+                'full_name' => $project->full_name,
+                'href' => route('project', $project->id),
+                'html_url' => $project->html_url,
+                'language' => $languages[0] ?? null,
+                'image_url' => $owner?->avatar_url,
+                'owner_login' => $owner?->login,
+                'owner_kind' => $owner ? $this->classifier->kind($owner->login, $owner->account_type) : null,
+                'coverage' => $coverage,
+                'degree' => 'repository',
+                'center' => false,
+            ];
+
+            $repoContribs = $contributions->where('project_id', $project->id);
+            $visibleAccountIds = $developerIds->all();
+            if (in_array((int) $project->id, $expandIds, true)) {
+                $expandedRepos[] = (int) $project->id;
+                $extra = $repoContribs
+                    ->sortByDesc('contributions')
+                    ->pluck('account_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->unique()
+                    ->reject(fn ($id) => in_array($id, $visibleAccountIds, true) || $id === (int) $account->id)
+                    ->take($limits['expand_contributors'])
+                    ->values();
+                $extraAccounts = GithubAccount::query()->whereIn('id', $extra->all() ?: [0])->get()->keyBy('id');
+                $this->preloadRepositoryActivity($extra, collect([(int) $project->id]));
+                foreach ($extra as $extraId) {
+                    $extraAccount = $extraAccounts->get($extraId);
+                    if (! $extraAccount || ! $extraAccount->hasPublicCatalogPresence()) {
+                        continue;
+                    }
+                    $kind = $this->classifier->kind($extraAccount->login, $extraAccount->account_type);
+                    if ($kind === 'automation' && ! $includeAutomation) {
+                        continue;
+                    }
+                    $extraNodes[] = $this->node($extraAccount, false, 'expanded');
+                    $visibleAccountIds[] = $extraId;
+                    $developerIds->push($extraId);
+                }
+            }
+
+            foreach (array_unique($visibleAccountIds) as $accountId) {
+                $contrib = $repoContribs->first(fn ($item) => (int) $item->account_id === (int) $accountId);
+                $ownsRepo = (int) $project->owner_account_id === (int) $accountId;
+                $commits = $contrib ? (int) $contrib->contributions : 0;
+                $activity = $this->repositoryActivity((int) $accountId, (int) $project->id);
+                if ($commits === 0 && ! $ownsRepo && $activity['issues'] === 0 && $activity['pulls'] === 0 && $activity['reviews'] === 0) {
+                    continue;
+                }
+                $share = $this->share($commits, (int) $repoContribs->sum('contributions'));
+                $score = min(1, ($ownsRepo ? 0.35 : 0) + ($share * 0.9) + min(0.4, $commits / 80) + min(0.2, ($activity['issues'] + $activity['pulls'] + $activity['reviews']) / 12));
+                $limitations = [];
+                if ($coverage !== 'stored') {
+                    $limitations[] = $project->full_name.' contributor coverage is '.$coverage.'.';
+                }
+                if ($activity['reviews'] > 0) {
+                    $limitations[] = 'Review interactions use sampled stored reviews.';
+                }
+                $types = [];
+                if ($commits > 0) {
+                    $types[] = 'shared_repositories';
+                    $types[] = 'overlapping_commits';
+                }
+                if ($activity['issues'] > 0) {
+                    $types[] = 'issues';
+                }
+                if ($activity['pulls'] > 0) {
+                    $types[] = 'pulls';
+                }
+                if ($activity['reviews'] > 0) {
+                    $types[] = 'reviews';
+                }
+                if ($ownsRepo) {
+                    $types[] = 'maintainer_contributor';
+                }
+                $repoLinks[] = [
+                    'source' => (int) $accountId,
+                    'target' => 'repo-'.$project->id,
+                    'kind' => 'repository',
+                    'project_id' => $project->id,
+                    'full_name' => $project->full_name,
+                    'score' => round(max(0.08, $score), 4),
+                    'commits' => $contrib ? $commits : null,
+                    'issues' => $activity['issues'],
+                    'pulls' => $activity['pulls'],
+                    'reviews' => $activity['reviews'],
+                    'owner' => $ownsRepo,
+                    'coverage' => $coverage,
+                    'last_observed_at' => optional($project->last_contributor_success_at)?->toDateString(),
+                    'association' => ($ownsRepo || $activity['issues'] || $activity['pulls'] || $activity['reviews']) ? 'direct' : 'inferred',
+                    'relationship_types' => array_values(array_unique($types)),
+                    'limitations' => array_values(array_unique($limitations)),
+                    'href' => route('project', $project->id),
+                    'explanation' => $this->repositoryExplanation($project, $commits, $contrib !== null, $ownsRepo, $activity, $coverage),
+                ];
+            }
+        }
+
+        $nodes = $graph['nodes'] ?? [];
+        foreach ($extraNodes as $node) {
+            $nodes[] = $node;
+        }
+        $graph['nodes'] = $nodes;
+        $graph['repositories'] = $repoNodes;
+        $graph['repository_nodes'] = $repoNodes;
+        $graph['repository_links'] = $repoLinks;
+        $graph['default_mode'] = 'projects';
+        $graph['limits'] = $limits;
+        $graph['expanded_repositories'] = $expandedRepos;
+        $graph['filters'] = $this->filters;
+
+        return $graph;
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function graphLimits(bool $expanded): array
+    {
+        $config = config('radar.account_graph', []);
+        $repoLimit = $this->filters['repo_limit'] ?? null;
+        $defaultRepos = $expanded
+            ? (int) ($config['expanded_repositories'] ?? 6)
+            : (int) ($config['default_repositories'] ?? 4);
+        $maxRepos = (int) ($config['max_repository_hubs'] ?? 8);
+
+        return [
+            'direct' => $expanded ? (int) ($config['expanded_neighbors'] ?? 12) : (int) ($config['default_neighbors'] ?? 6),
+            'secondary' => $expanded ? (int) ($config['expanded_secondary'] ?? 12) : (int) ($config['default_secondary'] ?? 6),
+            'repositories' => min($maxRepos, max(1, $repoLimit ?: $defaultRepos)),
+            'max_repository_hubs' => $maxRepos,
+            'expand_contributors' => min((int) ($config['max_expand_contributors'] ?? 12), (int) ($config['expand_contributors'] ?? 8)),
+            'max_neighbors' => (int) ($config['max_neighbors'] ?? 36),
+        ];
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function expandRepoIds(mixed $value): array
+    {
+        $parts = is_array($value) ? $value : (preg_split('/[,\s]+/', (string) $value) ?: []);
+
+        return collect($parts)
+            ->map(fn ($id) => (int) $id)
+            ->filter(fn ($id) => $id > 0)
+            ->unique()
+            ->take(4)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return array{issues: int, pulls: int, reviews: int}
+     */
+    private function repositoryActivity(int $accountId, int $projectId): array
+    {
+        return $this->activityCache[$accountId.':'.$projectId] ?? ['issues' => 0, 'pulls' => 0, 'reviews' => 0];
+    }
+
+    /**
+     * @param  Collection<int, int>  $accountIds
+     * @param  Collection<int, int>  $projectIds
+     */
+    private function preloadRepositoryActivity(Collection $accountIds, Collection $projectIds): void
+    {
+        $accounts = $accountIds->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        $projects = $projectIds->map(fn ($id) => (int) $id)->filter()->unique()->values();
+        if ($accounts->isEmpty() || $projects->isEmpty()) {
+            return;
+        }
+        foreach ($accounts as $accountId) {
+            foreach ($projects as $projectId) {
+                $this->activityCache[$accountId.':'.$projectId] ??= ['issues' => 0, 'pulls' => 0, 'reviews' => 0];
+            }
+        }
+        $issues = DB::table('issues')
+            ->whereIn('project_id', $projects->all())
+            ->where(function ($query) use ($accounts) {
+                $query->whereIn('reporter_account_id', $accounts->all())
+                    ->orWhereIn('closer_account_id', $accounts->all());
+            })
+            ->when($this->filters['from'] ?? null, fn ($query, $from) => $query->whereDate('github_updated_at', '>=', $from))
+            ->when($this->filters['to'] ?? null, fn ($query, $to) => $query->whereDate('github_updated_at', '<=', $to))
+            ->get(['project_id', 'reporter_account_id', 'closer_account_id']);
+        foreach ($issues as $row) {
+            foreach ([(int) $row->reporter_account_id, (int) $row->closer_account_id] as $accountId) {
+                $key = $accountId.':'.(int) $row->project_id;
+                if (isset($this->activityCache[$key])) {
+                    $this->activityCache[$key]['issues']++;
+                }
+            }
+        }
+        $pulls = DB::table('pull_requests')
+            ->whereIn('project_id', $projects->all())
+            ->where(function ($query) use ($accounts) {
+                $query->whereIn('author_account_id', $accounts->all())
+                    ->orWhereIn('merger_account_id', $accounts->all());
+            })
+            ->when($this->filters['from'] ?? null, fn ($query, $from) => $query->whereDate('github_updated_at', '>=', $from))
+            ->when($this->filters['to'] ?? null, fn ($query, $to) => $query->whereDate('github_updated_at', '<=', $to))
+            ->get(['project_id', 'author_account_id', 'merger_account_id']);
+        foreach ($pulls as $row) {
+            foreach ([(int) $row->author_account_id, (int) $row->merger_account_id] as $accountId) {
+                $key = $accountId.':'.(int) $row->project_id;
+                if (isset($this->activityCache[$key])) {
+                    $this->activityCache[$key]['pulls']++;
+                }
+            }
+        }
+        $reviews = DB::table('pull_request_reviews as reviews')
+            ->join('pull_requests', 'pull_requests.id', '=', 'reviews.pull_request_id')
+            ->whereIn('pull_requests.project_id', $projects->all())
+            ->whereIn('reviews.reviewer_account_id', $accounts->all())
+            ->when($this->filters['from'] ?? null, fn ($query, $from) => $query->whereDate('reviews.submitted_at', '>=', $from))
+            ->when($this->filters['to'] ?? null, fn ($query, $to) => $query->whereDate('reviews.submitted_at', '<=', $to))
+            ->get(['pull_requests.project_id', 'reviews.reviewer_account_id']);
+        foreach ($reviews as $row) {
+            $key = (int) $row->reviewer_account_id.':'.(int) $row->project_id;
+            if (isset($this->activityCache[$key])) {
+                $this->activityCache[$key]['reviews']++;
+            }
+        }
+    }
+
+    /**
+     * @param  array{issues: int, pulls: int, reviews: int}  $activity
+     */
+    private function repositoryExplanation(Project $project, int $commits, bool $hasSnapshot, bool $ownsRepo, array $activity, string $coverage): string
+    {
+        $parts = [];
+        $parts[] = $hasSnapshot ? $commits.' observed commits' : 'no stored commit snapshot';
+        if ($activity['issues'] > 0) {
+            $parts[] = $activity['issues'].' stored issue interactions';
+        }
+        if ($activity['pulls'] > 0) {
+            $parts[] = $activity['pulls'].' stored pull request interactions';
+        }
+        if ($activity['reviews'] > 0) {
+            $parts[] = $activity['reviews'].' sampled reviews';
+        }
+        if ($ownsRepo) {
+            $parts[] = 'repository owner';
+        }
+        $parts[] = 'coverage '.$coverage;
+        if ($project->last_contributor_success_at) {
+            $parts[] = 'contributor snapshot '.$project->last_contributor_success_at->toDateString();
+        }
+
+        return $project->full_name.': '.implode(', ', $parts).'.';
+    }
+
     private function coverageNote(array $edges): string
     {
         $notes = [];

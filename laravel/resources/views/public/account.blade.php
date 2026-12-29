@@ -160,6 +160,11 @@
             ])
         </div>
         <p class="hint">{{ $relationshipGraph['note'] }}</p>
+        <div class="network-modes" role="tablist" aria-label="Graph viewing modes">
+            <button type="button" role="tab" data-network-mode="projects" aria-selected="true">Projects</button>
+            <button type="button" role="tab" data-network-mode="network" aria-selected="false">Network</button>
+            <button type="button" role="tab" data-network-mode="interactions" aria-selected="false">Interactions</button>
+        </div>
         <p class="hint" data-network-counts>Showing {{ $relationshipGraph['shown'] }} of {{ $relationshipGraph['available_direct'] ?? $relationshipGraph['total_candidates'] }} direct connections and {{ $relationshipGraph['shown_secondary'] ?? 0 }} of {{ $relationshipGraph['available_secondary'] ?? 0 }} second-degree connections.</p>
         <p class="hint" data-network-coverage>{{ $relationshipGraph['coverage_note'] ?? 'Stored coverage is labeled on each relationship. Missing history is not treated as inactivity.' }}</p>
         <form class="network-filters" data-network-filters method="get" action="{{ route('account', $account->id) }}">
@@ -228,6 +233,7 @@
                 <button type="button" data-network-zoom-out>Zoom out</button>
                 <button type="button" data-network-reset>Reset</button>
                 <button type="button" data-network-fullscreen>Fullscreen</button>
+                <button type="button" data-network-toggle-secondary>Hide second-degree</button>
             </div>
             <svg class="network-canvas" data-network-canvas role="img" aria-label="Force-directed graph of observed developer connections" tabindex="0"></svg>
             <div class="network-tooltip" data-network-tooltip hidden></div>
@@ -236,6 +242,10 @@
                 <h3 data-network-panel-login></h3>
                 <p data-network-panel-meta></p>
                 <p><a data-network-panel-profile href="#">Open profile</a> · <a data-network-panel-recenter href="#">Recenter network</a></p>
+                <p data-network-panel-repo hidden>
+                    <button type="button" data-network-expand-repo>Expand contributors</button>
+                    <button type="button" data-network-collapse-repo hidden>Collapse cluster</button>
+                </p>
             </aside>
         </div>
         <p class="hint" data-relationship-evidence>Hover or select an edge to see relationship types, scoring breakdown, shared repositories, contribution counts, issue, pull request, and review interactions, and coverage limitations.</p>

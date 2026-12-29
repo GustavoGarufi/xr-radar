@@ -129,6 +129,11 @@ return [
         'default_secondary' => 6,
         'expanded_secondary' => 12,
         'max_neighbors' => 36,
+        'default_repositories' => 4,
+        'expanded_repositories' => 6,
+        'max_repository_hubs' => 8,
+        'expand_contributors' => 8,
+        'max_expand_contributors' => 12,
         'repo_size_penalty' => true,
         'automation_weight' => 0.15,
         'weights' => [

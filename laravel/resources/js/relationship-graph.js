@@ -1,18 +1,8 @@
-import { forceCollide, forceLink, forceManyBody, forceSimulation } from 'd3-force';
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
 import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 
-const nodeSizeFor = (node, canvasWidth) => {
-    const narrow = canvasWidth < 520;
-    if (node.center || node.degree === 'center') {
-        return narrow ? 58 : 68;
-    }
-    if (node.degree === 'secondary') {
-        return narrow ? 30 : 34;
-    }
-    return narrow ? 42 : 46;
-};
 const TYPE_COLORS = {
     shared_repositories: '#0f5f5c',
     overlapping_commits: '#3d5a80',
@@ -22,40 +12,51 @@ const TYPE_COLORS = {
     maintainer_contributor: '#b45309',
     shared_topics: '#0e7490',
 };
+const INTERACTION_TYPES = ['issues', 'pulls', 'reviews', 'maintainer_contributor'];
+const INFERRED_TYPES = ['shared_repositories', 'overlapping_commits', 'shared_topics'];
 
+const nodeSizeFor = (node, canvasWidth) => {
+    const narrow = canvasWidth < 520;
+    if (node.node_type === 'repository') {
+        return narrow ? 40 : 46;
+    }
+    if (node.center || node.degree === 'center') {
+        return narrow ? 58 : 68;
+    }
+    if (node.degree === 'secondary' || node.degree === 'expanded') {
+        return narrow ? 30 : 34;
+    }
+    return narrow ? 42 : 46;
+};
 const displayLogin = (login) => {
     const value = String(login || '').trim();
     return value !== '' ? value : 'Unknown account';
 };
-
 const initials = (login) => displayLogin(login).slice(0, 2).toUpperCase();
-
 const badgeLabel = (login, narrow = false) => {
     const value = displayLogin(login);
     const limit = narrow ? 13 : 16;
     return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
 };
-
-const estimateBadgeWidth = (login, narrow = false) => {
-    const label = badgeLabel(login, narrow);
-    return Math.max(36, label.length * 7.1 + 16);
-};
-
+const estimateBadgeWidth = (login, narrow = false) => Math.max(36, badgeLabel(login, narrow).length * 7.1 + 16);
 const linkScore = (link) => Math.max(0, Math.min(1, Number(link.score) || 0));
-
 const primaryType = (link) => (link.relationship_types || [])[0] || '';
-
 const linkColor = (link) => TYPE_COLORS[primaryType(link)] || null;
+const nodeKey = (value) => String(value?.id ?? value ?? '');
 
-const evidenceText = (link) => {
-    const types = (link.relationship_types || []).join(', ') || 'stored evidence';
-    const repos = (link.shared_repositories || [])
-        .map((row) => `${row.full_name} (${row.center_commits ?? '—'} / ${row.neighbor_commits} commits, ${row.coverage})`)
-        .join('; ');
-    const breakdown = Object.entries(link.score_breakdown || {})
-        .map(([key, value]) => `${key} ${value}`)
-        .join(', ');
-    return `${displayLogin(link.login)} · ${link.association || 'inferred'} · ${types}. Shared repositories ${link.shared_repository_count ?? 0}. ${repos || 'No shared commit snapshot.'} Issues ${link.issue_interactions ?? 0}, pull requests ${link.pull_interactions ?? 0}, reviews ${link.review_interactions ?? 0}. Score ${link.score ?? '—'}${breakdown ? ` (${breakdown})` : ''}. ${(link.limitations || []).join(' ')}`.trim();
+export const scoreDistance = (score) => {
+    const value = Math.max(0, Math.min(1, Number(score) || 0));
+    const curved = value ** 0.72;
+    if (curved >= 0.82) {
+        return 80 - ((curved - 0.82) / 0.18) * 8;
+    }
+    if (curved >= 0.58) {
+        return 130 - ((curved - 0.58) / 0.24) * 50;
+    }
+    if (curved >= 0.32) {
+        return 190 - ((curved - 0.32) / 0.26) * 60;
+    }
+    return 270 - (curved / 0.32) * 80;
 };
 
 export const relationshipDataInterface = (graph) => ({
@@ -66,10 +67,15 @@ export const relationshipDataInterface = (graph) => ({
         target: edge.account_id,
         degree: 'direct',
     })),
+    repositories: Array.isArray(graph?.repository_nodes) ? graph.repository_nodes : (graph?.repositories || []),
+    repositoryLinks: Array.isArray(graph?.repository_links) ? graph.repository_links : [],
     center: graph?.center || null,
     filters: graph?.filters || {},
     availableTypes: graph?.available_types || [],
     typeCatalog: graph?.type_catalog || [],
+    defaultMode: graph?.default_mode || 'projects',
+    expandedRepositories: graph?.expanded_repositories || [],
+    limits: graph?.limits || {},
 });
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
@@ -80,12 +86,42 @@ const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
     "'": '&#39;',
 }[ch]));
 
+const evidenceText = (link) => {
+    if (link.kind === 'repository' || String(link.target?.id || link.target).startsWith('repo-')) {
+        return link.explanation || `${link.full_name || 'Repository'} · ${link.commits ?? '—'} commits · coverage ${link.coverage || 'unknown'}.`;
+    }
+    const types = (link.relationship_types || []).join(', ') || 'stored evidence';
+    const repos = (link.shared_repositories || [])
+        .map((row) => `${row.full_name} (${row.center_commits ?? '—'} / ${row.neighbor_commits} commits, ${row.coverage})`)
+        .join('; ');
+    const breakdown = Object.entries(link.score_breakdown || {})
+        .map(([key, value]) => `${key} ${value}`)
+        .join(', ');
+    const inferred = (link.relationship_types || []).some((type) => INFERRED_TYPES.includes(type));
+    const confirmed = (link.relationship_types || []).some((type) => INTERACTION_TYPES.includes(type));
+    const association = confirmed && inferred
+        ? 'confirmed public interactions plus inferred similarity'
+        : (confirmed ? 'confirmed public interactions' : 'inferred similarity');
+    return `${displayLogin(link.login)} · ${association} · ${types}. Shared repositories ${link.shared_repository_count ?? 0}. ${repos || 'No shared commit snapshot.'} Issues ${link.issue_interactions ?? 0}, pull requests ${link.pull_interactions ?? 0}, reviews ${link.review_interactions ?? 0}. Score ${link.score ?? '—'}${breakdown ? ` (${breakdown})` : ''}. ${(link.limitations || []).join(' ')}`.trim();
+};
+
+const hasInteraction = (link) => (link.relationship_types || []).some((type) => INTERACTION_TYPES.includes(type))
+    || (link.issue_interactions || 0) > 0
+    || (link.pull_interactions || 0) > 0
+    || (link.review_interactions || 0) > 0;
+
+const onlyInferred = (link) => {
+    const types = link.relationship_types || [];
+    return types.length > 0 && types.every((type) => INFERRED_TYPES.includes(type));
+};
+
 export function createRelationshipGraph(root, graph, options = {}) {
     const svg = root.querySelector(options.canvasSelector || '[data-network-canvas]');
     const tooltip = root.querySelector(options.tooltipSelector || '[data-network-tooltip]');
     const panel = root.querySelector(options.panelSelector || '[data-network-panel]');
     const evidence = document.querySelector(options.evidenceSelector || '[data-relationship-evidence]');
     const evidencePanel = document.querySelector(options.evidencePanelSelector || '[data-network-evidence]');
+    const section = root.closest('[data-relationship-graph]') || root;
     if (! svg) {
         return null;
     }
@@ -101,121 +137,20 @@ export function createRelationshipGraph(root, graph, options = {}) {
     };
     const nodeSize = (node) => nodeSizeFor(node, width());
     const isNarrow = () => width() < 520;
-    const badgeWidth = (node) => node.badgeWidth || estimateBadgeWidth(node.login, isNarrow());
-    const badgeOffset = (node) => {
-        const size = nodeSize(node);
-        return { x: 0, y: size / 2 + 16 };
-    };
+    const badgeWidth = (node) => node.badgeWidth || estimateBadgeWidth(node.login || node.full_name, isNarrow());
+    const badgeOffset = (node) => ({ x: 0, y: nodeSize(node) / 2 + 16 });
     const collideRadius = (node) => {
         const size = nodeSize(node);
         const offset = badgeOffset(node);
-        return Math.max(size / 2 + 20, badgeWidth(node) / 2 + 8, Math.hypot(offset.x, offset.y) + 12);
+        const crowd = Math.max(0, nodes.length - 10) * 0.7;
+        return Math.max(size / 2 + 18 + crowd, badgeWidth(node) / 2 + 8, Math.hypot(offset.x, offset.y) + 12);
     };
-    const layoutBox = () => {
-        const canvasWidth = width();
-        const canvasHeight = height();
-        const narrow = canvasWidth < 520;
-        const padX = narrow ? 62 : 86;
-        const padY = narrow ? 64 : 72;
-        return {
-            cx: canvasWidth / 2,
-            cy: canvasHeight / 2,
-            rxOuter: Math.max(92, canvasWidth / 2 - padX),
-            ryOuter: Math.max(92, canvasHeight / 2 - padY),
-            rxInner: Math.max(72, (canvasWidth / 2 - padX) * (narrow ? 0.50 : 0.46)),
-            ryInner: Math.max(72, (canvasHeight / 2 - padY) * (narrow ? 0.50 : 0.46)),
-        };
+    const viewportScale = () => {
+        const span = Math.min(width(), height());
+        const density = Math.max(1, Math.sqrt(Math.max(nodes.length, 1) / 10));
+        return Math.max(0.62, Math.min(1.22, span / 720)) / Math.min(1.25, density);
     };
-    const placeOnEllipse = (items, rx, ry, angleOffset) => {
-        const box = layoutBox();
-        items.forEach((node, index) => {
-            const angle = angleOffset + (index * 2 * Math.PI) / Math.max(items.length, 1);
-            node.layoutAngle = angle;
-            node.tx = box.cx + Math.cos(angle) * rx;
-            node.ty = box.cy + Math.sin(angle) * ry;
-        });
-    };
-    const assignLayoutTargets = () => {
-        const box = layoutBox();
-        const centerNode = nodes.find((node) => node.center || node.degree === 'center');
-        if (centerNode) {
-            centerNode.tx = box.cx;
-            centerNode.ty = box.cy;
-            centerNode.layoutAngle = 0;
-        }
-        const direct = nodes
-            .filter((node) => node.degree === 'direct')
-            .sort((left, right) => String(left.login).localeCompare(String(right.login)));
-        const secondary = nodes
-            .filter((node) => node.degree === 'secondary')
-            .sort((left, right) => String(left.login).localeCompare(String(right.login)));
-        placeOnEllipse(direct, box.rxInner, box.ryInner, -Math.PI / 2);
-        const secondaryOffset = -Math.PI / 2 + (secondary.length ? Math.PI / secondary.length : 0);
-        placeOnEllipse(secondary, box.rxOuter, box.ryOuter, secondaryOffset);
-        nodes.forEach((node) => {
-            if (node.tx == null || node.ty == null) {
-                node.tx = box.cx;
-                node.ty = box.cy;
-            }
-        });
-    };
-    const nodeBounds = (node) => {
-        const size = nodeSize(node);
-        const offset = badgeOffset(node);
-        const halfBadge = badgeWidth(node) / 2;
-        return {
-            left: Math.min(node.x - size / 2, node.x + offset.x - halfBadge),
-            right: Math.max(node.x + size / 2, node.x + offset.x + halfBadge),
-            top: Math.min(node.y - size / 2, node.y + offset.y - 10),
-            bottom: Math.max(node.y + size / 2, node.y + offset.y + 10),
-        };
-    };
-    const separateNodes = (iterations = 10) => {
-        for (let step = 0; step < iterations; step += 1) {
-            for (let i = 0; i < nodes.length; i += 1) {
-                for (let j = i + 1; j < nodes.length; j += 1) {
-                    const leftNode = nodes[i];
-                    const rightNode = nodes[j];
-                    const boxA = nodeBounds(leftNode);
-                    const boxB = nodeBounds(rightNode);
-                    const overlapX = Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
-                    const overlapY = Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
-                    if (overlapX <= 0 || overlapY <= 0) {
-                        continue;
-                    }
-                    const dirX = leftNode.x <= rightNode.x ? -1 : 1;
-                    const dirY = leftNode.y <= rightNode.y ? -1 : 1;
-                    const pushX = (overlapX / 2 + 4) * dirX;
-                    const pushY = (overlapY / 2 + 4) * dirY;
-                    if (! leftNode.center) {
-                        leftNode.x += overlapX <= overlapY ? pushX : pushX * 0.4;
-                        leftNode.y += overlapX <= overlapY ? pushY * 0.4 : pushY;
-                    }
-                    if (! rightNode.center) {
-                        rightNode.x -= overlapX <= overlapY ? pushX : pushX * 0.4;
-                        rightNode.y -= overlapX <= overlapY ? pushY * 0.4 : pushY;
-                    }
-                }
-            }
-            nodes.forEach(bound);
-        }
-    };
-    const targetForce = (strength = 0.68) => {
-        let simNodes = [];
-        const force = (alpha) => {
-            simNodes.forEach((node) => {
-                if (node.fx != null || node.fy != null) {
-                    return;
-                }
-                node.vx += ((node.tx ?? node.x) - node.x) * strength * alpha;
-                node.vy += ((node.ty ?? node.y) - node.y) * strength * alpha;
-            });
-        };
-        force.initialize = (next) => {
-            simNodes = next;
-        };
-        return force;
-    };
+
     svg.setAttribute('viewBox', `0 0 ${width()} ${height()}`);
     svg.setAttribute('width', '100%');
     svg.setAttribute('height', String(height()));
@@ -223,47 +158,117 @@ export function createRelationshipGraph(root, graph, options = {}) {
     const scene = select(svg);
     scene.selectAll('*').remove();
     const viewport = scene.append('g').attr('class', 'network-viewport');
+    const clusterLayer = viewport.append('g').attr('class', 'network-clusters');
     const linkLayer = viewport.append('g').attr('class', 'network-links');
     const nodeLayer = viewport.append('g').attr('class', 'network-nodes');
 
+    let payload = relationshipDataInterface(graph);
+    let mode = payload.defaultMode;
+    let hideSecondary = false;
     let nodes = [];
     let links = [];
     let nodeSel = nodeLayer.selectAll('g');
     let linkSel = linkLayer.selectAll('g');
+    let clusterSel = clusterLayer.selectAll('ellipse');
     let simulation = null;
     let visible = true;
+    let selectedLink = null;
+    let selectedNode = null;
+    let expandedRepos = new Set((payload.expandedRepositories || []).map(String));
 
     const bound = (node) => {
         if (node.x == null || node.y == null) {
             return;
         }
-        const box = nodeBounds(node);
-        if (box.left < 8) {
-            node.x += 8 - box.left;
+        const size = nodeSize(node);
+        const pad = Math.max(18, size / 2 + 8);
+        node.x = Math.max(pad, Math.min(width() - pad, node.x));
+        node.y = Math.max(pad, Math.min(height() - pad - 18, node.y));
+    };
+
+    const boundaryDistance = (node, dx, dy) => {
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const size = nodeSize(node);
+        if (node.node_type === 'repository' || node.node_type === 'organization') {
+            const half = size / 2 + 2;
+            const tx = Math.abs(ux) > 1e-6 ? half / Math.abs(ux) : Infinity;
+            const ty = Math.abs(uy) > 1e-6 ? half / Math.abs(uy) : Infinity;
+            return Math.min(tx, ty);
         }
-        if (box.right > width() - 8) {
-            node.x -= box.right - (width() - 8);
+        return size / 2 + 2;
+    };
+
+    const endpoint = (from, to) => {
+        const dx = to.x - from.x;
+        const dy = to.y - from.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const radius = boundaryDistance(from, dx, dy);
+        return {
+            x: from.x + (dx / dist) * radius,
+            y: from.y + (dy / dist) * radius,
+        };
+    };
+
+    const curvePath = (link) => {
+        const start = endpoint(link.source, link.target);
+        const end = endpoint(link.target, link.source);
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const bend = (link.curve || 0) * Math.min(42, dist * 0.22);
+        const cx = (start.x + end.x) / 2 - (dy / dist) * bend;
+        const cy = (start.y + end.y) / 2 + (dx / dist) * bend;
+        return `M${start.x},${start.y} Q${cx},${cy} ${end.x},${end.y}`;
+    };
+
+    const renderClusters = () => {
+        if (mode !== 'projects') {
+            clusterSel = clusterLayer.selectAll('ellipse').data([]).join('ellipse');
+            return;
         }
-        if (box.top < 8) {
-            node.y += 8 - box.top;
-        }
-        if (box.bottom > height() - 8) {
-            node.y -= box.bottom - (height() - 8);
-        }
+        const clusters = payload.repositories.map((repo) => {
+            const members = links
+                .filter((link) => link.kind === 'repository' && (nodeKey(link.target) === String(repo.id) || nodeKey(link.source) === String(repo.id)))
+                .map((link) => (nodeKey(link.target) === String(repo.id) ? link.source : link.target));
+            const hub = nodes.find((node) => String(node.id) === String(repo.id));
+            const points = [hub, ...members].filter(Boolean);
+            if (! hub || points.length < 2) {
+                return null;
+            }
+            const distances = members
+                .map((node) => Math.hypot(node.x - hub.x, node.y - hub.y))
+                .sort((left, right) => left - right);
+            const reach = distances[Math.min(distances.length - 1, Math.floor(distances.length * 0.8))] || 72;
+            const radius = Math.max(58, Math.min(168, reach + 34));
+            return {
+                id: repo.id,
+                cx: hub.x,
+                cy: hub.y,
+                rx: radius,
+                ry: radius * 0.9,
+            };
+        }).filter(Boolean);
+        clusterSel = clusterLayer.selectAll('ellipse')
+            .data(clusters, (cluster) => cluster.id)
+            .join('ellipse')
+            .attr('class', 'network-cluster')
+            .attr('cx', (cluster) => cluster.cx)
+            .attr('cy', (cluster) => cluster.cy)
+            .attr('rx', (cluster) => cluster.rx)
+            .attr('ry', (cluster) => cluster.ry);
     };
 
     const render = () => {
         nodes.forEach(bound);
-        linkSel.selectAll('line')
-            .attr('x1', (link) => link.source.x)
-            .attr('y1', (link) => link.source.y)
-            .attr('x2', (link) => link.target.x)
-            .attr('y2', (link) => link.target.y);
+        linkSel.selectAll('path.network-link').attr('d', curvePath);
         nodeSel.attr('transform', (node) => `translate(${node.x}, ${node.y})`);
         nodeSel.select('.network-badge').attr('transform', (node) => {
             const offset = badgeOffset(node);
             return `translate(${offset.x}, ${offset.y})`;
         });
+        renderClusters();
     };
 
     const relatedIds = (focus) => {
@@ -274,20 +279,42 @@ export function createRelationshipGraph(root, graph, options = {}) {
                 ids.add(String(link.target.id));
             }
         });
+        if (focus.node_type !== 'repository') {
+            links.forEach((link) => {
+                if (link.kind === 'repository' && ids.has(String(link.source.id))) {
+                    ids.add(String(link.target.id));
+                }
+            });
+        }
         return ids;
     };
 
-    const highlight = (focus) => {
-        if (! focus) {
+    const highlight = (focus, link = null) => {
+        selectedLink = link;
+        if (! focus && ! link) {
+            if (selectedNode || selectedLink) {
+                highlight(selectedNode, selectedLink);
+                return;
+            }
             nodeSel.classed('is-faded', false).classed('is-active', false);
-            linkSel.classed('is-faded', false).classed('is-active', false);
+            linkSel.classed('is-faded', false).classed('is-active', false).raise();
             return;
         }
-        const ids = relatedIds(focus);
-        nodeSel.classed('is-active', (node) => String(node.id) === String(focus.id))
+        const ids = focus ? relatedIds(focus) : new Set([String(link.source.id), String(link.target.id)]);
+        nodeSel.classed('is-active', (node) => focus && String(node.id) === String(focus.id))
             .classed('is-faded', (node) => ! ids.has(String(node.id)));
-        linkSel.classed('is-active', (link) => String(link.source.id) === String(focus.id) || String(link.target.id) === String(focus.id))
-            .classed('is-faded', (link) => String(link.source.id) !== String(focus.id) && String(link.target.id) !== String(focus.id));
+        linkSel.classed('is-active', (item) => {
+            if (link) {
+                return item === link;
+            }
+            return String(item.source.id) === String(focus.id) || String(item.target.id) === String(focus.id);
+        }).classed('is-faded', (item) => {
+            if (link) {
+                return item !== link;
+            }
+            return String(item.source.id) !== String(focus.id) && String(item.target.id) !== String(focus.id);
+        });
+        linkSel.filter('.is-active').raise();
     };
 
     const showEvidence = (link) => {
@@ -330,39 +357,388 @@ export function createRelationshipGraph(root, graph, options = {}) {
             return;
         }
         panel.hidden = false;
-        panel.querySelector('[data-network-panel-login]').textContent = node.login;
-        panel.querySelector('[data-network-panel-meta]').textContent = `${node.kind_label || node.kind || 'Account'} · ${node.degree === 'center' ? 'Viewed account' : (node.degree === 'secondary' ? 'Second-degree connection' : 'Direct connection')}`;
+        panel.querySelector('[data-network-panel-login]').textContent = node.full_name || node.login;
+        const kind = node.node_type === 'repository'
+            ? `Repository${node.language ? ` · ${node.language}` : ''}`
+            : `${node.kind_label || node.kind || 'Account'} · ${node.degree === 'center' ? 'Viewed account' : (node.degree === 'secondary' ? 'Second-degree connection' : (node.degree === 'expanded' ? 'Expanded contributor' : 'Direct connection'))}`;
+        panel.querySelector('[data-network-panel-meta]').textContent = kind;
         panel.querySelector('[data-network-panel-profile]').setAttribute('href', node.href || '#');
-        panel.querySelector('[data-network-panel-recenter]').setAttribute('href', node.href || '#');
+        panel.querySelector('[data-network-panel-recenter]').setAttribute('href', node.node_type === 'repository' ? (node.href || '#') : (node.href || '#'));
+        const repoActions = panel.querySelector('[data-network-panel-repo]');
+        if (repoActions) {
+            const isRepo = node.node_type === 'repository';
+            repoActions.hidden = ! isRepo;
+            const expandBtn = repoActions.querySelector('[data-network-expand-repo]');
+            const collapseBtn = repoActions.querySelector('[data-network-collapse-repo]');
+            if (expandBtn) {
+                expandBtn.dataset.projectId = String(node.project_id || '');
+            }
+            if (collapseBtn) {
+                collapseBtn.hidden = ! expandedRepos.has(String(node.project_id));
+                collapseBtn.dataset.projectId = String(node.project_id || '');
+            }
+        }
+        if (node.node_type === 'repository') {
+            const repoLink = links.find((link) => link.kind === 'repository' && (String(link.source.id) === String(node.id) || String(link.target.id) === String(node.id)) && (link.source.center || link.target.center))
+                || links.find((link) => link.kind === 'repository' && (String(link.source.id) === String(node.id) || String(link.target.id) === String(node.id)));
+            showEvidence(repoLink || {
+                kind: 'repository',
+                explanation: `${node.full_name}. Coverage ${node.coverage || 'unknown'}. Owner ${node.owner_login || 'unknown'}.`,
+                full_name: node.full_name,
+                coverage: node.coverage,
+            });
+            return;
+        }
+        const developerLink = links.find((link) => link.kind !== 'repository' && ((link.source.center && String(link.target.id) === String(node.id)) || (link.target.center && String(link.source.id) === String(node.id))))
+            || links.find((link) => link.kind === 'repository' && (String(link.source.id) === String(node.id) || String(link.target.id) === String(node.id)))
+            || links.find((link) => String(link.source.id) === String(node.id) || String(link.target.id) === String(node.id));
+        if (developerLink) {
+            showEvidence(developerLink);
+        }
     };
 
     const drawNode = (group, node) => {
         const size = nodeSize(node);
-        const clipId = `avatar-clip-${node.id}`;
-        group.append('clipPath').attr('id', clipId).append('circle').attr('r', size / 2);
-        if (node.avatar_url) {
-            group.append('image')
-                .attr('href', node.avatar_url)
+        group.append('circle')
+            .attr('class', 'network-hit')
+            .attr('r', Math.max(size / 2 + 10, badgeWidth(node) / 2 + 4))
+            .attr('cy', 10);
+        if (node.node_type === 'repository') {
+            group.append('rect')
+                .attr('class', 'network-repo-body')
                 .attr('x', -size / 2)
                 .attr('y', -size / 2)
                 .attr('width', size)
                 .attr('height', size)
-                .attr('clip-path', `url(#${clipId})`)
-                .attr('preserveAspectRatio', 'xMidYMid slice');
+                .attr('rx', 10)
+                .attr('ry', 10);
+            if (node.image_url) {
+                const clipId = `repo-clip-${String(node.id).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+                group.append('clipPath').attr('id', clipId).append('rect')
+                    .attr('x', -size / 2 + 4)
+                    .attr('y', -size / 2 + 4)
+                    .attr('width', size - 8)
+                    .attr('height', size - 8)
+                    .attr('rx', 7);
+                group.append('image')
+                    .attr('href', node.image_url)
+                    .attr('x', -size / 2 + 4)
+                    .attr('y', -size / 2 + 4)
+                    .attr('width', size - 8)
+                    .attr('height', size - 8)
+                    .attr('clip-path', `url(#${clipId})`)
+                    .attr('preserveAspectRatio', 'xMidYMid slice');
+            } else {
+                group.append('path')
+                    .attr('class', 'network-repo-icon')
+                    .attr('d', 'M-8,-6 h16 v12 h-16 z M-4,-6 v-3 h8 v3');
+            }
         } else {
-            group.append('circle').attr('class', 'network-fallback').attr('r', size / 2);
-            group.append('text').attr('class', 'network-initials').attr('text-anchor', 'middle').attr('dy', '0.35em').text(initials(node.login));
+            const clipId = `avatar-clip-${node.id}`;
+            if (node.node_type === 'organization') {
+                group.append('clipPath').attr('id', clipId).append('rect')
+                    .attr('x', -size / 2).attr('y', -size / 2).attr('width', size).attr('height', size).attr('rx', 10);
+            } else {
+                group.append('clipPath').attr('id', clipId).append('circle').attr('r', size / 2);
+            }
+            if (node.avatar_url) {
+                group.append('image')
+                    .attr('href', node.avatar_url)
+                    .attr('x', -size / 2)
+                    .attr('y', -size / 2)
+                    .attr('width', size)
+                    .attr('height', size)
+                    .attr('clip-path', `url(#${clipId})`)
+                    .attr('preserveAspectRatio', 'xMidYMid slice');
+            } else {
+                group.append('circle').attr('class', 'network-fallback').attr('r', size / 2);
+                group.append('text').attr('class', 'network-initials').attr('text-anchor', 'middle').attr('dy', '0.35em').text(initials(node.login));
+            }
+            if (node.node_type === 'organization') {
+                group.append('rect').attr('class', 'network-ring').attr('x', -size / 2 - 1.5).attr('y', -size / 2 - 1.5).attr('width', size + 3).attr('height', size + 3).attr('rx', 11);
+            } else {
+                group.append('circle').attr('class', 'network-ring').attr('r', size / 2 + 1.5);
+            }
         }
-        group.append('circle').attr('class', 'network-ring').attr('r', size / 2 + 1.5);
         const offset = badgeOffset(node);
         const badge = group.append('g').attr('class', 'network-badge').attr('transform', `translate(${offset.x}, ${offset.y})`);
-        const label = badgeLabel(node.login, isNarrow());
-        badge.append('rect').attr('rx', 8).attr('ry', 8).attr('height', 18).attr('y', -9);
-        badge.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').text(label);
+        const label = badgeLabel(node.login || node.full_name, isNarrow());
+        badge.append('rect').attr('rx', 8).attr('ry', 8).attr('height', node.language ? 28 : 18).attr('y', node.language ? -9 : -9);
+        badge.append('text').attr('text-anchor', 'middle').attr('dy', node.language ? '-0.05em' : '0.35em').text(label);
+        if (node.language) {
+            badge.append('text').attr('class', 'network-repo-meta').attr('text-anchor', 'middle').attr('dy', '1.15em').text(node.language);
+        }
         const textNode = badge.select('text').node();
         const measured = Math.max(32, (textNode?.getComputedTextLength?.() || label.length * 7) + 14);
         node.badgeWidth = measured;
         badge.select('rect').attr('width', measured).attr('x', -measured / 2);
+    };
+
+    const seedPositions = (nextNodes, nextLinks) => {
+        const cx = width() / 2;
+        const cy = height() / 2;
+        const repos = nextNodes.filter((node) => node.node_type === 'repository');
+        repos.forEach((node, index) => {
+            const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(repos.length, 1);
+            const radius = 118 * viewportScale();
+            node.x = node.x ?? cx + Math.cos(angle) * radius;
+            node.y = node.y ?? cy + Math.sin(angle) * radius;
+        });
+        nextNodes.forEach((node, index) => {
+            if (node.center) {
+                node.x = cx;
+                node.y = cy;
+                return;
+            }
+            if (node.x != null && node.y != null && node.node_type === 'repository') {
+                return;
+            }
+            if (node.x != null && node.y != null && Math.hypot(node.x - cx, node.y - cy) > 8) {
+                return;
+            }
+            const relatedRepos = nextLinks
+                .filter((link) => link.kind === 'repository' && (nodeKey(link.source) === String(node.id) || nodeKey(link.target) === String(node.id)))
+                .map((link) => nextNodes.find((item) => String(item.id) === (nodeKey(link.source) === String(node.id) ? nodeKey(link.target) : nodeKey(link.source))))
+                .filter(Boolean);
+            if (relatedRepos.length) {
+                node.x = relatedRepos.reduce((sum, repo) => sum + repo.x, 0) / relatedRepos.length + ((index % 5) - 2) * 12;
+                node.y = relatedRepos.reduce((sum, repo) => sum + repo.y, 0) / relatedRepos.length + ((index % 3) - 1) * 14;
+                return;
+            }
+            const angle = (index * 2.399) % (Math.PI * 2);
+            const radius = (node.degree === 'secondary' ? 230 : 150) * viewportScale();
+            node.x = cx + Math.cos(angle) * radius;
+            node.y = cy + Math.sin(angle) * radius;
+        });
+    };
+
+    const projectPayload = () => {
+        const developerNodes = payload.nodes
+            .filter((node) => ! hideSecondary || node.degree !== 'secondary')
+            .map((node) => ({ ...node, node_type: node.node_type || 'developer' }));
+        const developerIds = new Set(developerNodes.map((node) => String(node.id)));
+        let nextNodes = developerNodes;
+        let nextLinks = payload.links
+            .filter((link) => developerIds.has(String(link.source?.id ?? link.source)) && developerIds.has(String(link.target?.id ?? link.target ?? link.account_id)))
+            .map((link) => ({ ...link, kind: link.kind || 'developer' }));
+
+        if (mode === 'projects') {
+            const repoNodes = payload.repositories.map((node) => ({ ...node }));
+            const repoIds = new Set(repoNodes.map((node) => String(node.id)));
+            const repoLinks = payload.repositoryLinks.filter((link) => developerIds.has(String(link.source)) && repoIds.has(String(link.target)));
+            const mediated = new Set();
+            repoLinks.forEach((link) => mediated.add(`${link.source}:${link.project_id}`));
+            nextLinks = nextLinks.filter((link) => {
+                if (! onlyInferred(link)) {
+                    return true;
+                }
+                const shared = (link.shared_repositories || []).map((row) => Number(row.project_id));
+                return ! shared.some((projectId) => mediated.has(`${link.source?.id ?? link.source}:${projectId}`) && mediated.has(`${link.target?.id ?? link.target}:${projectId}`));
+            });
+            nextNodes = [...developerNodes, ...repoNodes];
+            nextLinks = [...nextLinks, ...repoLinks];
+        } else if (mode === 'interactions') {
+            nextLinks = nextLinks.filter((link) => hasInteraction(link));
+            const connected = new Set(nextNodes.filter((node) => node.center).map((node) => String(node.id)));
+            nextLinks.forEach((link) => {
+                connected.add(String(link.source?.id ?? link.source));
+                connected.add(String(link.target?.id ?? link.target));
+            });
+            nextNodes = nextNodes.filter((node) => connected.has(String(node.id)));
+        }
+        return { nextNodes, nextLinks };
+    };
+
+    const clusterForce = () => {
+        let simNodes = [];
+        const force = (alpha) => {
+            if (mode !== 'projects') {
+                return;
+            }
+            const repos = simNodes.filter((node) => node.node_type === 'repository');
+            simNodes.forEach((node) => {
+                if (node.center || node.node_type === 'repository' || node.fx != null) {
+                    return;
+                }
+                const related = links.filter((link) => link.kind === 'repository' && (String(link.source.id) === String(node.id) || String(link.target.id) === String(node.id)));
+                if (! related.length) {
+                    return;
+                }
+                related.forEach((link) => {
+                    const repo = String(link.source.id) === String(node.id) ? link.target : link.source;
+                    const weight = 0.045 + linkScore(link) * 0.08;
+                    node.vx += (repo.x - node.x) * weight * alpha;
+                    node.vy += (repo.y - node.y) * weight * alpha;
+                });
+            });
+            for (let i = 0; i < repos.length; i += 1) {
+                for (let j = i + 1; j < repos.length; j += 1) {
+                    const left = repos[i];
+                    const right = repos[j];
+                    const dx = right.x - left.x;
+                    const dy = right.y - left.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    if (dist < 150) {
+                        const push = ((150 - dist) / dist) * 0.08 * alpha;
+                        left.vx -= dx * push;
+                        left.vy -= dy * push;
+                        right.vx += dx * push;
+                        right.vy += dy * push;
+                    }
+                }
+            }
+        };
+        force.initialize = (next) => {
+            simNodes = next;
+        };
+        return force;
+    };
+
+    const applyGraph = (nextGraph, { animate = true, keepPositions = true } = {}) => {
+        payload = relationshipDataInterface(nextGraph);
+        expandedRepos = new Set((payload.expandedRepositories || []).map(String));
+        selectedNode = null;
+        selectedLink = null;
+        if (panel) {
+            panel.hidden = true;
+        }
+        const previous = new Map(nodes.map((node) => [String(node.id), node]));
+        const projected = projectPayload();
+        nodes = projected.nextNodes.map((node) => {
+            const existing = keepPositions ? previous.get(String(node.id)) : null;
+            return {
+                ...node,
+                login: displayLogin(node.login || node.full_name),
+                degree: node.center ? 'center' : (node.degree || 'direct'),
+                x: existing?.x,
+                y: existing?.y,
+                vx: existing?.vx ?? 0,
+                vy: existing?.vy ?? 0,
+                badgeWidth: existing?.badgeWidth,
+            };
+        });
+        const nodeById = new Map(nodes.map((node) => [String(node.id), node]));
+        const pairCount = new Map();
+        links = projected.nextLinks
+            .map((link) => ({
+                ...link,
+                source: nodeById.get(String(link.source?.id ?? link.source)),
+                target: nodeById.get(String(link.target?.id ?? link.target)) || nodeById.get(String(link.account_id)),
+            }))
+            .filter((link) => link.source && link.target)
+            .map((link) => {
+                const key = [String(link.source.id), String(link.target.id)].sort().join(':');
+                const seen = pairCount.get(key) || 0;
+                pairCount.set(key, seen + 1);
+                return { ...link, curve: seen === 0 ? 0.18 : (seen % 2 === 0 ? 1 : -1) * (0.35 + seen * 0.12) };
+            });
+
+        seedPositions(nodes, links);
+        const centerNode = nodes.find((node) => node.center);
+        if (centerNode) {
+            centerNode.fx = width() / 2;
+            centerNode.fy = height() / 2;
+            centerNode.x = centerNode.fx;
+            centerNode.y = centerNode.fy;
+        }
+
+        linkSel = linkLayer.selectAll('g.network-link-group')
+            .data(links, (link) => `${link.source.id}:${link.target.id}:${link.kind || 'developer'}:${link.degree || 'direct'}`)
+            .join(
+                (enter) => {
+                    const group = enter.append('g').attr('class', 'network-link-group').attr('opacity', animate && ! reducedMotion ? 0 : 1);
+                    group.append('path').attr('fill', 'none');
+                    if (animate && ! reducedMotion) {
+                        group.transition().duration(220).attr('opacity', 1);
+                    }
+                    return group;
+                },
+                (update) => update,
+                (exit) => {
+                    if (animate && ! reducedMotion) {
+                        exit.transition().duration(180).attr('opacity', 0).remove();
+                    } else {
+                        exit.remove();
+                    }
+                },
+            );
+        linkSel.each(function (link) {
+            const group = select(this);
+            const color = linkColor(link);
+            const score = linkScore(link);
+            group.select('path')
+                .attr('class', `network-link degree-${link.degree || 'direct'} assoc-${link.association || 'inferred'} kind-${link.kind || 'developer'}`)
+                .attr('stroke', color)
+                .attr('stroke-width', 1.1 + (score ** 1.15) * 4.4)
+                .attr('stroke-opacity', (link.degree === 'secondary' || link.degree === 'peer') ? 0.2 + score * 0.28 : 0.34 + (score ** 0.9) * 0.5)
+                .attr('stroke-dasharray', link.degree === 'secondary' || (link.association === 'inferred' && link.kind !== 'repository') ? '5 4' : null);
+        });
+
+        nodeSel = nodeLayer.selectAll('g.network-node')
+            .data(nodes, (node) => String(node.id))
+            .join(
+                (enter) => {
+                    const group = enter.append('g')
+                        .attr('class', (node) => `network-node degree-${node.degree} type-${node.node_type || 'developer'}`)
+                        .attr('tabindex', 0)
+                        .attr('role', 'button')
+                        .attr('opacity', animate && ! reducedMotion ? 0 : 1);
+                    group.each(function (node) {
+                        drawNode(select(this), node);
+                    });
+                    if (animate && ! reducedMotion) {
+                        group.transition().duration(220).attr('opacity', 1);
+                    }
+                    return group;
+                },
+                (update) => update.attr('class', (node) => `network-node degree-${node.degree} type-${node.node_type || 'developer'}`)
+                    .attr('aria-label', (node) => `${node.full_name || node.login}, ${node.node_type === 'repository' ? 'repository' : (node.kind_label || node.kind || 'account')}`),
+                (exit) => {
+                    if (animate && ! reducedMotion) {
+                        exit.transition().duration(180).attr('opacity', 0).remove();
+                    } else {
+                        exit.remove();
+                    }
+                },
+            );
+        nodeSel.attr('aria-label', (node) => `${node.full_name || node.login}, ${node.node_type === 'repository' ? 'repository' : (node.kind_label || node.kind || 'account')}`);
+        bindInteractions();
+        render();
+
+        const scale = viewportScale();
+        if (! simulation) {
+            simulation = forceSimulation(nodes);
+        } else {
+            simulation.nodes(nodes);
+        }
+        simulation
+            .force('link', forceLink(links).id((node) => node.id)
+                .distance((link) => scoreDistance(link.score) * scale)
+                .strength((link) => 0.14 + (linkScore(link) ** 0.85) * 0.52))
+            .force('charge', forceManyBody().strength(mode === 'projects' ? -86 : -64).distanceMax(420))
+            .force('collide', forceCollide().radius(collideRadius).iterations(3).strength(0.86))
+            .force('cluster', clusterForce())
+            .force('x', forceX(width() / 2).strength((node) => (node.center ? 0.4 : 0.018)))
+            .force('y', forceY(height() / 2).strength((node) => (node.center ? 0.4 : 0.018)))
+            .alphaDecay(reducedMotion ? 0.12 : 0.045)
+            .velocityDecay(0.38)
+            .on('tick', render)
+            .on('end', () => {
+                simulation.stop();
+                render();
+            });
+
+        if (reducedMotion) {
+            simulation.stop();
+            for (let i = 0; i < 180; i += 1) {
+                simulation.tick();
+            }
+            render();
+        } else if (visible) {
+            simulation.alpha(animate ? 0.85 : 0.4).restart();
+        } else {
+            render();
+        }
     };
 
     const bindInteractions = () => {
@@ -371,12 +747,16 @@ export function createRelationshipGraph(root, graph, options = {}) {
         }).on('pointerleave', () => highlight(null))
             .on('click', (event, node) => {
                 event.stopPropagation();
+                selectedNode = node;
+                selectedLink = null;
                 showPanel(node);
                 highlight(node);
             })
             .on('keydown', (event, node) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
+                    selectedNode = node;
+                    selectedLink = null;
                     showPanel(node);
                     highlight(node);
                 }
@@ -384,12 +764,16 @@ export function createRelationshipGraph(root, graph, options = {}) {
 
         linkSel.on('pointerenter', (event, link) => {
             showTooltip(link, event);
-            highlight(link.target.center ? link.source : link.target);
+            highlight(link.target.center ? link.source : link.target, link);
         }).on('pointerleave', () => {
             showTooltip(null);
             highlight(null);
         }).on('click', (event, link) => {
+            event.stopPropagation();
+            selectedLink = link;
+            selectedNode = null;
             showTooltip(link, event);
+            highlight(link.target.center ? link.source : link.target, link);
         });
 
         nodeSel.call(drag()
@@ -415,155 +799,7 @@ export function createRelationshipGraph(root, graph, options = {}) {
             }));
     };
 
-    const applyGraph = (nextGraph, { animate = true } = {}) => {
-        const data = relationshipDataInterface(nextGraph);
-        const previous = new Map(nodes.map((node) => [String(node.id), node]));
-        nodes = data.nodes.map((node) => {
-            const degree = node.center ? 'center' : (node.degree || 'direct');
-            const existing = previous.get(String(node.id));
-            return {
-                ...node,
-                login: displayLogin(node.login),
-                degree,
-                x: existing?.x ?? width() / 2,
-                y: existing?.y ?? height() / 2,
-                vx: existing?.vx ?? 0,
-                vy: existing?.vy ?? 0,
-                badgeWidth: existing?.badgeWidth,
-            };
-        });
-        const nodeById = new Map(nodes.map((node) => [String(node.id), node]));
-        links = data.links
-            .map((link) => ({
-                ...link,
-                source: nodeById.get(String(link.source)) || nodeById.get(String(link.source?.id)),
-                target: nodeById.get(String(link.target)) || nodeById.get(String(link.target?.id)) || nodeById.get(String(link.account_id)),
-            }))
-            .filter((link) => link.source && link.target);
-
-        assignLayoutTargets();
-        nodes.forEach((node) => {
-            node.x = node.tx;
-            node.y = node.ty;
-            node.vx = 0;
-            node.vy = 0;
-        });
-        separateNodes();
-        const centerNode = nodes.find((node) => node.center);
-        if (centerNode) {
-            centerNode.fx = centerNode.tx;
-            centerNode.fy = centerNode.ty;
-            centerNode.x = centerNode.tx;
-            centerNode.y = centerNode.ty;
-        }
-
-        linkSel = linkLayer.selectAll('g.network-link-group')
-            .data(links, (link) => `${link.source.id}:${link.target.id}:${link.degree || 'direct'}`)
-            .join(
-                (enter) => {
-                    const group = enter.append('g').attr('class', 'network-link-group').attr('opacity', animate && ! reducedMotion ? 0 : 1);
-                    group.append('line');
-                    group.append('line').attr('class', 'network-link-segment');
-                    if (animate && ! reducedMotion) {
-                        group.transition().duration(220).attr('opacity', 1);
-                    }
-                    return group;
-                },
-                (update) => update,
-                (exit) => {
-                    if (animate && ! reducedMotion) {
-                        exit.transition().duration(180).attr('opacity', 0).remove();
-                    } else {
-                        exit.remove();
-                    }
-                },
-            );
-        linkSel.each(function (link) {
-            const group = select(this);
-            const types = link.relationship_types || [];
-            const color = linkColor(link);
-            group.select('line')
-                .attr('class', `network-link degree-${link.degree || 'direct'} assoc-${link.association || 'inferred'}`)
-                .attr('stroke', color)
-                .attr('stroke-width', 1 + linkScore(link) * 4)
-                .attr('stroke-opacity', link.degree === 'secondary' ? 0.28 : 0.3 + linkScore(link) * 0.65)
-                .attr('stroke-dasharray', link.degree === 'secondary' || link.association === 'inferred' ? '5 4' : null);
-            const second = types[1] ? TYPE_COLORS[types[1]] : null;
-            group.select('line.network-link-segment')
-                .attr('stroke', second)
-                .attr('stroke-width', second ? 1.4 : 0)
-                .attr('stroke-opacity', second ? 0.7 : 0)
-                .attr('stroke-dasharray', second ? '3 7' : null);
-        });
-
-        nodeSel = nodeLayer.selectAll('g.network-node')
-            .data(nodes, (node) => String(node.id))
-            .join(
-                (enter) => {
-                    const group = enter.append('g')
-                        .attr('class', (node) => `network-node degree-${node.degree}`)
-                        .attr('tabindex', 0)
-                        .attr('role', 'button')
-                        .attr('opacity', animate && ! reducedMotion ? 0 : 1);
-                    group.each(function (node) {
-                        drawNode(select(this), node);
-                    });
-                    if (animate && ! reducedMotion) {
-                        group.transition().duration(220).attr('opacity', 1);
-                    }
-                    return group;
-                },
-                (update) => update.attr('class', (node) => `network-node degree-${node.degree}`)
-                    .attr('aria-label', (node) => `${node.login}, ${node.kind_label || node.kind || 'account'}`),
-                (exit) => {
-                    if (animate && ! reducedMotion) {
-                        exit.transition().duration(180).attr('opacity', 0).remove();
-                    } else {
-                        exit.remove();
-                    }
-                },
-            );
-        nodeSel.attr('aria-label', (node) => `${node.login}, ${node.kind_label || node.kind || 'account'}`);
-        separateNodes();
-        render();
-
-        if (! simulation) {
-            simulation = forceSimulation(nodes);
-        } else {
-            simulation.nodes(nodes);
-        }
-        simulation
-            .force('link', forceLink(links).id((node) => node.id)
-                .distance((link) => {
-                    const source = link.source;
-                    const target = link.target;
-                    return Math.hypot((source.tx ?? source.x) - (target.tx ?? target.x), (source.ty ?? source.y) - (target.ty ?? target.y));
-                })
-                .strength(0.08))
-            .force('charge', forceManyBody().strength(-40))
-            .force('collide', forceCollide().radius(collideRadius).iterations(3).strength(0.72))
-            .force('target', targetForce())
-            .force('x', null)
-            .force('y', null)
-            .alphaDecay(reducedMotion ? 0.12 : 0.05)
-            .velocityDecay(0.42)
-            .on('tick', render);
-
-        bindInteractions();
-        if (reducedMotion) {
-            simulation.stop();
-            for (let i = 0; i < 180; i += 1) {
-                simulation.tick();
-            }
-            render();
-        } else if (visible) {
-            simulation.alpha(animate ? 0.7 : 0.35).restart();
-        } else {
-            render();
-        }
-    };
-
-    applyGraph(graph, { animate: false });
+    applyGraph(graph, { animate: false, keepPositions: false });
 
     const observer = new IntersectionObserver((entries) => {
         visible = entries.some((entry) => entry.isIntersecting);
@@ -588,30 +824,26 @@ export function createRelationshipGraph(root, graph, options = {}) {
     };
     root.querySelector('[data-network-zoom-in]')?.addEventListener('click', () => zoomBy(1.2));
     root.querySelector('[data-network-zoom-out]')?.addEventListener('click', () => zoomBy(0.8));
-    root.querySelector('[data-network-reset]')?.addEventListener('click', () => {
+    const resetView = () => {
         scene.transition().duration(reducedMotion ? 0 : 220).call(zoomBehavior.transform, zoomIdentity);
-        assignLayoutTargets();
-        nodes.forEach((node) => {
-            node.fx = null;
-            node.fy = null;
-            node.x = node.tx;
-            node.y = node.ty;
-        });
-        separateNodes();
-        const centerNode = nodes.find((node) => node.center);
-        if (centerNode) {
-            centerNode.fx = centerNode.tx;
-            centerNode.fy = centerNode.ty;
+        hideSecondary = false;
+        selectedNode = null;
+        selectedLink = null;
+        const toggle = root.querySelector('[data-network-toggle-secondary]');
+        if (toggle) {
+            toggle.textContent = 'Hide second-degree';
         }
-        if (! reducedMotion) {
-            simulation.alpha(0.7).restart();
-        } else {
-            for (let i = 0; i < 120; i += 1) {
-                simulation.tick();
-            }
-            render();
-        }
-    });
+        applyGraph({
+            ...graph,
+            nodes: payload.nodes,
+            links: payload.links,
+            repository_nodes: payload.repositories,
+            repository_links: payload.repositoryLinks,
+            expanded_repositories: [...expandedRepos],
+            default_mode: mode,
+        }, { animate: true, keepPositions: false });
+    };
+    root.querySelector('[data-network-reset]')?.addEventListener('click', resetView);
     root.querySelector('[data-network-fullscreen]')?.addEventListener('click', async () => {
         if (document.fullscreenElement) {
             await document.exitFullscreen();
@@ -621,8 +853,51 @@ export function createRelationshipGraph(root, graph, options = {}) {
             await root.requestFullscreen();
         }
     });
+    root.querySelector('[data-network-toggle-secondary]')?.addEventListener('click', (event) => {
+        hideSecondary = ! hideSecondary;
+        event.currentTarget.textContent = hideSecondary ? 'Show second-degree' : 'Hide second-degree';
+        applyGraph({
+            nodes: payload.nodes,
+            links: payload.links,
+            repository_nodes: payload.repositories,
+            repository_links: payload.repositoryLinks,
+            center: payload.center,
+            default_mode: mode,
+            expanded_repositories: [...expandedRepos],
+        }, { animate: true, keepPositions: true });
+    });
     panel?.querySelector('[data-network-panel-close]')?.addEventListener('click', () => {
         panel.hidden = true;
+        selectedNode = null;
+        selectedLink = null;
+        highlight(null);
+    });
+    svg.addEventListener('click', (event) => {
+        if (event.target !== svg && event.target !== viewport.node()) {
+            return;
+        }
+        selectedNode = null;
+        selectedLink = null;
+        highlight(null);
+    });
+
+    const setMode = (nextMode) => {
+        mode = nextMode;
+        section.querySelectorAll('[data-network-mode]').forEach((button) => {
+            button.setAttribute('aria-selected', button.getAttribute('data-network-mode') === mode ? 'true' : 'false');
+        });
+        applyGraph({
+            nodes: payload.nodes,
+            links: payload.links,
+            repository_nodes: payload.repositories,
+            repository_links: payload.repositoryLinks,
+            center: payload.center,
+            default_mode: mode,
+            expanded_repositories: [...expandedRepos],
+        }, { animate: true, keepPositions: true });
+    };
+    section.querySelectorAll('[data-network-mode]').forEach((button) => {
+        button.addEventListener('click', () => setMode(button.getAttribute('data-network-mode') || 'projects'));
     });
 
     svg.addEventListener('keydown', (event) => {
@@ -639,35 +914,17 @@ export function createRelationshipGraph(root, graph, options = {}) {
             zoomBy(1.15);
         } else if (event.key === '-' || event.key === '_') {
             zoomBy(0.85);
-        } else if (event.key === 'Escape' && panel) {
-            panel.hidden = true;
+        } else if (event.key === 'Escape') {
+            selectedNode = null;
+            selectedLink = null;
+            highlight(null);
+            if (panel) {
+                panel.hidden = true;
+            }
         } else if (event.key === '0') {
             scene.call(zoomBehavior.transform, zoomIdentity);
         }
     });
-
-    if (! reducedMotion) {
-        svg.addEventListener('pointermove', (event) => {
-            if (! visible || simulation.alpha() < 0.02) {
-                return;
-            }
-            const rect = svg.getBoundingClientRect();
-            const x = ((event.clientX - rect.left) / rect.width) * width();
-            const y = ((event.clientY - rect.top) / rect.height) * height();
-            nodes.forEach((node) => {
-                if (node.center || node.fx != null) {
-                    return;
-                }
-                const dx = node.x - x;
-                const dy = node.y - y;
-                const dist = Math.hypot(dx, dy);
-                if (dist < 90 && dist > 1) {
-                    node.vx += (dx / dist) * 0.35;
-                    node.vy += (dy / dist) * 0.35;
-                }
-            });
-        });
-    }
 
     const resize = () => {
         svg.setAttribute('viewBox', `0 0 ${width()} ${height()}`);
@@ -678,20 +935,11 @@ export function createRelationshipGraph(root, graph, options = {}) {
         nodeSel.each(function (node) {
             drawNode(select(this), node);
         });
-        assignLayoutTargets();
-        nodes.forEach((node) => {
-            node.x = node.tx;
-            node.y = node.ty;
-        });
-        separateNodes();
         const centerNode = nodes.find((node) => node.center);
         if (centerNode) {
-            centerNode.fx = centerNode.tx;
-            centerNode.fy = centerNode.ty;
-            centerNode.x = centerNode.tx;
-            centerNode.y = centerNode.ty;
+            centerNode.fx = width() / 2;
+            centerNode.fy = height() / 2;
         }
-        simulation.force('target', targetForce());
         if (! reducedMotion) {
             simulation.alpha(0.3).restart();
         } else {
@@ -703,7 +951,12 @@ export function createRelationshipGraph(root, graph, options = {}) {
     return {
         simulation,
         update(nextGraph) {
-            applyGraph(nextGraph, { animate: true });
+            graph = nextGraph;
+            applyGraph(nextGraph, { animate: true, keepPositions: true });
+        },
+        setExpanded(nextGraph) {
+            graph = nextGraph;
+            applyGraph(nextGraph, { animate: true, keepPositions: true });
         },
         destroy() {
             observer.disconnect();
@@ -713,7 +966,7 @@ export function createRelationshipGraph(root, graph, options = {}) {
     };
 }
 
-const filterParams = (form) => {
+const filterParams = (form, extra = {}) => {
     const params = new URLSearchParams();
     const data = new FormData(form);
     const selected = data.getAll('rel[]').concat(data.getAll('rel'));
@@ -725,6 +978,11 @@ const filterParams = (form) => {
     ['min_score', 'degree', 'repository', 'topic', 'from', 'to', 'graph', 'automation'].forEach((key) => {
         const value = data.get(key);
         if (value !== null && String(value) !== '') {
+            params.set(key, String(value));
+        }
+    });
+    Object.entries(extra).forEach(([key, value]) => {
+        if (value !== null && value !== undefined && String(value) !== '') {
             params.set(key, String(value));
         }
     });
@@ -779,8 +1037,9 @@ export function mountRelationshipGraphs() {
             return;
         }
         let timer = 0;
-        const apply = async () => {
-            const params = filterParams(form);
+        let expandedRepos = [];
+        const apply = async (extra = {}) => {
+            const params = filterParams(form, extra);
             const url = `${endpoint}?${params.toString()}`;
             try {
                 const response = await fetch(url, { headers: { Accept: 'application/json' } });
@@ -794,7 +1053,7 @@ export function mountRelationshipGraphs() {
                 const pageUrl = new URL(window.location.href);
                 ['rel', 'rel[]', 'min_score', 'degree', 'repository', 'topic', 'from', 'to'].forEach((key) => pageUrl.searchParams.delete(key));
                 params.forEach((value, key) => {
-                    if (key === 'graph' || key === 'automation') {
+                    if (key === 'graph' || key === 'automation' || key === 'expand_repo') {
                         return;
                     }
                     pageUrl.searchParams.append(key, value);
@@ -806,11 +1065,11 @@ export function mountRelationshipGraphs() {
         };
         const schedule = () => {
             window.clearTimeout(timer);
-            timer = window.setTimeout(apply, 160);
+            timer = window.setTimeout(() => apply(expandedRepos.length ? { expand_repo: expandedRepos.join(',') } : {}), 160);
         };
         form.addEventListener('submit', (event) => {
             event.preventDefault();
-            apply();
+            apply(expandedRepos.length ? { expand_repo: expandedRepos.join(',') } : {});
         });
         form.querySelectorAll('input, select').forEach((field) => {
             field.addEventListener('change', schedule);
@@ -833,7 +1092,23 @@ export function mountRelationshipGraphs() {
                     field.value = '';
                 }
             });
+            expandedRepos = [];
             apply();
+        });
+        section.querySelector('[data-network-expand-repo]')?.addEventListener('click', (event) => {
+            const projectId = event.currentTarget.dataset.projectId;
+            if (! projectId) {
+                return;
+            }
+            if (! expandedRepos.includes(projectId)) {
+                expandedRepos.push(projectId);
+            }
+            apply({ expand_repo: expandedRepos.join(',') });
+        });
+        section.querySelector('[data-network-collapse-repo]')?.addEventListener('click', (event) => {
+            const projectId = event.currentTarget.dataset.projectId;
+            expandedRepos = expandedRepos.filter((id) => id !== projectId);
+            apply(expandedRepos.length ? { expand_repo: expandedRepos.join(',') } : {});
         });
     });
 }

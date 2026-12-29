@@ -693,6 +693,28 @@ body { padding-bottom: 4.5rem; }
     font-weight: 700;
 }
 .developer-network { width: 100%; }
+.network-modes {
+    display: inline-flex;
+    gap: 0.2rem;
+    padding: 0.18rem;
+    margin: 0.55rem 0 0.2rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--card);
+}
+.network-modes button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 0.32rem 0.8rem;
+    min-height: 2rem;
+}
+.network-modes button[aria-selected="true"] {
+    background: var(--teal);
+    color: #fff;
+}
+html[data-theme="dark"] .network-modes button[aria-selected="true"] { color: #102221; }
 .network-filters { margin: 0.7rem 0 0.4rem; }
 .network-chip-row, .network-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.45rem; }
 .network-chip {
@@ -725,15 +747,20 @@ body { padding-bottom: 4.5rem; }
 .network-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.55rem; }
 .network-canvas { display: block; width: 100%; min-height: 620px; touch-action: none; }
 .network-link { stroke: var(--muted); }
-.network-link.degree-secondary { stroke: var(--line); }
+.network-link.degree-secondary, .network-link.degree-peer { stroke: var(--line); }
 .network-link.is-active { stroke: var(--teal); }
-.network-link.is-faded, .network-node.is-faded { opacity: 0.18; }
+.network-link.is-faded, .network-node.is-faded { opacity: 0.16; }
 .network-node { cursor: grab; }
 .network-ring { fill: none; stroke: var(--teal); stroke-width: 1.5; }
+.network-repo-body { fill: var(--card); stroke: var(--teal); stroke-width: 1.6; }
+.network-repo-icon { fill: none; stroke: var(--teal-dark); stroke-width: 1.5; }
+.network-hit { fill: transparent; stroke: none; }
+.network-cluster { fill: color-mix(in srgb, var(--teal) 8%, transparent); stroke: color-mix(in srgb, var(--teal) 18%, transparent); }
 .network-fallback { fill: #3d5a80; }
-.network-initials, .network-badge text { fill: var(--ink); font-size: 12px; font-family: "Source Sans 3", sans-serif; }
+.network-initials, .network-badge text, .network-repo-label { fill: var(--ink); font-size: 12px; font-family: "Source Sans 3", sans-serif; }
 .network-initials { fill: white; font-weight: 700; }
 .network-badge rect { fill: var(--card); stroke: var(--line); }
+.network-repo-meta { fill: var(--muted); font-size: 10px; }
 .network-tooltip {
     position: absolute;
     z-index: 3;

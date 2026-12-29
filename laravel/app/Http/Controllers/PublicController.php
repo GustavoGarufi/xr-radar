@@ -282,7 +282,7 @@ class PublicController extends Controller
         $account = $this->catalog->account($id);
         $expanded = request('graph') === 'expanded';
         $includeAutomation = request('automation') === '1';
-        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to']);
+        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to', 'expand_repo', 'repo_limit']);
 
         return response()->json(
             app(\App\Services\AccountRelationshipGraph::class)->forAccount($account, $expanded, $includeAutomation, true, $graphFilters)
@@ -296,7 +296,7 @@ class PublicController extends Controller
         $presented = app(\App\Services\AccountDirectoryQuery::class)->present($account);
         $expanded = request('graph') === 'expanded';
         $includeAutomation = request('automation') === '1';
-        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to']);
+        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to', 'expand_repo', 'repo_limit']);
 
         return view('public.account', [
             ...$profile,

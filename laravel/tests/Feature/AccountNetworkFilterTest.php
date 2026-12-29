@@ -173,6 +173,36 @@ class AccountNetworkFilterTest extends TestCase
             collect($second['nodes'])->pluck('id')->all(),
         );
         $this->assertSame(8, $first['available_direct']);
+        $this->assertLessThanOrEqual(4, count($first['repository_nodes'] ?? []));
+        $this->assertSame('projects', $first['default_mode']);
+    }
+
+    public function test_repository_hubs_use_stored_contributions_and_stay_bounded(): void
+    {
+        $center = $this->account('CenterDev', '95061');
+        $project = $this->project('hub-repo', '93061', $center);
+        $this->contribute($project, $center, 40);
+        foreach (range(1, 6) as $index) {
+            $neighbor = $this->account('Neighbor'.$index, '9516'.$index);
+            $this->contribute($project, $neighbor, 20 - $index);
+        }
+        $extra = $this->account('ExtraDev', '95069');
+        $this->contribute($project, $extra, 2);
+
+        $graph = app(AccountRelationshipGraph::class)->forAccount($center);
+        $this->assertNotEmpty($graph['repository_nodes']);
+        $this->assertSame('hub-repo', $graph['repository_nodes'][0]['login']);
+        $this->assertTrue(collect($graph['repository_links'])->contains(
+            fn ($link) => (int) $link['source'] === $center->id && $link['full_name'] === 'CenterDev/hub-repo'
+        ));
+        $this->assertFalse(collect($graph['edges'])->contains(fn ($edge) => ($edge['login'] ?? '') === 'ExtraDev'));
+
+        $expanded = app(AccountRelationshipGraph::class)->forAccount($center, false, false, true, [
+            'expand_repo' => $project->id,
+        ]);
+        $this->assertContains($project->id, $expanded['expanded_repositories']);
+        $this->assertTrue(collect($expanded['nodes'])->contains(fn ($node) => ($node['login'] ?? '') === 'ExtraDev'));
+        $this->assertLessThanOrEqual(8, collect($expanded['nodes'])->where('degree', 'expanded')->count());
     }
 
     public function test_network_endpoint_filters_from_stored_evidence_only(): void
