@@ -691,10 +691,11 @@ body { padding-bottom: 4.5rem; }
 .network-chip-row, .network-legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.45rem; }
 .network-chip {
     display: inline-flex; align-items: center; gap: 0.35rem;
-    padding: 0.18rem 0.55rem; border-radius: 999px;
+    padding: 0.32rem 0.65rem; border-radius: 999px;
     border: 1px solid var(--chip, var(--line));
     background: color-mix(in srgb, var(--chip, var(--teal)) 12%, var(--card));
     font-size: 0.82rem;
+    min-height: 2rem;
 }
 .network-chip small { color: var(--muted); }
 .network-legend-item { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; color: var(--muted); }
@@ -716,7 +717,7 @@ body { padding-bottom: 4.5rem; }
 }
 .network-graph:fullscreen { background: var(--card); padding: 0.6rem; }
 .network-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.55rem; }
-.network-canvas { display: block; width: 100%; min-height: 360px; touch-action: none; }
+.network-canvas { display: block; width: 100%; min-height: 620px; touch-action: none; }
 .network-link { stroke: var(--muted); }
 .network-link.degree-secondary { stroke: var(--line); }
 .network-link.is-active { stroke: var(--teal); }
@@ -724,7 +725,7 @@ body { padding-bottom: 4.5rem; }
 .network-node { cursor: grab; }
 .network-ring { fill: none; stroke: var(--teal); stroke-width: 1.5; }
 .network-fallback { fill: #3d5a80; }
-.network-initials, .network-badge text { fill: var(--ink); font-size: 10px; font-family: "Source Sans 3", sans-serif; }
+.network-initials, .network-badge text { fill: var(--ink); font-size: 12px; font-family: "Source Sans 3", sans-serif; }
 .network-initials { fill: white; font-weight: 700; }
 .network-badge rect { fill: var(--card); stroke: var(--line); }
 .network-tooltip {
@@ -749,8 +750,62 @@ body { padding-bottom: 4.5rem; }
     border-radius: 10px;
 }
 .network-table { margin-top: 0.8rem; }
-@media (max-width: 768px) {
-    .account-directory .col-recent { display: none; }
+@media (max-width: 640px) {
+    .account-directory-wrap { overflow: visible; }
+    .account-directory,
+    .account-directory tbody { display: block; width: 100%; }
+    .account-directory thead { display: none; }
+    .account-directory tr {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.18rem;
+        width: 100%;
+        padding: 0.85rem 0.9rem 0.75rem;
+        border-bottom: 1px solid var(--line);
+    }
+    .account-directory td {
+        display: block;
+        width: auto;
+        border: 0;
+        padding: 0.12rem 0;
+        min-width: 0;
+    }
+    .account-directory td[data-label="Account"],
+    .account-directory td[data-label="Tags"] { grid-column: 1 / -1; }
+    .account-directory td[data-label="Tags"] { margin: 0.2rem 0 0.35rem; }
+    .account-directory td[data-metric] {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 0.8rem;
+        white-space: nowrap;
+    }
+    .account-directory td[data-metric]::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-weight: 600;
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+    .account-directory td[data-optional-col] { display: none; }
+    .account-directory.show-owned td[data-optional-col="owned"],
+    .account-directory.show-issues td[data-optional-col="issues"],
+    .account-directory.show-bugs td[data-optional-col="bugs"],
+    .account-directory.show-closed td[data-optional-col="closed"],
+    .account-directory.show-pulls td[data-optional-col="pulls"],
+    .account-directory.show-reviews td[data-optional-col="reviews"],
+    .account-directory.show-kind td[data-optional-col="kind"],
+    .account-directory.show-coverage td[data-optional-col="coverage"] { display: flex; }
+    .account-directory .col-recent { display: flex; }
+    .account-tag-list { width: 100%; }
+    .network-chip { max-width: 100%; min-height: 2.25rem; }
+    .network-chip span { white-space: normal; }
+    .network-filter-fields { display: grid; grid-template-columns: 1fr; }
+    .network-filter-fields input,
+    .network-filter-fields select,
+    .network-filter-fields button { width: 100%; }
+    .network-canvas { min-height: 540px; }
+    .network-toolbar button { flex: 1 1 auto; min-height: 2.4rem; }
 }
 @media (prefers-reduced-motion: reduce) {
     .network-node, .network-link { transition: none; }

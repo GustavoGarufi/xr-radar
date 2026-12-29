@@ -164,7 +164,7 @@
                 'text' => 'Each row is a durable GitHub account ID. Observed commits are the latest stored contribution counts. Projects contributed to is a distinct repository count. Those two figures are not interchangeable. Missing coverage stays blank rather than zero. Sampled or capped history is labeled. Tags describe stored roles, not developer quality. Recently observed means the first stored participation evidence is recent; it does not mean the person is a new developer. Uncollected activity is not treated as inactivity. /api/v1/accounts uses the same publication policy.',
             ])
         </div>
-        <div class="table-wrap">
+        <div class="table-wrap account-directory-wrap">
             <table class="account-directory" data-account-directory>
                 <thead>
                     <tr>
@@ -193,7 +193,7 @@
                         $hiddenTags = array_slice($tags, 3);
                     @endphp
                     <tr>
-                        <td>
+                        <td data-label="Account">
                             <span class="account-identity">
                                 @if($account->avatar_url)
                                     <img src="{{ $account->avatar_url }}" alt="" width="28" height="28">
@@ -203,7 +203,7 @@
                                 <a href="{{ route('account', $account->id) }}">{{ $account->login }}</a>
                             </span>
                         </td>
-                        <td>
+                        <td data-label="Tags">
                             <span class="account-tag-list">
                                 @forelse($visibleTags as $tag)
                                     <a class="topic-badge" href="{{ $tagUrl($tag['key']) }}">{{ $tag['label'] }}</a>
@@ -220,18 +220,18 @@
                                 @endif
                             </span>
                         </td>
-                        <td class="tabular">{{ $row['observed_commit_count'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['projects_contributed_to'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['pull_requests_merged'] ?? '—' }}</td>
-                        <td class="col-recent">{{ $row['last_observed_activity'] ? radar_date($row['last_observed_activity']) : '—' }}</td>
-                        <td class="tabular" data-optional-col="owned">{{ $row['owned_repositories'] ?? '—' }}</td>
-                        <td class="tabular" data-optional-col="issues">{{ $row['issues_reported'] ?? '—' }}</td>
-                        <td class="tabular" data-optional-col="bugs">{{ $row['bugs_reported'] ?? '—' }}</td>
-                        <td class="tabular" data-optional-col="closed">{{ $row['issues_closed'] ?? '—' }}</td>
-                        <td class="tabular" data-optional-col="pulls">{{ $row['pull_requests_authored'] ?? '—' }}</td>
-                        <td class="tabular" data-optional-col="reviews">{{ $row['reviews_submitted'] ?? '—' }}</td>
-                        <td data-optional-col="kind">{{ $row['kind_label'] }}</td>
-                        <td data-optional-col="coverage">
+                        <td class="tabular" data-label="Commits" data-metric>{{ $row['observed_commit_count'] ?? '—' }}</td>
+                        <td class="tabular" data-label="Projects" data-metric>{{ $row['projects_contributed_to'] ?? '—' }}</td>
+                        <td class="tabular" data-label="Merged" data-metric>{{ $row['pull_requests_merged'] ?? '—' }}</td>
+                        <td class="col-recent" data-label="Last activity" data-metric>{{ $row['last_observed_activity'] ? radar_date($row['last_observed_activity']) : '—' }}</td>
+                        <td class="tabular" data-optional-col="owned" data-label="Owned" data-metric>{{ $row['owned_repositories'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="issues" data-label="Issues" data-metric>{{ $row['issues_reported'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="bugs" data-label="Bugs" data-metric>{{ $row['bugs_reported'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="closed" data-label="Closed" data-metric>{{ $row['issues_closed'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="pulls" data-label="PRs" data-metric>{{ $row['pull_requests_authored'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="reviews" data-label="Reviews" data-metric>{{ $row['reviews_submitted'] ?? '—' }}</td>
+                        <td data-optional-col="kind" data-label="Kind" data-metric>{{ $row['kind_label'] }}</td>
+                        <td data-optional-col="coverage" data-label="Coverage" data-metric>
                             <span class="coverage-badge" title="{{ $row['coverage_label'] }}">{{ $row['coverage_label'] }}</span>
                         </td>
                     </tr>

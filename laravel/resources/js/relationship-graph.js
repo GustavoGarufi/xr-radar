@@ -1,9 +1,18 @@
-import { forceCenter, forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
+import { forceCollide, forceLink, forceManyBody, forceSimulation } from 'd3-force';
 import { drag } from 'd3-drag';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
 
-const NODE_SIZE = { center: 64, direct: 44, secondary: 32 };
+const nodeSizeFor = (node, canvasWidth) => {
+    const narrow = canvasWidth < 520;
+    if (node.center || node.degree === 'center') {
+        return narrow ? 58 : 68;
+    }
+    if (node.degree === 'secondary') {
+        return narrow ? 30 : 34;
+    }
+    return narrow ? 42 : 46;
+};
 const TYPE_COLORS = {
     shared_repositories: '#0f5f5c',
     overlapping_commits: '#3d5a80',
@@ -21,9 +30,16 @@ const displayLogin = (login) => {
 
 const initials = (login) => displayLogin(login).slice(0, 2).toUpperCase();
 
-const nodeSize = (node) => NODE_SIZE[node.degree] || (node.center ? NODE_SIZE.center : NODE_SIZE.direct);
+const badgeLabel = (login, narrow = false) => {
+    const value = displayLogin(login);
+    const limit = narrow ? 13 : 16;
+    return value.length > limit ? `${value.slice(0, limit - 1)}…` : value;
+};
 
-const collideRadius = (node) => nodeSize(node) / 2 + 16;
+const estimateBadgeWidth = (login, narrow = false) => {
+    const label = badgeLabel(login, narrow);
+    return Math.max(36, label.length * 7.1 + 16);
+};
 
 const linkScore = (link) => Math.max(0, Math.min(1, Number(link.score) || 0));
 
@@ -40,16 +56,6 @@ const evidenceText = (link) => {
         .map(([key, value]) => `${key} ${value}`)
         .join(', ');
     return `${displayLogin(link.login)} · ${link.association || 'inferred'} · ${types}. Shared repositories ${link.shared_repository_count ?? 0}. ${repos || 'No shared commit snapshot.'} Issues ${link.issue_interactions ?? 0}, pull requests ${link.pull_interactions ?? 0}, reviews ${link.review_interactions ?? 0}. Score ${link.score ?? '—'}${breakdown ? ` (${breakdown})` : ''}. ${(link.limitations || []).join(' ')}`.trim();
-};
-
-const hashAngle = (id, salt) => {
-    const text = `${id}:${salt}`;
-    let hash = 0;
-    for (let i = 0; i < text.length; i += 1) {
-        hash = ((hash << 5) - hash) + text.charCodeAt(i);
-        hash |= 0;
-    }
-    return ((hash >>> 0) % 360) * (Math.PI / 180);
 };
 
 export const relationshipDataInterface = (graph) => ({
@@ -85,8 +91,131 @@ export function createRelationshipGraph(root, graph, options = {}) {
     }
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const width = () => Math.max(320, root.clientWidth || 720);
-    const height = () => Math.max(360, Math.min(640, Math.round(width() * 0.62)));
+    const width = () => Math.max(280, root.clientWidth || 720);
+    const height = () => {
+        const canvasWidth = width();
+        if (canvasWidth < 520) {
+            return Math.max(540, Math.round(canvasWidth * 1.72));
+        }
+        return Math.max(620, Math.min(780, Math.round(canvasWidth * 0.70)));
+    };
+    const nodeSize = (node) => nodeSizeFor(node, width());
+    const isNarrow = () => width() < 520;
+    const badgeWidth = (node) => node.badgeWidth || estimateBadgeWidth(node.login, isNarrow());
+    const badgeOffset = (node) => {
+        const size = nodeSize(node);
+        return { x: 0, y: size / 2 + 16 };
+    };
+    const collideRadius = (node) => {
+        const size = nodeSize(node);
+        const offset = badgeOffset(node);
+        return Math.max(size / 2 + 20, badgeWidth(node) / 2 + 8, Math.hypot(offset.x, offset.y) + 12);
+    };
+    const layoutBox = () => {
+        const canvasWidth = width();
+        const canvasHeight = height();
+        const narrow = canvasWidth < 520;
+        const padX = narrow ? 62 : 86;
+        const padY = narrow ? 64 : 72;
+        return {
+            cx: canvasWidth / 2,
+            cy: canvasHeight / 2,
+            rxOuter: Math.max(92, canvasWidth / 2 - padX),
+            ryOuter: Math.max(92, canvasHeight / 2 - padY),
+            rxInner: Math.max(72, (canvasWidth / 2 - padX) * (narrow ? 0.50 : 0.46)),
+            ryInner: Math.max(72, (canvasHeight / 2 - padY) * (narrow ? 0.50 : 0.46)),
+        };
+    };
+    const placeOnEllipse = (items, rx, ry, angleOffset) => {
+        const box = layoutBox();
+        items.forEach((node, index) => {
+            const angle = angleOffset + (index * 2 * Math.PI) / Math.max(items.length, 1);
+            node.layoutAngle = angle;
+            node.tx = box.cx + Math.cos(angle) * rx;
+            node.ty = box.cy + Math.sin(angle) * ry;
+        });
+    };
+    const assignLayoutTargets = () => {
+        const box = layoutBox();
+        const centerNode = nodes.find((node) => node.center || node.degree === 'center');
+        if (centerNode) {
+            centerNode.tx = box.cx;
+            centerNode.ty = box.cy;
+            centerNode.layoutAngle = 0;
+        }
+        const direct = nodes
+            .filter((node) => node.degree === 'direct')
+            .sort((left, right) => String(left.login).localeCompare(String(right.login)));
+        const secondary = nodes
+            .filter((node) => node.degree === 'secondary')
+            .sort((left, right) => String(left.login).localeCompare(String(right.login)));
+        placeOnEllipse(direct, box.rxInner, box.ryInner, -Math.PI / 2);
+        const secondaryOffset = -Math.PI / 2 + (secondary.length ? Math.PI / secondary.length : 0);
+        placeOnEllipse(secondary, box.rxOuter, box.ryOuter, secondaryOffset);
+        nodes.forEach((node) => {
+            if (node.tx == null || node.ty == null) {
+                node.tx = box.cx;
+                node.ty = box.cy;
+            }
+        });
+    };
+    const nodeBounds = (node) => {
+        const size = nodeSize(node);
+        const offset = badgeOffset(node);
+        const halfBadge = badgeWidth(node) / 2;
+        return {
+            left: Math.min(node.x - size / 2, node.x + offset.x - halfBadge),
+            right: Math.max(node.x + size / 2, node.x + offset.x + halfBadge),
+            top: Math.min(node.y - size / 2, node.y + offset.y - 10),
+            bottom: Math.max(node.y + size / 2, node.y + offset.y + 10),
+        };
+    };
+    const separateNodes = (iterations = 10) => {
+        for (let step = 0; step < iterations; step += 1) {
+            for (let i = 0; i < nodes.length; i += 1) {
+                for (let j = i + 1; j < nodes.length; j += 1) {
+                    const leftNode = nodes[i];
+                    const rightNode = nodes[j];
+                    const boxA = nodeBounds(leftNode);
+                    const boxB = nodeBounds(rightNode);
+                    const overlapX = Math.min(boxA.right, boxB.right) - Math.max(boxA.left, boxB.left);
+                    const overlapY = Math.min(boxA.bottom, boxB.bottom) - Math.max(boxA.top, boxB.top);
+                    if (overlapX <= 0 || overlapY <= 0) {
+                        continue;
+                    }
+                    const dirX = leftNode.x <= rightNode.x ? -1 : 1;
+                    const dirY = leftNode.y <= rightNode.y ? -1 : 1;
+                    const pushX = (overlapX / 2 + 4) * dirX;
+                    const pushY = (overlapY / 2 + 4) * dirY;
+                    if (! leftNode.center) {
+                        leftNode.x += overlapX <= overlapY ? pushX : pushX * 0.4;
+                        leftNode.y += overlapX <= overlapY ? pushY * 0.4 : pushY;
+                    }
+                    if (! rightNode.center) {
+                        rightNode.x -= overlapX <= overlapY ? pushX : pushX * 0.4;
+                        rightNode.y -= overlapX <= overlapY ? pushY * 0.4 : pushY;
+                    }
+                }
+            }
+            nodes.forEach(bound);
+        }
+    };
+    const targetForce = (strength = 0.68) => {
+        let simNodes = [];
+        const force = (alpha) => {
+            simNodes.forEach((node) => {
+                if (node.fx != null || node.fy != null) {
+                    return;
+                }
+                node.vx += ((node.tx ?? node.x) - node.x) * strength * alpha;
+                node.vy += ((node.ty ?? node.y) - node.y) * strength * alpha;
+            });
+        };
+        force.initialize = (next) => {
+            simNodes = next;
+        };
+        return force;
+    };
     svg.setAttribute('viewBox', `0 0 ${width()} ${height()}`);
     svg.setAttribute('width', '100%');
     svg.setAttribute('height', String(height()));
@@ -105,9 +234,22 @@ export function createRelationshipGraph(root, graph, options = {}) {
     let visible = true;
 
     const bound = (node) => {
-        const pad = collideRadius(node) + 8;
-        node.x = Math.min(width() - pad, Math.max(pad, node.x));
-        node.y = Math.min(height() - pad, Math.max(pad, node.y));
+        if (node.x == null || node.y == null) {
+            return;
+        }
+        const box = nodeBounds(node);
+        if (box.left < 8) {
+            node.x += 8 - box.left;
+        }
+        if (box.right > width() - 8) {
+            node.x -= box.right - (width() - 8);
+        }
+        if (box.top < 8) {
+            node.y += 8 - box.top;
+        }
+        if (box.bottom > height() - 8) {
+            node.y -= box.bottom - (height() - 8);
+        }
     };
 
     const render = () => {
@@ -118,6 +260,10 @@ export function createRelationshipGraph(root, graph, options = {}) {
             .attr('x2', (link) => link.target.x)
             .attr('y2', (link) => link.target.y);
         nodeSel.attr('transform', (node) => `translate(${node.x}, ${node.y})`);
+        nodeSel.select('.network-badge').attr('transform', (node) => {
+            const offset = badgeOffset(node);
+            return `translate(${offset.x}, ${offset.y})`;
+        });
     };
 
     const relatedIds = (focus) => {
@@ -208,13 +354,15 @@ export function createRelationshipGraph(root, graph, options = {}) {
             group.append('text').attr('class', 'network-initials').attr('text-anchor', 'middle').attr('dy', '0.35em').text(initials(node.login));
         }
         group.append('circle').attr('class', 'network-ring').attr('r', size / 2 + 1.5);
-        const badge = group.append('g').attr('class', 'network-badge').attr('transform', `translate(0, ${size / 2 + 12})`);
-        const label = displayLogin(node.login);
-        badge.append('rect').attr('rx', 8).attr('ry', 8).attr('height', 16).attr('y', -8);
+        const offset = badgeOffset(node);
+        const badge = group.append('g').attr('class', 'network-badge').attr('transform', `translate(${offset.x}, ${offset.y})`);
+        const label = badgeLabel(node.login, isNarrow());
+        badge.append('rect').attr('rx', 8).attr('ry', 8).attr('height', 18).attr('y', -9);
         badge.append('text').attr('text-anchor', 'middle').attr('dy', '0.35em').text(label);
         const textNode = badge.select('text').node();
-        const badgeWidth = Math.max(28, (textNode?.getComputedTextLength?.() || label.length * 6) + 12);
-        badge.select('rect').attr('width', badgeWidth).attr('x', -badgeWidth / 2);
+        const measured = Math.max(32, (textNode?.getComputedTextLength?.() || label.length * 7) + 14);
+        node.badgeWidth = measured;
+        badge.select('rect').attr('width', measured).attr('x', -measured / 2);
     };
 
     const bindInteractions = () => {
@@ -270,19 +418,18 @@ export function createRelationshipGraph(root, graph, options = {}) {
     const applyGraph = (nextGraph, { animate = true } = {}) => {
         const data = relationshipDataInterface(nextGraph);
         const previous = new Map(nodes.map((node) => [String(node.id), node]));
-        nodes = data.nodes.map((node, index) => {
+        nodes = data.nodes.map((node) => {
             const degree = node.center ? 'center' : (node.degree || 'direct');
             const existing = previous.get(String(node.id));
-            const radius = degree === 'center' ? 0 : (degree === 'secondary' ? 210 : 128);
-            const angle = hashAngle(node.id, index);
             return {
                 ...node,
                 login: displayLogin(node.login),
                 degree,
-                x: existing?.x ?? (width() / 2 + Math.cos(angle) * radius),
-                y: existing?.y ?? (height() / 2 + Math.sin(angle) * radius),
+                x: existing?.x ?? width() / 2,
+                y: existing?.y ?? height() / 2,
                 vx: existing?.vx ?? 0,
                 vy: existing?.vy ?? 0,
+                badgeWidth: existing?.badgeWidth,
             };
         });
         const nodeById = new Map(nodes.map((node) => [String(node.id), node]));
@@ -294,12 +441,20 @@ export function createRelationshipGraph(root, graph, options = {}) {
             }))
             .filter((link) => link.source && link.target);
 
+        assignLayoutTargets();
+        nodes.forEach((node) => {
+            node.x = node.tx;
+            node.y = node.ty;
+            node.vx = 0;
+            node.vy = 0;
+        });
+        separateNodes();
         const centerNode = nodes.find((node) => node.center);
         if (centerNode) {
-            centerNode.fx = width() / 2;
-            centerNode.fy = height() / 2;
-            centerNode.x = width() / 2;
-            centerNode.y = height() / 2;
+            centerNode.fx = centerNode.tx;
+            centerNode.fy = centerNode.ty;
+            centerNode.x = centerNode.tx;
+            centerNode.y = centerNode.ty;
         }
 
         linkSel = linkLayer.selectAll('g.network-link-group')
@@ -369,6 +524,8 @@ export function createRelationshipGraph(root, graph, options = {}) {
                 },
             );
         nodeSel.attr('aria-label', (node) => `${node.login}, ${node.kind_label || node.kind || 'account'}`);
+        separateNodes();
+        render();
 
         if (! simulation) {
             simulation = forceSimulation(nodes);
@@ -378,20 +535,18 @@ export function createRelationshipGraph(root, graph, options = {}) {
         simulation
             .force('link', forceLink(links).id((node) => node.id)
                 .distance((link) => {
-                    const score = linkScore(link);
-                    if (link.degree === 'secondary') {
-                        return 150 - score * 40;
-                    }
-                    return 108 - score * 42;
+                    const source = link.source;
+                    const target = link.target;
+                    return Math.hypot((source.tx ?? source.x) - (target.tx ?? target.x), (source.ty ?? source.y) - (target.ty ?? target.y));
                 })
-                .strength((link) => 0.18 + linkScore(link) * 0.55))
-            .force('charge', forceManyBody().strength((node) => (node.degree === 'center' ? -420 : -220)))
-            .force('collide', forceCollide().radius(collideRadius).iterations(3).strength(0.9))
-            .force('center', forceCenter(width() / 2, height() / 2))
-            .force('x', forceX(width() / 2).strength(0.04))
-            .force('y', forceY(height() / 2).strength(0.04))
-            .alphaDecay(reducedMotion ? 0.12 : 0.045)
-            .velocityDecay(0.38)
+                .strength(0.08))
+            .force('charge', forceManyBody().strength(-40))
+            .force('collide', forceCollide().radius(collideRadius).iterations(3).strength(0.72))
+            .force('target', targetForce())
+            .force('x', null)
+            .force('y', null)
+            .alphaDecay(reducedMotion ? 0.12 : 0.05)
+            .velocityDecay(0.42)
             .on('tick', render);
 
         bindInteractions();
@@ -435,18 +590,18 @@ export function createRelationshipGraph(root, graph, options = {}) {
     root.querySelector('[data-network-zoom-out]')?.addEventListener('click', () => zoomBy(0.8));
     root.querySelector('[data-network-reset]')?.addEventListener('click', () => {
         scene.transition().duration(reducedMotion ? 0 : 220).call(zoomBehavior.transform, zoomIdentity);
-        nodes.forEach((node, index) => {
-            const radius = node.degree === 'center' ? 0 : (node.degree === 'secondary' ? 210 : 128);
-            const angle = hashAngle(node.id, index);
+        assignLayoutTargets();
+        nodes.forEach((node) => {
             node.fx = null;
             node.fy = null;
-            node.x = width() / 2 + Math.cos(angle) * radius;
-            node.y = height() / 2 + Math.sin(angle) * radius;
+            node.x = node.tx;
+            node.y = node.ty;
         });
+        separateNodes();
         const centerNode = nodes.find((node) => node.center);
         if (centerNode) {
-            centerNode.fx = width() / 2;
-            centerNode.fy = height() / 2;
+            centerNode.fx = centerNode.tx;
+            centerNode.fy = centerNode.ty;
         }
         if (! reducedMotion) {
             simulation.alpha(0.7).restart();
@@ -517,14 +672,30 @@ export function createRelationshipGraph(root, graph, options = {}) {
     const resize = () => {
         svg.setAttribute('viewBox', `0 0 ${width()} ${height()}`);
         svg.setAttribute('height', String(height()));
+        nodeSel.each(function () {
+            select(this).selectAll('*').remove();
+        });
+        nodeSel.each(function (node) {
+            drawNode(select(this), node);
+        });
+        assignLayoutTargets();
+        nodes.forEach((node) => {
+            node.x = node.tx;
+            node.y = node.ty;
+        });
+        separateNodes();
         const centerNode = nodes.find((node) => node.center);
         if (centerNode) {
-            centerNode.fx = width() / 2;
-            centerNode.fy = height() / 2;
+            centerNode.fx = centerNode.tx;
+            centerNode.fy = centerNode.ty;
+            centerNode.x = centerNode.tx;
+            centerNode.y = centerNode.ty;
         }
-        simulation.force('center', forceCenter(width() / 2, height() / 2));
+        simulation.force('target', targetForce());
         if (! reducedMotion) {
             simulation.alpha(0.3).restart();
+        } else {
+            render();
         }
     };
     window.addEventListener('resize', resize);
