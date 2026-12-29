@@ -67,6 +67,63 @@ class UxCommunityPassTest extends TestCase
             ->assertDontSee('data-compare-toggle', false);
     }
 
+    public function test_compare_links_languages_owners_and_stored_contributors(): void
+    {
+        $owner = $this->account('scene-owner', '94001', 'Organization');
+        $top = $this->account('TopCommitter', '94002', 'User');
+        $second = $this->account('SecondCommitter', '94003', 'User');
+        $third = $this->account('ThirdCommitter', '94004', 'User');
+        $fourth = $this->account('FourthCommitter', '94005', 'User');
+        $fifth = $this->account('FifthCommitter', '94006', 'User');
+        $sixth = $this->account('SixthCommitter', '94007', 'User');
+        $covered = $this->project('covered-compare', '92101', [
+            'owner_account_id' => $owner->id,
+            'owner' => 'scene-owner',
+            'full_name' => 'scene-owner/covered-compare',
+            'language' => 'Kotlin',
+            'last_contributor_success_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->contribute($covered, $top, 50);
+        $this->contribute($covered, $second, 40);
+        $this->contribute($covered, $third, 30);
+        $this->contribute($covered, $fourth, 20);
+        $this->contribute($covered, $fifth, 10);
+        $this->contribute($covered, $sixth, 5);
+        $missingOwner = $this->project('unowned-compare', '92102', [
+            'owner' => 'ghost-owner',
+            'full_name' => 'ghost-owner/unowned-compare',
+            'language' => 'Swift',
+        ]);
+
+        $html = $this->get('/compare?ids='.$covered->id.','.$missingOwner->id)->assertOk()->getContent();
+        $this->assertStringContainsString('href="'.route('directory', ['language' => 'Kotlin']).'"', $html);
+        $this->assertStringContainsString('href="'.route('account', $owner->id).'"', $html);
+        $this->assertStringContainsString('scene-owner', $html);
+        $this->assertStringContainsString('ghost-owner', $html);
+        $this->assertStringNotContainsString('href="'.route('account', 0).'"', $html);
+        $this->assertStringContainsString('TopCommitter', $html);
+        $this->assertStringContainsString('FifthCommitter', $html);
+        $this->assertStringNotContainsString('SixthCommitter', $html);
+        $this->assertStringContainsString('View all', $html);
+        $this->assertStringContainsString(route('project', $covered->id).'#contributors', $html);
+        $this->assertStringContainsString('Contributors not collected', $html);
+
+        $table = $this->get('/compare/table?ids='.$covered->id)->assertOk()->getContent();
+        $this->assertStringContainsString('language-badge', $table);
+        $this->assertStringContainsString('TopCommitter', $table);
+
+        $facts = $this->getJson('/compare/facts?ids='.$covered->id.','.$missingOwner->id)->assertOk()->json('data');
+        $this->assertStringContainsString('/projects?language=Kotlin', $facts[0]['language_links'][0]['href']);
+        $this->assertSame($owner->id, $facts[0]['owner_account_id']);
+        $this->assertNotNull($facts[0]['owner_href']);
+        $this->assertNull($facts[1]['owner_href']);
+        $this->assertFalse($facts[0]['contributors']['missing']);
+        $this->assertCount(5, $facts[0]['contributors']['top']);
+        $this->assertSame('TopCommitter', $facts[0]['contributors']['top'][0]['login']);
+        $this->assertTrue($facts[1]['contributors']['missing']);
+        $this->assertSame([], $facts[1]['contributors']['top']);
+    }
+
     public function test_account_directory_sorts_server_side_and_separates_commits_from_projects(): void
     {
         config(['radar.clock' => '2026-12-20T12:00:00Z']);

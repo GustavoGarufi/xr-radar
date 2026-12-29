@@ -210,7 +210,7 @@
         </div>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="contributors">
         <div class="surface-head">
             <h2>Maintainers and commit contributors</h2>
             @include('public.partials.info-tip', [

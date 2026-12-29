@@ -158,6 +158,15 @@ def main() -> int:
                 raise SystemExit("Compare page is missing documented compatibility")
             if "Community file share" not in compare_html:
                 raise SystemExit("Compare page is missing stored health signals")
+            if "language-badge" not in compare_html and first.get("display_languages"):
+                raise SystemExit("Compare page is missing language badge links")
+            if first.get("owner_account_id") and ("/accounts/" + str(first["owner_account_id"])) not in compare_html:
+                raise SystemExit("Compare page is missing the owner account link")
+            if "Top contributors" not in compare_html:
+                raise SystemExit("Compare page is missing stored contributors")
+            table_html = fetch("/compare/table?ids=" + str(first["id"]))
+            if "Compared projects" not in table_html or "Top contributors" not in table_html:
+                raise SystemExit("Shared compare table did not render")
             if "quality_score" in compare_html:
                 raise SystemExit("Compare page added a quality score")
             if "Documented compatibility" in project_html:

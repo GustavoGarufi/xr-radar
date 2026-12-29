@@ -102,7 +102,8 @@
                     <li>The collapsed footer shows the selected projects and count. Open it to compare stored facts without leaving the page. Escape closes the panel.</li>
                     <li>The selection stays in this tab during internal navigation and clears on a browser refresh.</li>
                     <li>Missing metrics stay blank. Hidden, private, unrecognized-license, and unknown IDs are refused.</li>
-                    <li>Documented compatibility and stored health signals appear on the compare fallback page. These signals are not a quality score.</li>
+                    <li>Language badges open the directory language filter. Stored owners and contributors link to account profiles. The top five stored contributors appear with a View all link to the project contributor list. Missing contributor coverage stays labeled.</li>
+                    <li>Documented compatibility and stored health signals appear in the shared comparison table. These signals are not a quality score.</li>
                 </ul>
             </li>
         </ol>

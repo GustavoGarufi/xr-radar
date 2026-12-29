@@ -251,6 +251,10 @@ class CatalogAnalytics
     private function compareFacts(Project $project): array
     {
         $latestRelease = $project->releases->first();
+        $languages = $project->displayLanguages();
+        $contributorView = $this->catalog->projectContributors($project);
+        $storedContributors = $contributorView['contributors'];
+        $contributorsMissing = $project->contributorsNeverCollected();
 
         return [
             'id' => $project->id,
@@ -261,13 +265,32 @@ class CatalogAnalytics
             'stars' => $project->stars,
             'forks' => $project->forks,
             'language' => $project->language,
-            'display_languages' => $project->displayLanguages(),
+            'display_languages' => $languages,
+            'language_links' => collect($languages)->map(fn (string $language) => [
+                'name' => $language,
+                'href' => route('directory', ['language' => $language]),
+            ])->values()->all(),
             'pushed_at' => $project->pushed_at?->utc()->toIso8601String(),
             'archived' => $project->archived,
             'open_issue_count' => $project->open_issue_count,
             'open_bug_count' => $project->open_bug_count,
             'owner_account_id' => $project->owner_account_id,
             'owner_login' => $project->ownerAccount?->login ?: $project->owner,
+            'owner_href' => $project->owner_account_id ? route('account', $project->owner_account_id) : null,
+            'contributors' => [
+                'missing' => $contributorsMissing,
+                'coverage_label' => $project->contributorCoverageLabel(),
+                'incomplete' => (bool) $contributorView['incomplete'] || $project->contributorsAreStale(),
+                'observed_on' => $contributorView['observed_on'],
+                'total' => $contributorsMissing ? null : $storedContributors->count(),
+                'top' => $contributorsMissing ? [] : $storedContributors->take(5)->map(fn ($row) => [
+                    'login' => $row->account?->login,
+                    'account_id' => $row->account?->id,
+                    'href' => $row->account ? route('account', $row->account->id) : null,
+                    'contributions' => $row->contributions,
+                ])->values()->all(),
+                'view_all_href' => route('project', $project->id).'#contributors',
+            ],
             'latest_release_at' => $latestRelease?->published_at?->utc()->toIso8601String(),
             'compatibility' => $project->compatibilityFacts->map(fn ($fact) => [
                 'fact_kind' => $fact->fact_kind,

@@ -889,25 +889,13 @@ document.querySelector('[data-compare-run]')?.addEventListener('click', async ()
         return;
     }
     try {
-        const response = await fetch(`/compare/facts?ids=${rows.map((row) => row.id).join(',')}`, { headers: { Accept: 'application/json' } });
+        const response = await fetch(`/compare/table?ids=${rows.map((row) => row.id).join(',')}`, { headers: { Accept: 'text/html' } });
         if (! response.ok) {
             compareFeedback('Comparison could not load stored facts for that selection.');
             return;
         }
-        const payload = await response.json();
-        const projects = payload.data || [];
-        const fact = (label, reader) => `<tr><td>${escapeHtml(label)}</td>${projects.map((project) => `<td>${reader(project)}</td>`).join('')}</tr>`;
         results.hidden = false;
-        results.innerHTML = `<table><caption>Compared projects</caption><thead><tr><th>Fact</th>${projects.map((project) => `<th><a href="/projects/${escapeHtml(project.id)}">${escapeHtml(project.full_name)}</a></th>`).join('')}</tr></thead><tbody>
-            ${fact('Stars', (project) => escapeHtml(project.stars ?? '—'))}
-            ${fact('Forks', (project) => escapeHtml(project.forks ?? '—'))}
-            ${fact('License', (project) => escapeHtml(project.license_spdx || '—'))}
-            ${fact('Languages', (project) => escapeHtml((project.display_languages || []).join(', ') || '—'))}
-            ${fact('Last push', (project) => escapeHtml(project.pushed_at || '—'))}
-            ${fact('Open issues', (project) => escapeHtml(project.open_issue_count ?? '—'))}
-            ${fact('Open bugs', (project) => escapeHtml(project.open_bug_count ?? '—'))}
-            ${fact('Owner', (project) => escapeHtml(project.owner_login || '—'))}
-        </tbody></table>`;
+        results.innerHTML = await response.text();
         compareFeedback('Showing stored comparison facts.');
     } catch (error) {
         compareFeedback('Comparison could not load stored facts for that selection.');

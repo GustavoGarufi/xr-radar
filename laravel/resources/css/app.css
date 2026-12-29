@@ -635,6 +635,9 @@ body { padding-bottom: 4.5rem; }
     background: var(--badge);
 }
 .compare-search { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.6rem 0; color: var(--muted); }
+.compare-contributors { margin: 0; padding-left: 1.1rem; }
+.compare-contributors li { margin: 0.15rem 0; }
+.compare-view-all { display: inline-block; margin-top: 0.35rem; }
 .compare-drawer-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin: 0.8rem 0; }
 .project-tabs a[aria-current="page"] {
     font-weight: 700;

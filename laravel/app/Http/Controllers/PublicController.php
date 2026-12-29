@@ -131,6 +131,14 @@ class PublicController extends Controller
         ]);
     }
 
+    public function compareTable(Request $request): View
+    {
+        $ids = $this->parseCompareIds($request->query('ids'));
+        $comparison = $this->analytics->compare($ids);
+
+        return view('public.partials.compare-facts', $comparison);
+    }
+
     public function library(Request $request): View
     {
         $tab = in_array($request->query('tab'), ['starred', 'watched', 'followed', 'searches', 'feed'], true)
