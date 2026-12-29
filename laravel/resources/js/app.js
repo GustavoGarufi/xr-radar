@@ -1035,6 +1035,23 @@ const writeContributeMap = (kind, value) => {
     }
 };
 const readContributePrefs = () => readContributeMap('prefs');
+const contributeTrackerLabels = {
+    '': 'Not tracked',
+    interested: 'Interested',
+    investigating: 'Investigating',
+    working: 'Working on',
+    pr_submitted: 'PR submitted',
+    completed: 'Completed',
+};
+const writeContributeTracker = (id, status) => {
+    const tracker = readContributeMap('tracker');
+    if (status) {
+        tracker[id] = status;
+    } else {
+        delete tracker[id];
+    }
+    writeContributeMap('tracker', tracker);
+};
 const syncContributeUi = () => {
     const bookmarks = readContributeMap('bookmarks');
     const tracker = readContributeMap('tracker');
@@ -1042,11 +1059,28 @@ const syncContributeUi = () => {
         const id = String(button.getAttribute('data-opportunity-bookmark') || '');
         const active = Boolean(bookmarks[id]);
         button.setAttribute('aria-pressed', active ? 'true' : 'false');
-        button.textContent = active ? 'Bookmarked' : 'Bookmark';
+        button.setAttribute('aria-label', active ? 'Remove bookmark' : 'Bookmark opportunity');
+        button.setAttribute('title', active ? 'Remove bookmark' : 'Bookmark');
+        if (! button.querySelector('svg')) {
+            button.textContent = active ? 'Bookmarked' : 'Bookmark';
+        }
     });
     document.querySelectorAll('[data-opportunity-status]').forEach((select) => {
         const id = String(select.getAttribute('data-opportunity-status') || '');
         select.value = tracker[id] || '';
+    });
+    document.querySelectorAll('[data-opportunity-tracker]').forEach((menu) => {
+        const id = String(menu.getAttribute('data-opportunity-tracker') || '');
+        const status = tracker[id] || '';
+        menu.setAttribute('data-status', status);
+        const label = menu.querySelector('[data-tracker-label]');
+        if (label) {
+            label.textContent = contributeTrackerLabels[status] || 'Not tracked';
+        }
+        menu.querySelectorAll('[data-opportunity-status-set]').forEach((button) => {
+            const selected = String(button.getAttribute('data-status') || '') === status;
+            button.setAttribute('aria-selected', selected ? 'true' : 'false');
+        });
     });
     const form = document.querySelector('[data-contribute-prefs]');
     if (form) {
@@ -1089,13 +1123,19 @@ document.querySelectorAll('[data-opportunity-bookmark]').forEach((button) => {
 document.querySelectorAll('[data-opportunity-status]').forEach((select) => {
     select.addEventListener('change', () => {
         const id = String(select.getAttribute('data-opportunity-status') || '');
-        const tracker = readContributeMap('tracker');
-        if (select.value) {
-            tracker[id] = select.value;
-        } else {
-            delete tracker[id];
+        writeContributeTracker(id, select.value);
+        syncContributeUi();
+    });
+});
+document.querySelectorAll('[data-opportunity-status-set]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const id = String(button.getAttribute('data-opportunity-status-set') || '');
+        writeContributeTracker(id, String(button.getAttribute('data-status') || ''));
+        const menu = button.closest('[data-opportunity-tracker]');
+        if (menu) {
+            menu.removeAttribute('open');
         }
-        writeContributeMap('tracker', tracker);
+        syncContributeUi();
     });
 });
 const contributeRecommendationUrl = () => {
@@ -1117,6 +1157,27 @@ document.querySelector('[data-contribute-recommended]')?.addEventListener('click
 if (new URLSearchParams(window.location.search).get('recommended') === '1'
     && new URLSearchParams(window.location.search).get('prefs_applied') !== '1') {
     window.location.replace(contributeRecommendationUrl());
+}
+const contributeBookmarkedUrl = () => {
+    const params = new URLSearchParams(window.location.search);
+    const ids = Object.keys(readContributeMap('bookmarks'));
+    params.set('bookmarked', '1');
+    if (ids.length) {
+        params.set('bookmark_ids', ids.join(','));
+    } else {
+        params.delete('bookmark_ids');
+    }
+    params.delete('page');
+    return `/contribute?${params.toString()}`;
+};
+document.querySelector('[data-contribute-bookmarked]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.location.assign(contributeBookmarkedUrl());
+});
+if (new URLSearchParams(window.location.search).get('bookmarked') === '1'
+    && ! new URLSearchParams(window.location.search).get('bookmark_ids')
+    && Object.keys(readContributeMap('bookmarks')).length) {
+    window.location.replace(contributeBookmarkedUrl());
 }
 if (document.querySelector('[data-contribute-library]')) {
     const bookmarks = Object.keys(readContributeMap('bookmarks'));

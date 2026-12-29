@@ -93,6 +93,10 @@ class PublicController extends Controller
             'freshness' => ['nullable', 'in:7d'],
             'automation' => ['nullable', 'in:0,1'],
             'sort' => ['nullable', 'in:score,updated,created,comments'],
+            'label' => ['nullable', 'string', 'max:200'],
+            'small' => ['nullable', 'in:1'],
+            'bookmarked' => ['nullable', 'in:1'],
+            'bookmark_ids' => ['nullable', 'string', 'max:2000'],
             'recommended' => ['nullable', 'in:1'],
             'prefs_applied' => ['nullable', 'in:1'],
             'pref_languages' => ['nullable', 'string', 'max:120'],
@@ -104,10 +108,14 @@ class PublicController extends Controller
         ]);
 
         $catalog = app(\App\Services\ContributionCatalog::class);
+        $smallProjects = app(\App\Services\EmergingDiscovery::class)->smallProjects(6);
+        if (($filters['small'] ?? '') === '1') {
+            $filters['small_ids'] = array_values(array_map('intval', array_column($smallProjects, 'id')));
+        }
 
         return view('public.contribute', [
             'opportunities' => $catalog->paginate($filters),
-            'small_projects' => app(\App\Services\EmergingDiscovery::class)->smallProjects(6),
+            'small_projects' => $smallProjects,
             'filters' => $filters,
             'recommendation' => $catalog->recommendation($filters),
         ]);

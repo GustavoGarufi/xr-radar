@@ -82,8 +82,28 @@
         <path d="m7 18 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" />
         <path d="m2 13 6 6" />
         @break
+    @case('list-todo')
+        <rect x="3" y="5" width="6" height="6" rx="1" />
+        <path d="m3 17 2 2 4-4" />
+        <path d="M13 6h8" />
+        <path d="M13 12h8" />
+        <path d="M13 18h8" />
+        @break
     @case('bookmark')
         <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+        @break
+    @case('external-link')
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        @break
+    @case('clock')
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+        @break
+    @case('circle-dot')
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="1" />
         @break
 @endswitch
 </svg>

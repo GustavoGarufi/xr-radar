@@ -68,7 +68,7 @@
                                 Accounts
                             </a>
                             <a href="{{ route('contribute') }}" @if(request()->routeIs('contribute')) aria-current="page" @endif>
-                                @include('public.partials.lucide-icon', ['name' => 'hand-helping'])
+                                @include('public.partials.lucide-icon', ['name' => 'list-todo'])
                                 Contribute
                             </a>
                         </div>

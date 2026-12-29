@@ -466,14 +466,26 @@ class ContributionCatalog
     private function applyFilters(Collection $rows, array $filters): Collection
     {
         return $rows->filter(function (array $row) use ($filters) {
-            if (! empty($filters['language']) && ! $this->languageMatches($row, [(string) $filters['language']])) {
+            if (! empty($filters['language']) && ! $this->languageMatches($row, $this->csvList((string) $filters['language']))) {
                 return false;
             }
-            if (! empty($filters['technology']) && ! in_array($filters['technology'], $row['topics'], true)) {
+            if (! empty($filters['technology']) && ! $this->topicFilterMatches($row, $this->csvList((string) $filters['technology']))) {
                 return false;
             }
             if (! empty($filters['type']) && ! in_array($filters['type'], $row['types'], true)) {
                 return false;
+            }
+            if (! empty($filters['label']) && ! $this->labelMatches($row, (string) $filters['label'])) {
+                return false;
+            }
+            if (! empty($filters['small_ids']) && ! in_array((int) ($row['project_id'] ?? 0), $filters['small_ids'], true)) {
+                return false;
+            }
+            if (($filters['bookmarked'] ?? '') === '1') {
+                $ids = array_values(array_filter(array_map('intval', explode(',', (string) ($filters['bookmark_ids'] ?? '')))));
+                if ($ids === [] || ! in_array((int) ($row['id'] ?? 0), $ids, true)) {
+                    return false;
+                }
             }
             if (! empty($filters['difficulty']) && ($row['difficulty']['value'] ?? '') !== $filters['difficulty']) {
                 return false;
@@ -643,6 +655,47 @@ class ContributionCatalog
             fn (string $item) => trim($item),
             explode(',', $value),
         ), fn (string $item) => $item !== ''));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function labelMatches(array $row, string $filter): bool
+    {
+        $wanted = $this->csvList($filter);
+        if ($wanted === []) {
+            return true;
+        }
+        $stored = array_map(
+            fn ($label) => strtolower(trim((string) $label)),
+            $row['labels'] ?? [],
+        );
+        foreach ($wanted as $label) {
+            if (! in_array(strtolower($label), $stored, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $technologies
+     */
+    private function topicFilterMatches(array $row, array $technologies): bool
+    {
+        if ($technologies === []) {
+            return true;
+        }
+        $topics = $row['topics'] ?? [];
+        foreach ($technologies as $technology) {
+            if (in_array($technology, $topics, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

@@ -323,6 +323,44 @@ class ContributionDiscoveryTest extends TestCase
         $this->get('/contribute')->assertOk()->assertSee('do not call GitHub')->assertSee('Recommended for you');
         $this->get('/library?tab=contribute')->assertOk()->assertSee('Contribution bookmarks');
         $this->postJson('/contribute/resolve', ['ids' => []])->assertOk()->assertJsonPath('data', []);
+        $html = $this->get('/contribute')->assertOk()->getContent();
+        $this->assertStringContainsString('data-icon="list-todo"', $html);
+        $this->assertStringNotContainsString('data-icon="hand-helping"', $html);
+    }
+
+    public function test_stored_label_filters_and_opportunity_cards(): void
+    {
+        $project = $this->project('board', '8301', ['language' => 'C#']);
+        $device = $this->issue($project, 12, 'Device testers needed for a very long stored issue title that should wrap cleanly on the card', ['help wanted', 'device testing', 'L10']);
+        $this->issue($project, 13, 'Generic help wanted task', ['help wanted']);
+        $this->issue($project, 14, 'Contracts chore', ['help wanted', 'contracts']);
+
+        $html = $this->get('/contribute')->assertOk()->getContent();
+        $this->assertStringContainsString('opportunity-card', $html);
+        $this->assertStringContainsString('Score breakdown', $html);
+        $this->assertStringContainsString('View issue', $html);
+        $this->assertStringContainsString('device testing', $html);
+        $this->assertStringContainsString('L10', $html);
+        $this->assertStringNotContainsString('<a class="opportunity-card"', $html);
+        $this->assertStringContainsString('data-opportunity-bookmark="'.$device->id.'"', $html);
+        $this->assertStringContainsString('Not tracked', $html);
+
+        $filtered = $this->get('/contribute?label='.urlencode('device testing'))->assertOk()->getContent();
+        $this->assertStringContainsString('Device testers needed', $filtered);
+        $this->assertStringNotContainsString('Generic help wanted task', $filtered);
+        $this->assertStringNotContainsString('Contracts chore', $filtered);
+        $this->assertStringContainsString('Label: device testing', $filtered);
+
+        $combined = $this->get('/contribute?label='.urlencode('help wanted,L10'))->assertOk()->getContent();
+        $this->assertStringContainsString('Device testers needed', $combined);
+        $this->assertStringNotContainsString('Generic help wanted task', $combined);
+        $this->assertStringContainsString('Clear all filters', $combined);
+
+        $this->get('/contribute?language=C%23')->assertOk()->assertSee('Generic help wanted task');
+        $this->get('/contribute?bookmarked=1')->assertOk()->assertDontSee('Generic help wanted task');
+        $this->get('/contribute?bookmarked=1&bookmark_ids='.$device->id)->assertOk()->assertSee('Device testers needed')->assertDontSee('Generic help wanted task');
+        $this->get('/contribute?sort=updated')->assertOk()->assertSee('Updated');
+        $this->get('/contribute?page=1')->assertOk();
     }
 
     public function test_recommended_preferences_filter_the_full_stored_set(): void
