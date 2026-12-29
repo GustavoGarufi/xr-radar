@@ -17,8 +17,6 @@
         aria-label="Add {{ $fullName }} to comparison"
         title="Compare {{ $fullName }}"
     >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3"/>
-        </svg>
+        @include('public.partials.lucide-icon', ['name' => 'arrow-left-right'])
     </button>
 @endif

@@ -7,11 +7,26 @@
     </section>
 
     <nav class="range project-tabs" aria-label="Library sections">
-        <a href="{{ route('library', ['tab' => 'starred']) }}" @if(($tab ?? 'starred') === 'starred') aria-current="page" @endif>Starred projects</a>
-        <a href="{{ route('library', ['tab' => 'watched']) }}" @if(($tab ?? '') === 'watched') aria-current="page" @endif>Watched projects</a>
-        <a href="{{ route('library', ['tab' => 'followed']) }}" @if(($tab ?? '') === 'followed') aria-current="page" @endif>Followed accounts</a>
-        <a href="{{ route('library', ['tab' => 'searches']) }}" @if(($tab ?? '') === 'searches') aria-current="page" @endif>Saved searches</a>
-        <a href="{{ route('library', ['tab' => 'feed']) }}" @if(($tab ?? '') === 'feed') aria-current="page" @endif>Feed</a>
+        <a href="{{ route('library', ['tab' => 'starred']) }}" @if(($tab ?? 'starred') === 'starred') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'star'])
+            Starred projects
+        </a>
+        <a href="{{ route('library', ['tab' => 'watched']) }}" @if(($tab ?? '') === 'watched') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'eye'])
+            Watched projects
+        </a>
+        <a href="{{ route('library', ['tab' => 'followed']) }}" @if(($tab ?? '') === 'followed') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'users-round'])
+            Followed accounts
+        </a>
+        <a href="{{ route('library', ['tab' => 'searches']) }}" @if(($tab ?? '') === 'searches') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'search'])
+            Saved searches
+        </a>
+        <a href="{{ route('library', ['tab' => 'feed']) }}" @if(($tab ?? '') === 'feed') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'rss'])
+            Feed
+        </a>
     </nav>
 
     @if(($tab ?? 'starred') === 'starred')

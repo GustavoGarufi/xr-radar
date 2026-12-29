@@ -82,8 +82,10 @@ def main() -> int:
         raise SystemExit("Primary navigation order is wrong")
     if ">Compare</a>" in nav or ">Feed</a>" in nav or ">Aggregations</a>" in nav:
         raise SystemExit("Primary navigation still has a retired standalone item")
-    if "Get started" not in nav or "Admin" not in nav:
-        raise SystemExit("Primary navigation is missing Get started or Admin")
+    if "Get started" not in nav:
+        raise SystemExit("Primary navigation is missing Get started")
+    if "Admin" in nav:
+        raise SystemExit("Primary navigation still shows Admin to unauthenticated visitors")
     if "data-compare-drawer" not in overview:
         raise SystemExit("Overview is missing the comparison drawer")
     if ">API</a>" in nav:

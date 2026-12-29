@@ -20,7 +20,7 @@ docker compose exec web php artisan radar:demo
 
 Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`. Public demo views read `projects.provenance = fixture`.
 
-Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation. Primary navigation is Overview, Directory (Projects and Accounts), Emerging, Analytics, Library, the Get started icon, the Admin icon, and the theme toggle. Get started stays its own page. Compare is a sticky drawer on public pages, with `/compare` kept as a deep-link fallback. Feed is a Library tab, and `/feed` still opens that tab. The header has no API link.
+Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation. Primary navigation is Overview, Directory (Projects and Accounts), Emerging, Analytics, Library, the Get started icon, and the theme toggle. The Admin icon appears only for a signed-in administrator. Get started stays its own page. Compare is a sticky drawer on public pages, with `/compare` kept as a deep-link fallback. Feed is a Library tab, and `/feed` still opens that tab. The header has no API link.
 
 If port 8080 is already in use, set `WEB_PORT` in `.env` to a free port and open that URL instead. This checkout's local live stack uses `WEB_PORT=19090`.
 

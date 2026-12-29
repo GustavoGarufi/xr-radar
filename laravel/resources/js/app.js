@@ -531,7 +531,7 @@ const compareButtonHtml = (row) => {
     const fullName = escapeHtml(row.full_name || '');
     const name = escapeHtml(row.name || row.full_name || '');
     const owner = escapeHtml(row.owner || '');
-    return `<button type="button" class="compare-toggle" data-compare-toggle data-project-id="${id}" data-project-name="${name}" data-full-name="${fullName}" data-owner="${owner}" aria-pressed="false" aria-label="Add ${fullName} to comparison" title="Compare ${fullName}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3"/></svg></button>`;
+    return `<button type="button" class="compare-toggle" data-compare-toggle data-project-id="${id}" data-project-name="${name}" data-full-name="${fullName}" data-owner="${owner}" aria-pressed="false" aria-label="Add ${fullName} to comparison" title="Compare ${fullName}"><svg class="nav-glyph" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>`;
 };
 const renderProjectList = (root, rows, emptyText) => {
     if (! root) {
@@ -638,11 +638,20 @@ if (document.querySelector('[data-feed-root]')) {
 
 const navToggle = document.querySelector('[data-nav-toggle]');
 const primaryNav = document.querySelector('[data-primary-nav]');
+const reduceNavMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (navToggle && primaryNav) {
-    navToggle.addEventListener('click', () => {
-        const open = ! primaryNav.classList.contains('is-open');
+    const setNavOpen = (open) => {
         primaryNav.classList.toggle('is-open', open);
         navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    navToggle.addEventListener('click', () => {
+        setNavOpen(! primaryNav.classList.contains('is-open'));
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && primaryNav.classList.contains('is-open')) {
+            setNavOpen(false);
+            navToggle.focus();
+        }
     });
 }
 document.querySelectorAll('[data-nav-dropdown]').forEach((dropdown) => {
@@ -651,20 +660,72 @@ document.querySelectorAll('[data-nav-dropdown]').forEach((dropdown) => {
     if (! toggle || ! menu) {
         return;
     }
+    let hideTimer = 0;
+    const menuLinks = () => [...menu.querySelectorAll('a')];
     const setOpen = (open) => {
-        menu.hidden = ! open;
+        window.clearTimeout(hideTimer);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        dropdown.classList.toggle('is-open', open);
+        if (open) {
+            menu.hidden = false;
+            menu.classList.remove('is-open');
+            window.setTimeout(() => menu.classList.add('is-open'), 0);
+            return;
+        }
+        menu.classList.remove('is-open');
+        const hide = () => {
+            menu.hidden = true;
+        };
+        if (reduceNavMotion) {
+            hide();
+            return;
+        }
+        hideTimer = window.setTimeout(hide, 160);
     };
-    toggle.addEventListener('click', () => setOpen(menu.hidden));
+    toggle.addEventListener('click', () => setOpen(toggle.getAttribute('aria-expanded') !== 'true'));
     toggle.addEventListener('keydown', (event) => {
         if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             setOpen(true);
-            menu.querySelector('a')?.focus();
+            window.setTimeout(() => menuLinks()[0]?.focus(), 0);
+        }
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setOpen(true);
+            window.setTimeout(() => {
+                const links = menuLinks();
+                links[links.length - 1]?.focus();
+            }, 0);
+        }
+    });
+    menu.addEventListener('keydown', (event) => {
+        const links = menuLinks();
+        const index = links.indexOf(document.activeElement);
+        if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            links[(index + 1) % links.length]?.focus();
+        }
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            links[(index - 1 + links.length) % links.length]?.focus();
+        }
+        if (event.key === 'Home') {
+            event.preventDefault();
+            links[0]?.focus();
+        }
+        if (event.key === 'End') {
+            event.preventDefault();
+            links[links.length - 1]?.focus();
         }
     });
     dropdown.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
             setOpen(false);
             toggle.focus();
         }

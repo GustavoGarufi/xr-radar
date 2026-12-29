@@ -43,14 +43,19 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('XR Radar is a public catalog of XR software.')
             ->assertDontSee('portfolio catalog');
         $overview = $this->get('/')->assertOk()->getContent();
-        $this->assertTrue(strpos($overview, '>Overview</a>') < strpos($overview, '>Directory</button>'));
-        $this->assertTrue(strpos($overview, '>Projects</a>') < strpos($overview, '>Accounts</a>'));
-        $this->assertTrue(strpos($overview, '>Emerging</a>') < strpos($overview, '>Analytics</a>'));
-        $this->assertTrue(strpos($overview, '>Analytics</a>') < strpos($overview, '>Library</a>'));
+        $navStart = strpos($overview, 'aria-label="Primary"');
+        $navEnd = strpos($overview, '</nav>', $navStart === false ? 0 : $navStart);
+        $nav = ($navStart !== false && $navEnd !== false) ? substr($overview, $navStart, $navEnd - $navStart) : '';
+        $this->assertNotSame('', $nav);
+        $this->assertTrue(strpos($nav, 'Overview') < strpos($nav, 'Directory'));
+        $this->assertTrue(strpos($nav, 'Projects') < strpos($nav, 'Accounts'));
+        $this->assertTrue(strpos($nav, 'Emerging') < strpos($nav, 'Analytics'));
+        $this->assertTrue(strpos($nav, 'Analytics') < strpos($nav, 'Library'));
         $this->assertStringNotContainsString('>Compare</a>', $overview);
         $this->assertStringNotContainsString('>Feed</a>', $overview);
         $this->assertStringNotContainsString('>Aggregations</a>', $overview);
         $this->assertStringContainsString('aria-label="Get started"', $overview);
+        $this->assertStringNotContainsString('aria-label="Admin"', $nav);
         $this->assertStringContainsString('data-compare-drawer', $overview);
         $this->assertStringNotContainsString('>API</a>', $overview);
     }

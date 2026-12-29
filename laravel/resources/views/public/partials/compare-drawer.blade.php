@@ -8,7 +8,10 @@
     </div>
     <div class="compare-drawer-panel" id="compare-drawer-panel" data-compare-panel hidden>
         <div class="surface-head">
-            <h2>Compare projects</h2>
+            <h2 class="compare-drawer-title">
+                @include('public.partials.lucide-icon', ['name' => 'arrow-left-right'])
+                Compare projects
+            </h2>
             @include('public.partials.info-tip', [
                 'label' => 'About the comparison drawer',
                 'text' => 'Select up to four publicly visible projects from any public page. Search by project name, full repository name, or catalog ID. Comparison uses stored catalog facts and makes no GitHub request. Language badges open the directory language filter. Stored owners and contributors link to account profiles. Missing contributor coverage stays labeled. The selection stays in this tab during internal navigation and clears on a browser refresh. /compare remains a deep-link fallback.',
