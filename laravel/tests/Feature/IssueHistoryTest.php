@@ -107,6 +107,30 @@ class IssueHistoryTest extends TestCase
         $this->assertNull($api['last_success_at']);
     }
 
+    public function test_capped_history_leaves_room_for_never_collected_repositories(): void
+    {
+        $this->collectorConfig();
+        config(['radar.issue_history_limit' => 2, 'radar.initial_population_share' => 50]);
+        $capped = $this->project('capped-history', '91001', 'garufi-labs');
+        $never = $this->project('never-history', '91002', 'garufi-labs');
+        IssueSyncCursor::query()->create([
+            'project_id' => $capped->id,
+            'issue_coverage' => 'capped',
+            'issue_next_page' => 3,
+            'issue_since' => null,
+        ]);
+        $capped->forceFill(['last_issue_history_check_at' => '2026-12-19T12:00:00Z'])->save();
+
+        $run = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+        $targets = $run->units()->pluck('target')->all();
+        $pages = $run->units()->get()->mapWithKeys(fn ($unit) => [$unit->target => (int) $unit->payload['page']])->all();
+
+        $this->assertEqualsCanonicalizing(['91001', '91002'], $targets);
+        $this->assertSame(3, $pages['91001']);
+        $this->assertSame(1, $pages['91002']);
+        $this->assertSame($never->external_id, '91002');
+    }
+
     public function test_capped_issue_sync_resumes_from_the_stored_next_page(): void
     {
         $this->collectorConfig();

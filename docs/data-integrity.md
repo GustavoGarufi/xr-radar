@@ -58,7 +58,7 @@ Do not delete mixed leftovers as the isolation strategy. Take a dump and follow 
 
 `last_successful_refresh_at` is the metadata freshness stamp. Discovery writes `last_observed_at` and does not mark a project fresh. Never-refreshed rows stay distinct from stale rows. Language, release and issue success timestamps stay independent.
 
-Due work is selected by priority tier and rotated by oldest attempt inside a tier. Archived and inactive projects keep last-good observations, releases, languages and issue counts. A failed unit does not erase that history.
+Due work first reserves slots for repositories missing that domain’s first successful collection, then selects by priority tier and rotates by oldest attempt inside a tier. Archived and inactive projects keep last-good observations, releases, languages and issue counts. A failed unit does not erase that history.
 
 ## Demo replay
 

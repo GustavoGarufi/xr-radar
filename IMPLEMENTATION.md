@@ -42,7 +42,7 @@
 - Live public views read `projects.provenance = live`. Demo views read `fixture` rows.
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
-- Continuous due-work dispatch is on. Collection selects due work by priority tier. Discovery writes candidates, accepts only XR-relevant public repositories, and keeps per-run search caps. Default core and search budgets stay 400. Operators can pause collection and change budgets from Filament. No catalog-size ceiling.
+- Continuous due-work dispatch is on. Collection first keeps a reserved share for repositories missing that domain’s first successful collection, then selects remaining due work by priority tier. Release units page in batches of 100 and resume from the stored next page. Discovery writes candidates, accepts only XR-relevant public repositories, and keeps per-run search caps. Default core and search budgets stay 400. Operators can pause collection and change budgets from Filament. No catalog-size ceiling.
 
 ## Blocked
 

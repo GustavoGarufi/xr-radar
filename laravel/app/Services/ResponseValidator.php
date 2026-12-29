@@ -70,7 +70,8 @@ class ResponseValidator
         if (($body['external_id'] ?? null) !== $expected['external_id']) {
             throw new CollectorException('identity_mismatch', 'Release response identity did not match.', false);
         }
-        if (! is_array($body['items'] ?? null) || count($body['items']) > 10) {
+        $maxItems = max(1, (int) ($expected['per_page'] ?? 100)) * max(1, (int) ($expected['max_pages'] ?? 1));
+        if (! is_array($body['items'] ?? null) || count($body['items']) > $maxItems) {
             throw new CollectorException('invalid_contract', 'Release item count is invalid.', false);
         }
 

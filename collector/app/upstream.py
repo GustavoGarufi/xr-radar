@@ -81,16 +81,18 @@ class FixtureTransport:
         payload = json.loads((self.root / "github-languages.json").read_text())
         return UpstreamResult(payload.get(str(external_id), {}), remaining=4988, reset_at=utcnow() + timedelta(hours=1))
 
-    def releases(self, full_name: str, per_page: int) -> UpstreamResult:
+    def releases(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
         self._maybe_fail()
         releases = json.loads((self.root / "github-releases.json").read_text())
         if full_name not in {"orbitkit/webxr-engine", "signal-yard/xr-hud", "northline/xr-hud"}:
             releases = []
+        start = (page - 1) * per_page
+        page_rows = releases[start : start + per_page]
         return UpstreamResult(
-            releases[:per_page],
+            page_rows,
             remaining=4989,
             reset_at=utcnow() + timedelta(hours=1),
-            link_next=False,
+            link_next=start + per_page < len(releases),
         )
 
     def webxr_html(self) -> str:
@@ -333,8 +335,8 @@ class LiveTransport:
     def languages(self, full_name: str) -> UpstreamResult:
         return self._github(f"/repos/{full_name}/languages")
 
-    def releases(self, full_name: str, per_page: int) -> UpstreamResult:
-        return self._github(f"/repos/{full_name}/releases", {"per_page": per_page, "page": 1})
+    def releases(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
+        return self._github(f"/repos/{full_name}/releases", {"per_page": per_page, "page": page})
 
     def list_issues(self, full_name: str, page: int, per_page: int, since: str | None) -> UpstreamResult:
         params: dict[str, Any] = {

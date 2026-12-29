@@ -11,7 +11,7 @@ class ProcessCollectionUnit implements ShouldQueue
 {
     use Queueable;
 
-    public int $timeout = 30;
+    public int $timeout = 120;
 
     public int $tries = 1;
 

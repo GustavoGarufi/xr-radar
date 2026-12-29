@@ -74,27 +74,27 @@ class CollectionSettings
 
     public function contributorLimit(): int
     {
-        return $this->limit('contributor_limit', (int) config('radar.contributor_limit', 25), 1, 50);
+        return $this->limit('contributor_limit', (int) config('radar.contributor_limit', 40), 1, 50);
     }
 
     public function issueHistoryLimit(): int
     {
-        return $this->limit('issue_history_limit', (int) config('radar.issue_history_limit', 8), 1, 40);
+        return $this->limit('issue_history_limit', (int) config('radar.issue_history_limit', 20), 1, 40);
     }
 
     public function pullLimit(): int
     {
-        return $this->limit('pull_limit', (int) config('radar.pull_limit', 8), 1, 40);
+        return $this->limit('pull_limit', (int) config('radar.pull_limit', 20), 1, 40);
     }
 
     public function communityLimit(): int
     {
-        return $this->limit('community_limit', (int) config('radar.community_limit', 15), 1, 80);
+        return $this->limit('community_limit', (int) config('radar.community_limit', 32), 1, 80);
     }
 
     public function compatibilityLimit(): int
     {
-        return $this->limit('compatibility_limit', (int) config('radar.compatibility_limit', 8), 1, 40);
+        return $this->limit('compatibility_limit', (int) config('radar.compatibility_limit', 18), 1, 40);
     }
 
     /**

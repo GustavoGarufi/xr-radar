@@ -64,7 +64,8 @@ services:
       - .env
     environment:
       COLLECTOR_URL: http://collector:8000
-    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=1", "--timeout=30"]
+    command: ["php", "artisan", "queue:work", "--sleep=1", "--tries=1", "--timeout=120"]
+    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy

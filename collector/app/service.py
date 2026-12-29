@@ -255,29 +255,47 @@ class CollectorService:
                 run_id=str(request.run_id),
                 unit_id=str(request.unit_id),
             )
-        release_result = self.transport.releases(record["full_name"], request.per_page)
-        raw_items = release_result.payload if isinstance(release_result.payload, list) else []
         accepted = []
         rejected = 0
-        for row in raw_items:
-            try:
-                normalized = normalize_release(row)
-            except (ValueError, TypeError, KeyError):
-                rejected += 1
-                continue
-            if normalized is None:
-                continue
-            accepted.append(normalized)
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        page = request.page
+        pages_fetched = 0
+        has_more = False
+        while pages_fetched < request.max_pages:
+            release_result = self.transport.releases(record["full_name"], page, request.per_page)
+            remaining = release_result.remaining if release_result.remaining is not None else remaining
+            reset_at = release_result.reset_at or reset_at
+            raw_items = release_result.payload if isinstance(release_result.payload, list) else []
+            for row in raw_items:
+                try:
+                    normalized = normalize_release(row)
+                except (ValueError, TypeError, KeyError):
+                    rejected += 1
+                    continue
+                if normalized is None:
+                    continue
+                accepted.append(normalized)
+            pages_fetched += 1
+            has_more = bool(release_result.link_next)
+            if not has_more:
+                break
+            page += 1
+        next_page = page if has_more else None
         return ReleasesResponse(
             run_id=request.run_id,
             unit_id=request.unit_id,
             acquired_at=utcnow(),
             external_id=record["external_id"],
             full_name=record["full_name"],
-            items=accepted[: request.per_page],
+            items=accepted[: request.per_page * request.max_pages],
             rejected_count=rejected,
-            has_more=release_result.link_next,
-            quota=Quota(resource="core", remaining=release_result.remaining, reset_at=release_result.reset_at),
+            page=request.page,
+            per_page=request.per_page,
+            pages_fetched=pages_fetched,
+            has_more=has_more,
+            next_page=next_page,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
         )
 
     def issues(self, request: IssuesRequest) -> IssuesResponse:

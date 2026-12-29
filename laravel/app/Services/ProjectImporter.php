@@ -127,13 +127,13 @@ class ProjectImporter
         });
     }
 
-    public function importReleases(Project $project, array $items, string $acquiredAt, bool $complete): void
+    public function importReleases(Project $project, array $items, string $acquiredAt, bool $complete, ?int $nextPage = null): void
     {
         if (! $project->matchesCurrentProvenance()) {
             return;
         }
 
-        DB::transaction(function () use ($project, $items, $acquiredAt, $complete) {
+        DB::transaction(function () use ($project, $items, $acquiredAt, $complete, $nextPage) {
             foreach ($items as $item) {
                 Release::query()->updateOrCreate(
                     [
@@ -155,6 +155,9 @@ class ProjectImporter
             $project->last_release_check_at = $acquired;
             if ($complete) {
                 $project->last_release_success_at = $acquired;
+                $project->release_next_page = null;
+            } else {
+                $project->release_next_page = max(2, (int) $nextPage);
             }
             $project->save();
         });

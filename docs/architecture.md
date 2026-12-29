@@ -25,7 +25,7 @@ The private contract covers these collection operations:
 | `POST /v1/search` | Topic or expanded query, mode and page | Normalized public repositories and rejected rows with reasons |
 | `POST /v1/repository` | GitHub ID | Current repository metadata |
 | `POST /v1/languages` | GitHub ID, then current name | Language byte counts |
-| `POST /v1/releases` | GitHub ID, then current name | First public release page |
+| `POST /v1/releases` | GitHub ID, then current name | Public release pages with a per-run cap |
 | `POST /v1/issues` | GitHub ID, then current name | Open `is:issue` and bug-labeled counts |
 | `POST /v1/issue-list` | GitHub ID, then current name | Issue history without pull requests |
 | `POST /v1/pulls` | GitHub ID, then current name | Pull request history, newly merged `merged_by`, sampled reviews |
@@ -62,7 +62,7 @@ Unavailable counts stay `null`. They are never coerced to zero.
 
 Metadata is fresh only after `last_successful_refresh_at` inside the 48-hour window. Discovery and `last_observed_at` do not count as refreshes. Never-refreshed projects are reported separately from stale ones in the overview, project pages, Filament and `/api/v1/sources`. Releases, languages, issue counts, contributors, issue history, pull requests, community profiles and compatibility use their own success timestamps.
 
-Collection runs select due projects by priority tier. Followed projects rank first once follows exist. Emerging, established active, general catalog, and inactive or archived projects follow. Tier shares allocate a run limit. Unused slots spill so the eligible catalog still rotates. Per-run limits and request budgets are operational caps, not a maximum catalog size.
+Collection runs first reserve capacity for repositories missing a domain’s first successful collection, then select remaining due projects by priority tier. Followed projects rank first once follows exist. Emerging, established active, general catalog, and inactive or archived projects follow. Tier shares allocate a run limit. Unused slots spill so the eligible catalog still rotates. Per-run limits and request budgets are operational caps, not a maximum catalog size.
 
 ## Trending
 

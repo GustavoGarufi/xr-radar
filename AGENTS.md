@@ -41,21 +41,21 @@ Trending ranks positive seven-day star gains only. Declines remain visible on th
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue or pull request sync stays incomplete and does not advance the `since` cursor. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue, pull request or release sync stays incomplete. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
 
 ## Collection safeguards
 
 - Units are claimed with a database lease and attempt token. HTTP happens outside the write transaction.
 - A completed unit is a no-op on redelivery. An expired lease can be reclaimed; the old attempt token cannot commit.
 - Laravel owns retries: three attempts, delayed backoff, no worker sleep. `not_found`, private repositories, invalid contracts and `source_changed` are not retried automatically.
-- Core and search budgets are independent and default to 400 per run. Releases and languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Compatibility units reserve three core requests. Search jobs cannot consume the core budget. Deadlines and budget stops skip remaining units and set `stop_reason`.
+- Core and search budgets are independent and default to 400 per run. Release units reserve one identity lookup plus up to two release pages. Languages reserve two core requests. Issues reserve one core identity lookup plus two search requests. Issue-list units reserve three core requests. Pull request units reserve eight core requests. Community profile units reserve two core requests. Compatibility units reserve three core requests. Search jobs cannot consume the core budget. Deadlines and budget stops skip remaining units and set `stop_reason`.
 - GitHub cooldowns persist in `quota_cooldowns` and defer later units until reset. Search and core cooldowns stay separate.
 - Authenticated issue search is paced under 30 requests/minute.
 - The collector uses GitHub ETags/`If-None-Match` where supported. Authenticated `304` responses reuse the cached payload.
 - `radar:dispatch` starts due domain work every minute. `radar:recover` reclaims expired leases and dispatches delayed units.
 - Discovery uses topic, keyword, technology, recent, date-partition, untagged, and curated-list sources. Keep per-run caps. Do not add a catalog-size ceiling.
 - Accept a repository only when stored relevance evidence supports XR classification. Creator and contributor discovery list public repositories for catalog accounts and still require XR relevance. A follow is not catalog membership.
-- Select due collection work by priority tiers. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
+- Select due collection work by priority tiers. Prefer repositories missing that domain’s first successful collection, including metadata rows that still lack an owner account ID. Tiers allocate run capacity. They do not exclude the eligible catalog from eventual collection. Archived projects keep last-good history and are not first in issue spend.
 - Operators pause collection and change intervals, tiers, per-domain limits, and core/search budgets in Filament. Manual runs still work while a domain is paused.
 
 ## Commands

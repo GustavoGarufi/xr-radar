@@ -2143,12 +2143,26 @@
             "pattern": "^[0-9]+$",
             "title": "External Id"
           },
-          "per_page": {
+          "page": {
             "type": "integer",
             "maximum": 10.0,
             "minimum": 1.0,
+            "title": "Page",
+            "default": 1
+          },
+          "per_page": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
             "title": "Per Page",
-            "default": 10
+            "default": 100
+          },
+          "max_pages": {
+            "type": "integer",
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Max Pages",
+            "default": 2
           }
         },
         "additionalProperties": false,
@@ -2196,9 +2210,32 @@
             "type": "integer",
             "title": "Rejected Count"
           },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "per_page": {
+            "type": "integer",
+            "title": "Per Page"
+          },
+          "pages_fetched": {
+            "type": "integer",
+            "title": "Pages Fetched"
+          },
           "has_more": {
             "type": "boolean",
             "title": "Has More"
+          },
+          "next_page": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Page"
           },
           "quota": {
             "$ref": "#/components/schemas/Quota"
@@ -2214,7 +2251,11 @@
           "full_name",
           "items",
           "rejected_count",
+          "page",
+          "per_page",
+          "pages_fetched",
           "has_more",
+          "next_page",
           "quota"
         ],
         "title": "ReleasesResponse"

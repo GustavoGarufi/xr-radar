@@ -45,6 +45,7 @@ class Project extends Model
             'last_refresh_attempt_at' => 'datetime',
             'last_release_check_at' => 'datetime',
             'last_release_success_at' => 'datetime',
+            'release_next_page' => 'integer',
             'last_language_check_at' => 'datetime',
             'last_language_success_at' => 'datetime',
             'last_issue_check_at' => 'datetime',

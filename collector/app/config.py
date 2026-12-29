@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     webxr_fixture: str = "webxr.html"
     connect_timeout_seconds: float = 3.0
     request_deadline_seconds: float = 15.0
-    max_response_bytes: int = 2 * 1024 * 1024
+    max_response_bytes: int = 8 * 1024 * 1024
     fixture_scenario: str = "default"
     search_pace_enabled: bool = False
 

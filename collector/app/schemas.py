@@ -52,7 +52,9 @@ class ReleasesRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
     external_id: str = Field(pattern=r"^[0-9]+$")
-    per_page: int = Field(default=10, ge=1, le=10)
+    page: int = Field(default=1, ge=1, le=10)
+    per_page: int = Field(default=100, ge=1, le=100)
+    max_pages: int = Field(default=2, ge=1, le=5)
 
 
 class WebxrRequest(StrictModel):
@@ -230,7 +232,11 @@ class ReleasesResponse(StrictModel):
     full_name: str
     items: list[ReleaseRecord]
     rejected_count: int
+    page: int
+    per_page: int
+    pages_fetched: int
     has_more: bool
+    next_page: int | None
     quota: Quota
 
 

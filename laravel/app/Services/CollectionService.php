@@ -129,12 +129,23 @@ class CollectionService
             $this->assertNoOverlap('releases');
             $run = $this->createRun('releases', $trigger, $occurrence, $asOf, $settings?->revision);
 
-            $projects = $this->priority->select($this->refreshableProjects(), 'releases', $limit, $asOf);
+            $pageMax = max(1, (int) config('radar.release_page_max', 10));
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->where(function ($query) use ($pageMax) {
+                    $query->whereNull('release_next_page')->orWhere('release_next_page', '<=', $pageMax);
+                }),
+                'releases',
+                $limit,
+                $asOf,
+            );
 
             foreach ($projects as $project) {
+                $page = max(1, (int) ($project->release_next_page ?: 1));
                 $this->addUnit($run, 'releases', $project->external_id, [
                     'external_id' => $project->external_id,
-                    'per_page' => 10,
+                    'page' => $page,
+                    'per_page' => 100,
+                    'max_pages' => max(1, (int) config('radar.release_max_pages', 2)),
                 ]);
             }
 
@@ -795,7 +806,9 @@ class CollectionService
 
                 return;
             }
-            $this->importer->importReleases($project, $body['items'], $fresh->run->as_of->toIso8601String(), ! ($body['has_more'] ?? false));
+            $complete = ! ($body['has_more'] ?? false);
+            $nextPage = $complete ? null : (int) ($body['next_page'] ?? ((int) ($payload['page'] ?? 1) + (int) ($body['pages_fetched'] ?? 1)));
+            $this->importer->importReleases($project, $body['items'], $fresh->run->as_of->toIso8601String(), $complete, $nextPage);
             $fresh->fill([
                 'status' => 'succeeded',
                 'rejected_count' => (int) ($body['rejected_count'] ?? 0),
@@ -1435,40 +1448,67 @@ class CollectionService
         $rotate = $domain === 'pulls' ? 'last_pull_check_at' : 'last_issue_history_check_at';
         $pageMax = $this->historyPageMax();
 
-        $continuing = $this->refreshableProjects()
+        $eligible = $this->refreshableProjects()
             ->publiclyVisible()
-            ->whereHas('issueSyncCursor', function ($query) use ($coverage, $nextPage, $pageMax) {
-                $query->where($coverage, 'capped')
-                    ->where($nextPage, '>', 1)
-                    ->where($nextPage, '<=', $pageMax);
-            })
-            ->orderByRaw($rotate.' is not null')
-            ->orderBy($rotate)
-            ->orderBy('id')
-            ->limit($limit)
-            ->get();
+            ->where(function ($query) use ($coverage, $nextPage, $pageMax) {
+                $query->whereDoesntHave('issueSyncCursor')
+                    ->orWhereHas('issueSyncCursor', function ($cursor) use ($coverage, $nextPage, $pageMax) {
+                        $cursor->where($coverage, '!=', 'capped')
+                            ->orWhere($nextPage, '<=', $pageMax);
+                    });
+            });
 
-        if ($continuing->count() >= $limit) {
-            return $continuing;
+        $neverCollected = $this->priority->constrainMissingFirstCollection(clone $eligible, $domain)
+            ->whereDoesntHave('issueSyncCursor', function ($query) use ($coverage, $nextPage) {
+                $query->where($coverage, 'capped')->where($nextPage, '>', 1);
+            });
+        $hasNeverCollected = (clone $neverCollected)->exists();
+        $initialSlots = $hasNeverCollected ? $this->priority->initialSlots($limit) : 0;
+        $continuationLimit = $hasNeverCollected ? max(0, $limit - $initialSlots) : $limit;
+        if ($hasNeverCollected && $limit > 1) {
+            $continuationLimit = max(1, $continuationLimit);
+            $initialSlots = min($initialSlots, $limit - $continuationLimit);
         }
 
-        $selected = $this->priority->select(
-            $this->refreshableProjects()
-                ->publiclyVisible()
-                ->whereNotIn('id', $continuing->pluck('id')->all() ?: [0])
-                ->where(function ($query) use ($coverage, $nextPage, $pageMax) {
-                    $query->whereDoesntHave('issueSyncCursor')
-                        ->orWhereHas('issueSyncCursor', function ($cursor) use ($coverage, $nextPage, $pageMax) {
-                            $cursor->where($coverage, '!=', 'capped')
-                                ->orWhere($nextPage, '<=', $pageMax);
-                        });
-                }),
-            $domain,
-            $limit - $continuing->count(),
-            $asOf,
-        );
+        $continuing = collect();
+        if ($continuationLimit > 0) {
+            $continuing = (clone $eligible)
+                ->whereHas('issueSyncCursor', function ($query) use ($coverage, $nextPage, $pageMax) {
+                    $query->where($coverage, 'capped')
+                        ->where($nextPage, '>', 1)
+                        ->where($nextPage, '<=', $pageMax);
+                })
+                ->orderByRaw($rotate.' is not null')
+                ->orderBy($rotate)
+                ->orderBy('id')
+                ->limit($continuationLimit)
+                ->get();
+        }
 
-        return $continuing->concat($selected)->values();
+        $picked = $continuing->pluck('id')->all();
+        $initial = collect();
+        if ($initialSlots > 0) {
+            $initial = $this->priority->select(
+                (clone $neverCollected)->whereNotIn('id', $picked ?: [0]),
+                $domain,
+                min($initialSlots, $limit - $continuing->count()),
+                $asOf,
+            );
+            $picked = array_merge($picked, $initial->pluck('id')->all());
+        }
+
+        $remaining = $limit - $continuing->count() - $initial->count();
+        $selected = collect();
+        if ($remaining > 0) {
+            $selected = $this->priority->select(
+                (clone $eligible)->whereNotIn('id', $picked ?: [0]),
+                $domain,
+                $remaining,
+                $asOf,
+            );
+        }
+
+        return $continuing->concat($initial)->concat($selected)->values();
     }
 
     private function historyRequestPage(?string $coverage, int $nextPage): ?int
@@ -1572,7 +1612,8 @@ class CollectionService
         return match ($operation) {
             'search' => ['core' => 0, 'search' => 1],
             'repository' => ['core' => 1, 'search' => 0],
-            'releases', 'languages' => ['core' => 2, 'search' => 0],
+            'releases' => ['core' => 1 + max(1, (int) config('radar.release_max_pages', 2)), 'search' => 0],
+            'languages' => ['core' => 2, 'search' => 0],
             'contributors' => ['core' => 3, 'search' => 0],
             'account-repositories' => ['core' => 2, 'search' => 0],
             'issues' => ['core' => 1, 'search' => 2],

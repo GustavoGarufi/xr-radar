@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\CollectionUnit;
 use App\Models\DiscoverySetting;
+use App\Models\GithubAccount;
 use App\Models\Observation;
 use App\Models\Project;
 use App\Services\CatalogSeeder;
@@ -136,6 +137,134 @@ class PriorityQueueTest extends TestCase
         $this->assertEqualsCanonicalizing(['5501', '5502', '5503', '5504'], $run->units()->pluck('target')->all());
     }
 
+    public function test_never_collected_projects_outrank_stale_higher_tier_work(): void
+    {
+        $this->collectorConfig();
+        $this->setRefreshLimit(2);
+        $ownerId = $this->ownerAccount()->id;
+        $this->project('stale-emerging', '5701', array_merge($this->emerging(), [
+            'owner_account_id' => $ownerId,
+            'last_successful_refresh_at' => '2026-12-01T12:00:00Z',
+            'last_refresh_attempt_at' => '2026-12-01T12:00:00Z',
+        ]));
+        $never = $this->project('never-general', '5702', $this->general());
+        $this->project('fresh-active', '5703', array_merge($this->established(), [
+            'owner_account_id' => $ownerId,
+            'last_successful_refresh_at' => '2026-12-20T11:00:00Z',
+            'last_refresh_attempt_at' => '2026-12-20T11:00:00Z',
+        ]));
+
+        $selected = app(CollectionPriority::class)
+            ->select(Project::query()->forCurrentProvenance(), 'metadata', 2)
+            ->pluck('external_id')
+            ->all();
+
+        $this->assertContains($never->external_id, $selected);
+        $this->assertContains('5701', $selected);
+        $this->assertNotContains('5703', $selected);
+    }
+
+    public function test_stale_reserved_slots_cannot_starve_never_collected_repositories(): void
+    {
+        $this->collectorConfig();
+        $this->setRefreshLimit(3);
+        config(['radar.initial_population_share' => 50]);
+        $ownerId = $this->ownerAccount()->id;
+        foreach (range(1, 4) as $index) {
+            $this->project('stale-emerging-'.$index, '59'.$index, array_merge($this->emerging(), [
+                'owner_account_id' => $ownerId,
+                'last_successful_refresh_at' => '2026-12-01T12:00:00Z',
+                'last_refresh_attempt_at' => '2026-12-01T12:00:00Z',
+            ]));
+        }
+        $never = $this->project('never-general', '5999', $this->general());
+
+        $selected = app(CollectionPriority::class)
+            ->select(Project::query()->forCurrentProvenance(), 'metadata', 3)
+            ->pluck('external_id')
+            ->all();
+
+        $this->assertContains($never->external_id, $selected);
+        $this->assertCount(3, $selected);
+    }
+
+    public function test_missing_owner_identity_is_initial_population_work(): void
+    {
+        $this->collectorConfig();
+        $this->setRefreshLimit(1);
+        $this->project('fresh-with-owner', '5801', array_merge($this->established(), [
+            'owner_account_id' => $this->ownerAccount()->id,
+            'last_successful_refresh_at' => '2026-12-20T11:00:00Z',
+            'last_refresh_attempt_at' => '2026-12-20T11:00:00Z',
+        ]));
+        $missingOwner = $this->project('fresh-missing-owner', '5802', array_merge($this->general(), [
+            'last_successful_refresh_at' => '2026-12-20T11:00:00Z',
+            'last_refresh_attempt_at' => '2026-12-20T11:00:00Z',
+        ]));
+
+        $run = app(CollectionService::class)->startRefresh(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+
+        $this->assertSame([$missingOwner->external_id], $run->units()->pluck('target')->all());
+    }
+
+    public function test_capped_release_sync_resumes_from_the_stored_next_page(): void
+    {
+        $this->collectorConfig();
+        config(['radar.release_limit' => 1]);
+        $settings = DiscoverySetting::query()->where('active', true)->firstOrFail();
+        $payload = $settings->payload;
+        $payload['release_limit'] = 1;
+        $settings->payload = $payload;
+        $settings->save();
+
+        $project = $this->project('paged-releases', '6101', array_merge($this->established(), [
+            'release_next_page' => 3,
+            'last_release_check_at' => '2026-12-19T12:00:00Z',
+        ]));
+
+        Http::fake(function ($request) {
+            $body = $request->data();
+            if (! str_contains($request->url(), '/v1/releases')) {
+                return Http::response(['error' => 'unexpected'], 500);
+            }
+            $this->assertSame(3, (int) $body['page']);
+            $this->assertSame(2, (int) $body['max_pages']);
+
+            return Http::response([
+                'run_id' => $body['run_id'],
+                'unit_id' => $body['unit_id'],
+                'acquired_at' => '2026-12-20T12:00:00Z',
+                'external_id' => $body['external_id'],
+                'full_name' => 'demo/paged-releases',
+                'items' => [[
+                    'external_release_id' => '7001',
+                    'tag_name' => 'v3.0.0',
+                    'name' => 'Paged',
+                    'html_url' => 'https://github.com/demo/paged-releases/releases/tag/v3.0.0',
+                    'prerelease' => false,
+                    'published_at' => '2026-12-18T12:00:00Z',
+                    'created_at' => '2026-12-18T12:00:00Z',
+                ]],
+                'rejected_count' => 0,
+                'page' => 3,
+                'per_page' => 100,
+                'pages_fetched' => 2,
+                'has_more' => true,
+                'next_page' => 5,
+                'quota' => ['resource' => 'core', 'remaining' => 4990, 'reset_at' => null],
+            ], 200);
+        });
+
+        $run = app(CollectionService::class)->startReleases(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+        $this->assertSame(3, (int) $run->units()->first()->payload['page']);
+        app(CollectionService::class)->dispatchRun($run, sync: true);
+
+        $project->refresh();
+        $this->assertNull($project->last_release_success_at);
+        $this->assertSame(5, (int) $project->release_next_page);
+        $this->assertSame(1, $project->releases()->count());
+    }
+
     public function test_settings_have_per_run_limits_and_no_catalog_ceiling(): void
     {
         app(CatalogSeeder::class)->seed();
@@ -156,7 +285,10 @@ class PriorityQueueTest extends TestCase
             $this->assertStringNotContainsString($forbidden, (string) $encoded);
         }
         $this->assertSame(3, (int) config('radar.max_attempts'));
-        $this->assertSame(45, (int) config('radar.lease_seconds'));
+        $this->assertSame(150, (int) config('radar.lease_seconds'));
+        $this->assertSame(120, (int) config('radar.worker_timeout'));
+        $this->assertSame(3600, (int) config('radar.run_deadline_seconds'));
+        $this->assertGreaterThan((int) config('radar.worker_timeout'), (int) config('radar.lease_seconds'));
     }
 
     public function test_retryable_errors_keep_three_attempts_backoff_leases_and_tokens(): void
@@ -195,6 +327,14 @@ class PriorityQueueTest extends TestCase
 
         $this->assertSame(3, $unit->attempts);
         $this->assertSame('failed', $unit->status);
+    }
+
+    private function ownerAccount(): GithubAccount
+    {
+        return GithubAccount::query()->firstOrCreate(
+            ['provider' => 'github', 'external_id' => '9001'],
+            ['login' => 'demo', 'account_type' => 'User'],
+        );
     }
 
     private function collectorConfig(): void

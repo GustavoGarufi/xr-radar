@@ -101,6 +101,36 @@ def test_releases_exclude_drafts(client, auth_header):
     assert "502" not in ids
     assert "503" in ids
 
+    wide = client.post(
+        "/v1/releases",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "per_page": 100},
+    )
+    assert wide.status_code == 200, wide.text
+    too_wide = client.post(
+        "/v1/releases",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "per_page": 101},
+    )
+    assert too_wide.status_code == 422
+    too_far = client.post(
+        "/v1/releases",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "page": 11, "per_page": 100},
+    )
+    assert too_far.status_code == 422
+    continued = client.post(
+        "/v1/releases",
+        headers=auth_header,
+        json={"run_id": RUN, "unit_id": UNIT, "external_id": "91008", "page": 1, "per_page": 2, "max_pages": 2},
+    )
+    assert continued.status_code == 200, continued.text
+    continued_body = continued.json()
+    assert continued_body["pages_fetched"] == 2
+    assert continued_body["has_more"] is False
+    assert continued_body["next_page"] is None
+    assert [item["external_release_id"] for item in continued_body["items"]] == ["501", "503"]
+
 
 def test_issues_fixture_counts(client, auth_header):
     response = client.post(

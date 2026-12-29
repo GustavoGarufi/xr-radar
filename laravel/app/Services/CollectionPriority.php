@@ -102,6 +102,18 @@ class CollectionPriority
         }
 
         $settings = $this->settings();
+        $selected = $this->selectByTiers(clone $query, $domain, $limit, $asOf, $settings);
+
+        return $this->reserveInitialPopulation(clone $query, $domain, $limit, $asOf, $settings, $selected);
+    }
+
+    /**
+     * @param  Builder<Project>  $query
+     * @param  array<string, mixed>  $settings
+     * @return Collection<int, Project>
+     */
+    private function selectByTiers(Builder $query, string $domain, int $limit, CarbonImmutable $asOf, array $settings): Collection
+    {
         $reserved = $this->reservedSlots($limit, $this->sharesFor($domain, $settings));
         $selected = collect();
         $picked = [];
@@ -115,22 +127,121 @@ class CollectionPriority
         }
 
         $remaining = $limit - $selected->count();
-        foreach (self::TIERS as $tier) {
-            if ($remaining < 1) {
-                break;
-            }
-            $rows = $this->dueInTier(clone $query, $domain, $tier, $asOf, $settings, $remaining, $picked);
-            foreach ($rows as $row) {
-                $selected->push($row);
-                $picked[] = $row->id;
-                $remaining--;
+        foreach ([true, false] as $missingOnly) {
+            foreach (self::TIERS as $tier) {
                 if ($remaining < 1) {
-                    break;
+                    break 2;
+                }
+                $tierQuery = clone $query;
+                if ($missingOnly) {
+                    $tierQuery = $this->constrainMissingFirstCollection($tierQuery, $domain);
+                }
+                $rows = $this->dueInTier($tierQuery, $domain, $tier, $asOf, $settings, $remaining, $picked);
+                foreach ($rows as $row) {
+                    $selected->push($row);
+                    $picked[] = $row->id;
+                    $remaining--;
+                    if ($remaining < 1) {
+                        break;
+                    }
                 }
             }
         }
 
         return $selected;
+    }
+
+    /**
+     * Keep a reserved share for repositories missing their first successful collection
+     * even when reserved tier slots were filled by stale refreshes.
+     *
+     * @param  Builder<Project>  $query
+     * @param  array<string, mixed>  $settings
+     * @param  Collection<int, Project>  $selected
+     * @return Collection<int, Project>
+     */
+    private function reserveInitialPopulation(Builder $query, string $domain, int $limit, CarbonImmutable $asOf, array $settings, Collection $selected): Collection
+    {
+        $need = min($limit, $this->initialSlots($limit));
+        $have = $selected->filter(fn (Project $project) => $this->missingFirstCollection($project, $domain))->count();
+        if ($have >= $need) {
+            return $selected;
+        }
+
+        $picked = $selected->pluck('id')->all();
+        $candidates = $this->selectByTiers(
+            $this->constrainMissingFirstCollection(clone $query, $domain),
+            $domain,
+            $need - $have,
+            $asOf,
+            $settings,
+        )->reject(fn (Project $project) => in_array($project->id, $picked, true))->values();
+
+        foreach ($candidates as $candidate) {
+            if ($selected->count() < $limit) {
+                $selected->push($candidate);
+                continue;
+            }
+
+            $replaceAt = null;
+            foreach ($selected as $index => $project) {
+                if (! $this->missingFirstCollection($project, $domain)) {
+                    $replaceAt = $index;
+                }
+            }
+            if ($replaceAt === null) {
+                break;
+            }
+            $selected[$replaceAt] = $candidate;
+        }
+
+        return $selected->values();
+    }
+
+    private function missingFirstCollection(Project $project, string $domain): bool
+    {
+        if (! isset(self::DOMAINS[$domain])) {
+            return false;
+        }
+
+        $success = self::DOMAINS[$domain]['success'];
+        if ($project->{$success} === null) {
+            return true;
+        }
+
+        return $domain === 'metadata' && $project->owner_account_id === null;
+    }
+
+    public function initialSlots(int $limit): int
+    {
+        $limit = max(0, $limit);
+        if ($limit < 1) {
+            return 0;
+        }
+
+        $share = max(1, min(100, (int) config('radar.initial_population_share', 50)));
+
+        return max(1, intdiv($limit * $share, 100));
+    }
+
+    /**
+     * @param  Builder<Project>  $query
+     * @return Builder<Project>
+     */
+    public function constrainMissingFirstCollection(Builder $query, string $domain): Builder
+    {
+        if (! isset(self::DOMAINS[$domain])) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $success = self::DOMAINS[$domain]['success'];
+        if ($domain === 'metadata') {
+            return $query->where(function (Builder $inner) use ($success) {
+                $inner->whereNull($success)->orWhereNull('owner_account_id');
+            });
+        }
+
+        return $query->whereNull($success);
     }
 
     /**
@@ -235,14 +346,28 @@ class CollectionPriority
 
         return $this->constrainTier($query, $tier, $asOf, $settings)
             ->when($excludeIds !== [], fn (Builder $inner) => $inner->whereNotIn('id', $excludeIds))
-            ->where(function (Builder $inner) use ($success, $freshAfter) {
+            ->where(function (Builder $inner) use ($domain, $success, $freshAfter) {
                 $inner->whereNull($success)->orWhere($success, '<', $freshAfter);
+                if ($domain === 'metadata') {
+                    $inner->orWhereNull('owner_account_id');
+                }
             })
+            ->orderByRaw($this->missingFirstOrder($domain))
             ->orderByRaw($rotate.' is not null')
             ->orderBy($rotate)
             ->orderBy('id')
             ->limit($limit)
             ->get();
+    }
+
+    private function missingFirstOrder(string $domain): string
+    {
+        $success = self::DOMAINS[$domain]['success'];
+        if ($domain === 'metadata') {
+            return 'case when '.$success.' is null or owner_account_id is null then 0 else 1 end';
+        }
+
+        return 'case when '.$success.' is null then 0 else 1 end';
     }
 
     /**
