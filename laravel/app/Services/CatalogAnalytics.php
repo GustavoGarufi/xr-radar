@@ -25,14 +25,11 @@ class CatalogAnalytics
     /**
      * @return array<string, mixed>
      */
-    /**
-     * @return array<string, mixed>
-     */
-    public function forkRankings(): array
+    public function forkRankings(bool $includeAutomation = false): array
     {
         $metrics = app(ForkMetrics::class);
         $projects = $this->catalog->visible()->with('observations')->get();
-        $rows = $projects->map(function (Project $project) use ($metrics) {
+        $rows = $projects->map(function (Project $project) use ($metrics, $includeAutomation) {
             $forks = $metrics->forProject($project);
             $active = null;
             if ($project->forkListObserved()) {
@@ -48,7 +45,7 @@ class CatalogAnalytics
                 'growth_7d' => $forks['growth_7d'],
                 'growth_30d' => $forks['growth_30d'],
                 'active_derivatives' => $active,
-                'contributors' => $project->contributorsNeverCollected() ? null : $project->contributorSnapshots()->whereNotNull('account_id')->distinct('account_id')->count('account_id'),
+                'contributors' => $project->contributorsNeverCollected() ? null : app(AccountClassifier::class)->countStoredContributors((int) $project->id, $project->contributorSnapshots()->max('observed_on'), $includeAutomation),
             ];
         });
 
@@ -58,7 +55,8 @@ class CatalogAnalytics
             'fastest_30d' => $rows->filter(fn ($row) => ($row['growth_30d']['status'] ?? '') === 'known')->sortByDesc(fn ($row) => $row['growth_30d']['absolute'])->take(8)->values(),
             'ratio' => $rows->filter(fn ($row) => $row['ratio'] !== null)->sortByDesc('ratio')->take(8)->values(),
             'active_derivatives' => $rows->filter(fn ($row) => $row['active_derivatives'] !== null)->sortByDesc('active_derivatives')->take(8)->values(),
-            'unique_contributors' => $this->contributorRankings($projects),
+            'unique_contributors' => $this->contributorRankings($projects, $includeAutomation),
+            'include_automation' => $includeAutomation,
             'external_pulls' => $this->externalPullRankings($projects),
             'contributor_friendliness' => $this->friendlinessRankings($projects),
             'note' => 'Fork rankings describe stored counts and bounded fork lists. They are not a quality score or proof of community participation. Missing history stays unknown. Contributor, external pull request, and friendliness lists use stored coverage and stay unknown when that coverage is missing.',
@@ -69,7 +67,7 @@ class CatalogAnalytics
      * @param  Collection<int, Project>  $projects
      * @return Collection<int, array<string, mixed>>
      */
-    private function contributorRankings($projects)
+    private function contributorRankings($projects, bool $includeAutomation = false)
     {
         $collected = $projects->reject(fn (Project $project) => $project->contributorsNeverCollected());
         if ($collected->isEmpty()) {
@@ -81,12 +79,9 @@ class CatalogAnalytics
             ->groupBy('project_id')
             ->pluck('latest_on', 'project_id');
         $counts = [];
+        $classifier = app(AccountClassifier::class);
         foreach ($latest as $projectId => $day) {
-            $counts[(int) $projectId] = RepositoryContributor::query()
-                ->where('project_id', $projectId)
-                ->where('observed_on', $day)
-                ->whereNotNull('account_id')
-                ->count();
+            $counts[(int) $projectId] = $classifier->countStoredContributors((int) $projectId, $day, $includeAutomation);
         }
 
         return $collected->map(fn (Project $project) => [

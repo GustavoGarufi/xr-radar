@@ -39,8 +39,9 @@ class EmergingDiscovery
             $window = in_array((int) ($filters['window'] ?? $window), [7, 30, 90], true) ? (int) ($filters['window'] ?? $window) : $window;
         }
 
+        $includeAutomation = ($filters['automation'] ?? '') === '1';
         $projects = $this->catalog->visible()->with(['observations', 'topics', 'languages', 'ownerAccount'])->get();
-        $rows = $projects->map(fn (Project $project) => $this->present($project, $window));
+        $rows = $projects->map(fn (Project $project) => $this->present($project, $window, $includeAutomation));
         $rows = $this->applyFilters($rows, $filters, $window);
         $sort = (string) ($filters['sort'] ?? ($preset['sort'] ?? 'impact'));
         $rows = $rows->sortByDesc(fn (array $row) => $this->sortValue($row, $sort, $window))->values();
@@ -69,12 +70,12 @@ class EmergingDiscovery
     /**
      * @return array<string, mixed>
      */
-    public function present(Project $project, int $window): array
+    public function present(Project $project, int $window, bool $includeAutomation = false): array
     {
         $metrics = $this->forks->forProject($project);
         $forkGrowth = $metrics['growth_'.$window.'d'] ?? $metrics['growth_30d'];
         $starGrowth = $window === 7 ? $metrics['star_growth_7d'] : ($window === 90 ? $metrics['star_growth_90d'] : $metrics['star_growth_30d']);
-        $contributor = $this->contributorStats($project);
+        $contributor = $this->contributorStats($project, $includeAutomation);
         $openOpportunities = Issue::query()->where('project_id', $project->id)->where('state', 'open')->get()
             ->filter(fn (Issue $issue) => ContributionLabels::isOpportunity($issue->labels ?? []))
             ->count();
@@ -114,7 +115,7 @@ class EmergingDiscovery
             'star_growth' => $starGrowth,
             'history_status' => $historyStatus,
             'contributors' => $contributor,
-            'new_contributors' => $this->newContributorStats($project),
+            'new_contributors' => $this->newContributorStats($project, $includeAutomation),
             'open_opportunities' => $openOpportunities,
             'help_wanted' => $helpWanted,
             'responsiveness' => $responsiveness,
@@ -212,7 +213,7 @@ class EmergingDiscovery
     /**
      * @return array{count: int|null, coverage: string}
      */
-    private function contributorStats(Project $project): array
+    private function contributorStats(Project $project, bool $includeAutomation = false): array
     {
         if ($project->contributorsNeverCollected()) {
             return ['count' => null, 'coverage' => 'unknown'];
@@ -221,11 +222,7 @@ class EmergingDiscovery
         if (! $latest) {
             return ['count' => null, 'coverage' => 'unknown'];
         }
-        $count = RepositoryContributor::query()
-            ->where('project_id', $project->id)
-            ->where('observed_on', $latest)
-            ->whereNotNull('account_id')
-            ->count();
+        $count = app(AccountClassifier::class)->countStoredContributors((int) $project->id, $latest, $includeAutomation);
 
         return [
             'count' => $count,
@@ -236,7 +233,7 @@ class EmergingDiscovery
     /**
      * @return array{count: int|null, coverage: string}
      */
-    private function newContributorStats(Project $project): array
+    private function newContributorStats(Project $project, bool $includeAutomation = false): array
     {
         if ($project->contributorsNeverCollected()) {
             return ['count' => null, 'coverage' => 'unknown'];
@@ -251,21 +248,33 @@ class EmergingDiscovery
         if ($days->count() < 2) {
             return ['count' => null, 'coverage' => 'unknown'];
         }
-        $latest = RepositoryContributor::query()
-            ->where('project_id', $project->id)
-            ->where('observed_on', $days[0])
-            ->whereNotNull('account_id')
-            ->pluck('account_id');
-        $previous = RepositoryContributor::query()
-            ->where('project_id', $project->id)
-            ->where('observed_on', $days[1])
-            ->whereNotNull('account_id')
-            ->pluck('account_id');
+        $latest = $this->contributorIdsOn($project, $days[0], $includeAutomation);
+        $previous = $this->contributorIdsOn($project, $days[1], $includeAutomation);
 
         return [
             'count' => $latest->diff($previous)->count(),
             'coverage' => $project->contributor_list_incomplete ? 'partial' : 'known',
         ];
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, int>
+     */
+    private function contributorIdsOn(Project $project, mixed $day, bool $includeAutomation)
+    {
+        $rows = RepositoryContributor::query()
+            ->with('account')
+            ->where('project_id', $project->id)
+            ->where('observed_on', $day)
+            ->whereNotNull('account_id')
+            ->get();
+        $classifier = app(AccountClassifier::class);
+
+        return $rows
+            ->filter(fn ($row) => $includeAutomation || ($row->account && ! $classifier->isAutomatedAccount($row->account)))
+            ->pluck('account_id')
+            ->map(fn ($id) => (int) $id)
+            ->values();
     }
 
     /**

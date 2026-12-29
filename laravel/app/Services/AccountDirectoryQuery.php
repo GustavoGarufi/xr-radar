@@ -33,12 +33,14 @@ class AccountDirectoryQuery
     public function present(GithubAccount $account): array
     {
         $stats = $this->statsFromRow($account);
-        $kind = $this->classifier->kind($account->login, $account->account_type);
+        $classified = $this->classifier->classify($account);
 
         return [
             'account' => $account,
-            'kind' => $kind,
-            'kind_label' => $this->classifier->kindLabel($kind),
+            'kind' => $classified['classification'],
+            'kind_label' => $classified['label'],
+            'classification' => $classified,
+            'github_type' => $classified['github_type'],
             'tags' => $this->classifier->tags($account, $stats),
             ...$stats,
         ];
@@ -170,18 +172,26 @@ class AccountDirectoryQuery
         }
 
         $kind = $filters['kind'] ?? $filters['type'] ?? null;
-        if ($kind === 'user' || $kind === 'human') {
-            $query->where('github_accounts.account_type', 'User')
-                ->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]']);
+        if (in_array($kind, ['user', 'human', 'ordinary'], true)) {
+            $query->whereRaw($this->classificationSql()." in ('personal', 'unknown')");
+        }
+        if ($kind === 'personal') {
+            $query->whereRaw($this->classificationSql()." = 'personal'");
+        }
+        if ($kind === 'unknown') {
+            $query->whereRaw($this->classificationSql()." = 'unknown'");
         }
         if ($kind === 'organization') {
-            $query->where('github_accounts.account_type', 'Organization');
+            $query->whereRaw($this->classificationSql()." = 'organization'");
         }
-        if ($kind === 'automation' || $kind === 'bot') {
-            $query->where(function (Builder $inner) {
-                $inner->where('github_accounts.account_type', 'Bot')
-                    ->orWhereRaw("lower(github_accounts.login) like ?", ['%[bot]']);
-            });
+        if ($kind === 'bot') {
+            $query->whereRaw($this->classificationSql()." = 'bot'");
+        }
+        if ($kind === 'ai_agent') {
+            $query->whereRaw($this->classificationSql()." = 'ai_agent'");
+        }
+        if ($kind === 'automation') {
+            $query->whereRaw($this->classificationSql()." in ('bot', 'ai_agent')");
         }
 
         foreach ($this->selectedTags($filters) as $tag) {
@@ -189,7 +199,7 @@ class AccountDirectoryQuery
                 'project_owner' => $query->whereRaw('coalesce(owned.owned_repositories, 0) > 0'),
                 'core_contributor' => $query->whereRaw('coalesce(contrib.max_project_commits, 0) >= ?', [
                     (int) config('radar.account_classification.core_contributor_min_commits', 50),
-                ])->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]']),
+                ])->whereRaw($this->classificationSql()." not in ('bot', 'ai_agent')"),
                 'cross_project_contributor' => $query->whereRaw('coalesce(contrib.projects_contributed_to, 0) >= ?', [
                     (int) config('radar.account_classification.cross_project_min_projects', 2),
                 ]),
@@ -199,8 +209,7 @@ class AccountDirectoryQuery
                     $inner->whereRaw('coalesce(issues_closed.issues_closed, 0) > 0')
                         ->orWhereRaw('coalesce(pulls_merged.pull_requests_merged, 0) > 0');
                 }),
-                'high_activity' => $query->where('github_accounts.account_type', 'User')
-                    ->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]'])
+                'high_activity' => $query->whereRaw($this->classificationSql()." in ('personal', 'unknown')")
                     ->where(function (Builder $inner) {
                         $inner->whereRaw('coalesce(contrib.observed_commit_count, 0) >= ?', [
                             (int) config('radar.account_classification.high_activity_min_commits', 100),
@@ -208,7 +217,7 @@ class AccountDirectoryQuery
                             (int) config('radar.account_classification.high_activity_min_projects', 3),
                         ]);
                     }),
-                'new_contributor' => $query->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]'])
+                'new_contributor' => $query->whereRaw($this->classificationSql()." not in ('bot', 'ai_agent')")
                     ->where(function (Builder $inner) {
                         $since = radar_now()->subDays((int) config('radar.account_classification.new_contributor_days', 90))->toDateTimeString();
                         $inner->whereExists(function ($exists) use ($since) {
@@ -251,10 +260,24 @@ class AccountDirectoryQuery
                             ->whereColumn('pull_requests.author_account_id', 'github_accounts.id')
                             ->where('pull_requests.github_created_at', '<', $since);
                     }),
-                'organization' => $query->where('github_accounts.account_type', 'Organization'),
-                'automation' => $query->where(function (Builder $inner) {
-                    $inner->where('github_accounts.account_type', 'Bot')
-                        ->orWhereRaw("lower(github_accounts.login) like ?", ['%[bot]']);
+                'organization' => $query->whereRaw($this->classificationSql()." = 'organization'"),
+                'bot' => $query->whereRaw($this->classificationSql()." = 'bot'"),
+                'ai_agent' => $query->whereRaw($this->classificationSql()." = 'ai_agent'"),
+                'automation' => $query->whereRaw($this->classificationSql()." in ('bot', 'ai_agent')"),
+                'ai_assisted' => $query->whereExists(function ($exists) {
+                    $exists->selectRaw('1')
+                        ->from('account_activity_evidence')
+                        ->whereColumn('account_activity_evidence.account_id', 'github_accounts.id')
+                        ->where('account_activity_evidence.kind', 'ai_assisted');
+                }),
+                'automated_contributions' => $query->where(function (Builder $inner) {
+                    $inner->whereRaw($this->classificationSql()." in ('bot', 'ai_agent')")
+                        ->orWhereExists(function ($exists) {
+                            $exists->selectRaw('1')
+                                ->from('account_activity_evidence')
+                                ->whereColumn('account_activity_evidence.account_id', 'github_accounts.id')
+                                ->where('account_activity_evidence.kind', 'automated');
+                        });
                 }),
                 default => null,
             };
@@ -284,7 +307,7 @@ class AccountDirectoryQuery
 
         match ($sort) {
             'login' => $query->orderBy('github_accounts.login', $dir),
-            'kind' => $query->orderBy('github_accounts.account_type', $dir),
+            'kind' => $query->orderByRaw($this->classificationSql().' '.$dir),
             'commits' => $query->orderByRaw('contrib.observed_commit_count is null')->orderBy('contrib.observed_commit_count', $dir),
             'projects' => $query->orderByRaw('contrib.projects_contributed_to is null')->orderBy('contrib.projects_contributed_to', $dir),
             'owned' => $query->orderByRaw('owned.owned_repositories is null')->orderBy('owned.owned_repositories', $dir),
@@ -310,11 +333,36 @@ class AccountDirectoryQuery
 
     private function kindRankSql(): string
     {
+        $classification = $this->classificationSql();
+
         return "case
-            when lower(github_accounts.login) like '%[bot]' or github_accounts.account_type = 'Bot' then 3
-            when github_accounts.account_type = 'Organization' then 1
-            when github_accounts.account_type = 'User' then 0
-            else 2
+            when {$classification} = 'personal' then 0
+            when {$classification} = 'unknown' then 1
+            when {$classification} = 'organization' then 2
+            when {$classification} = 'ai_agent' then 3
+            when {$classification} = 'bot' then 4
+            else 5
+        end";
+    }
+
+    private function classificationSql(): string
+    {
+        return "case
+            when github_accounts.classification_override in ('personal', 'organization', 'bot', 'ai_agent', 'unknown') then github_accounts.classification_override
+            when exists (
+                select 1 from account_identity_registry
+                where account_identity_registry.provider = github_accounts.provider
+                  and account_identity_registry.external_id = github_accounts.external_id
+            ) then (
+                select account_identity_registry.classification
+                from account_identity_registry
+                where account_identity_registry.provider = github_accounts.provider
+                  and account_identity_registry.external_id = github_accounts.external_id
+                limit 1
+            )
+            when github_accounts.account_type = 'Organization' then 'organization'
+            when github_accounts.account_type = 'Bot' or lower(github_accounts.login) like '%[bot]' then 'bot'
+            else 'unknown'
         end";
     }
 

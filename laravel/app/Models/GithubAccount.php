@@ -16,6 +16,10 @@ class GithubAccount extends Model
             'last_seen_at' => 'datetime',
             'last_profile_check_at' => 'datetime',
             'last_profile_success_at' => 'datetime',
+            'classification_verified_at' => 'datetime',
+            'classification_override_at' => 'datetime',
+            'ai_assisted' => 'boolean',
+            'automated_contributions' => 'boolean',
         ];
     }
 
@@ -42,6 +46,11 @@ class GithubAccount extends Model
     public function trackedCreator(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(TrackedCreator::class, 'account_id');
+    }
+
+    public function activityEvidence(): HasMany
+    {
+        return $this->hasMany(AccountActivityEvidence::class, 'account_id');
     }
 
     public function scopeWithPublicCatalogPresence(Builder $query): Builder

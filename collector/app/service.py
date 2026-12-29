@@ -796,7 +796,7 @@ class CollectorService:
                 run_id=str(request.run_id),
                 unit_id=str(request.unit_id),
             )
-        account_type = payload.get("type") if payload.get("type") in {"User", "Organization"} else None
+        account_type = payload.get("type") if payload.get("type") in {"User", "Organization", "Bot"} else None
         html_url = payload.get("html_url") if isinstance(payload.get("html_url"), str) else None
         avatar_url = payload.get("avatar_url") if isinstance(payload.get("avatar_url"), str) else None
         return AccountResponse(
@@ -825,7 +825,7 @@ class CollectorService:
                 run_id=str(request.run_id),
                 unit_id=str(request.unit_id),
             )
-        account_type = payload.get("type") if payload.get("type") in {"User", "Organization"} else None
+        account_type = payload.get("type") if payload.get("type") in {"User", "Organization", "Bot"} else None
         repos_result = self.transport.account_repositories(str(login), request.page, request.per_page)
         raw_items = repos_result.payload if isinstance(repos_result.payload, list) else []
         accepted: list[dict[str, Any]] = []

@@ -3,7 +3,10 @@
 @section('content')
     @php
         $selectedTags = $selectedTags ?? [];
-        $kind = $filters['kind'] ?? 'human';
+        $kind = $filters['kind'] ?? 'ordinary';
+        if ($kind === 'human' || $kind === 'user') {
+            $kind = 'ordinary';
+        }
         $commonTags = [
             'project_owner' => 'Project owner',
             'core_contributor' => 'Core contributor',
@@ -16,7 +19,11 @@
             'bug_reporter' => 'Bug reporter',
             'reviewer' => 'Reviewer',
             'organization' => 'Organization',
+            'bot' => 'Bot',
+            'ai_agent' => 'AI agent',
             'automation' => 'Automation',
+            'ai_assisted' => 'AI-assisted development',
+            'automated_contributions' => 'Automated contributions',
         ];
         $queryBase = collect($filters)->except(['page'])->filter(fn ($value) => $value !== null && $value !== '')->all();
         $tagUrl = function (string $tag) use ($queryBase, $selectedTags) {
@@ -31,8 +38,10 @@
             }
             if (in_array('organization', $next, true)) {
                 $query['kind'] = 'organization';
-            } elseif (in_array('automation', $next, true)) {
-                $query['kind'] = 'automation';
+            } elseif (in_array('automation', $next, true) || in_array('bot', $next, true)) {
+                $query['kind'] = in_array('bot', $next, true) ? 'bot' : 'automation';
+            } elseif (in_array('ai_agent', $next, true)) {
+                $query['kind'] = 'ai_agent';
             }
             return route('accounts', $query);
         };
@@ -40,8 +49,17 @@
         if (! empty($filters['q'])) {
             $activeFilters[] = ['key' => 'q', 'label' => 'Search', 'value' => $filters['q']];
         }
-        if ($kind && $kind !== 'human') {
-            $activeFilters[] = ['key' => 'kind', 'label' => 'Kind', 'value' => $kind === 'any' ? 'Any' : ucfirst($kind)];
+        if ($kind && $kind !== 'ordinary') {
+            $kindLabels = [
+                'any' => 'Any',
+                'personal' => 'Personal account',
+                'unknown' => 'Unknown',
+                'organization' => 'Organization',
+                'bot' => 'Bot',
+                'ai_agent' => 'AI agent',
+                'automation' => 'Bots and AI agents',
+            ];
+            $activeFilters[] = ['key' => 'kind', 'label' => 'Kind', 'value' => $kindLabels[$kind] ?? $kind];
         }
         foreach ($selectedTags as $tag) {
             $activeFilters[] = ['key' => 'tag:'.$tag, 'label' => 'Tag', 'value' => $tagLabels[$tag] ?? $tag, 'tag' => $tag];
@@ -49,19 +67,19 @@
     @endphp
     <section class="hero compact">
         <h1>Accounts</h1>
-        <p class="lede">Human accounts observed on publicly visible catalog projects. Organizations and automation stay available through filters. Default order uses stored participation. Filters stay in the URL.</p>
+        <p class="lede">Accounts observed on publicly visible catalog projects. GitHub User is not treated as proof of a personal identity. Organizations, bots, and AI agents stay available through filters. Default order uses stored participation. Filters stay in the URL.</p>
     </section>
 
     <div class="surface-head">
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About account filters',
-            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to human accounts. Kind separates human accounts, organizations, and automation. Participation tags are clickable filters and can be combined. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automation is not ranked as a human developer.',
+            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to ordinary accounts whose identity is personal or still unknown. Kind separates personal accounts, organizations, bots, AI agents, and unknown identities. GitHub User is stored separately and is not proof of a human identity. Participation tags are clickable filters and can be combined. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automated accounts are not ranked as personal developers.',
         ])
     </div>
     <form class="filters account-filters" method="get" action="{{ route('accounts') }}">
         <label>Search <input type="search" name="q" value="{{ $filters['q'] ?? '' }}"></label>
-        @if($kind !== 'human')
+        @if($kind !== 'ordinary')
             <input type="hidden" name="kind" value="{{ $kind }}">
         @endif
         @if($selectedTags !== [])
@@ -82,7 +100,7 @@
         @endforeach
     </div>
 
-    <details class="advanced-filters" @if($kind !== 'human' || array_intersect($selectedTags, ['bug_reporter', 'reviewer', 'organization', 'automation']) !== []) open @endif>
+    <details class="advanced-filters" @if($kind !== 'ordinary' || array_intersect($selectedTags, ['bug_reporter', 'reviewer', 'organization', 'automation', 'bot', 'ai_agent', 'ai_assisted', 'automated_contributions']) !== []) open @endif>
         <summary>Advanced filters</summary>
         <form class="filters" method="get" action="{{ route('accounts') }}">
             @if(! empty($filters['q']))
@@ -93,10 +111,14 @@
             @endif
             <label>Kind
                 <select name="kind">
-                    <option value="human" @selected($kind === 'human')>Human</option>
+                    <option value="ordinary" @selected($kind === 'ordinary')>Ordinary accounts</option>
                     <option value="any" @selected($kind === 'any')>Any</option>
+                    <option value="personal" @selected($kind === 'personal')>Personal account</option>
+                    <option value="unknown" @selected($kind === 'unknown')>Unknown</option>
                     <option value="organization" @selected($kind === 'organization')>Organization</option>
-                    <option value="automation" @selected($kind === 'automation' || $kind === 'bot')>Automation</option>
+                    <option value="bot" @selected($kind === 'bot')>Bot</option>
+                    <option value="ai_agent" @selected($kind === 'ai_agent')>AI agent</option>
+                    <option value="automation" @selected($kind === 'automation')>Bots and AI agents</option>
                 </select>
             </label>
             <label>Additional tag
@@ -105,7 +127,11 @@
                     <option value="bug_reporter">Bug reporter</option>
                     <option value="reviewer">Reviewer</option>
                     <option value="organization">Organization</option>
+                    <option value="bot">Bot</option>
+                    <option value="ai_agent">AI agent</option>
                     <option value="automation">Automation</option>
+                    <option value="ai_assisted">AI-assisted development</option>
+                    <option value="automated_contributions">Automated contributions</option>
                 </select>
             </label>
             <button type="submit">Apply advanced filters</button>
@@ -132,7 +158,7 @@
             @foreach($activeFilters as $pill)
                 @php
                     if (($pill['key'] ?? '') === 'kind') {
-                        $remaining = array_merge($queryBase, ['kind' => 'human']);
+                        $remaining = array_merge($queryBase, ['kind' => 'ordinary']);
                     } elseif (str_starts_with($pill['key'], 'tag:')) {
                         $remainingTags = array_values(array_diff($selectedTags, [$pill['tag']]));
                         $remaining = $queryBase;
@@ -201,6 +227,9 @@
                                     <span class="account-initials" aria-hidden="true">{{ strtoupper(substr($account->login ?: '?', 0, 1)) }}</span>
                                 @endif
                                 <a href="{{ route('account', $account->id) }}">{{ $account->login }}</a>
+                                @foreach($row['classification']['badges'] ?? [] as $badge)
+                                    <span class="topic-badge">{{ $badge['label'] }}</span>
+                                @endforeach
                             </span>
                         </td>
                         <td data-label="Tags">

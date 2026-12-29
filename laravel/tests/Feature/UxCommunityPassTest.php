@@ -211,7 +211,7 @@ class UxCommunityPassTest extends TestCase
             ->assertSee('—')
             ->assertSee('Partial coverage');
         $this->assertNull(app(ParticipationRecorder::class)->countersFor($owner->id)['observed_commit_count']);
-        $this->assertSame('automation', app(AccountClassifier::class)->kind($bot->login, $bot->account_type));
+        $this->assertSame('bot', app(AccountClassifier::class)->kind($bot->login, $bot->account_type));
         $this->get('/accounts?kind=automation')->assertOk()->assertSee('dependabot[bot]');
     }
 

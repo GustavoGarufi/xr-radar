@@ -146,7 +146,7 @@ class RepositoryRecord(StrictModel):
     full_name: str
     owner: str
     owner_external_id: str | None = None
-    owner_type: Literal["User", "Organization"] | None = None
+    owner_type: Literal["User", "Organization", "Bot"] | None = None
     owner_html_url: str | None = None
     owner_avatar_url: str | None = None
     name: str
@@ -283,7 +283,7 @@ class IssuesResponse(StrictModel):
 class ContributorRecord(StrictModel):
     account_external_id: str
     login: str
-    account_type: Literal["User", "Organization"] | None
+    account_type: Literal["User", "Organization", "Bot"] | None
     html_url: str
     avatar_url: str | None
     contributions: int = Field(ge=0)
@@ -307,7 +307,7 @@ class ContributorsResponse(StrictModel):
 class AccountRef(StrictModel):
     account_external_id: str
     login: str
-    account_type: Literal["User", "Organization"] | None
+    account_type: Literal["User", "Organization", "Bot"] | None
     html_url: str
     avatar_url: str | None
 
@@ -452,7 +452,7 @@ class AccountResponse(StrictModel):
     acquired_at: datetime
     account_external_id: str
     login: str
-    account_type: Literal["User", "Organization"] | None
+    account_type: Literal["User", "Organization", "Bot"] | None
     html_url: str | None
     avatar_url: str | None
     quota: Quota
@@ -464,7 +464,7 @@ class AccountRepositoriesResponse(StrictModel):
     acquired_at: datetime
     account_external_id: str
     login: str
-    account_type: Literal["User", "Organization"] | None
+    account_type: Literal["User", "Organization", "Bot"] | None
     items: list[RepositoryRecord]
     rejected: list[RejectedSearchRecord]
     rejected_count: int

@@ -69,15 +69,19 @@ class AccountImporter
                 return $row;
             }
             $row->fill($values)->save();
+            app(AccountClassifier::class)->persist($row);
 
             return $row;
         }
 
-        return GithubAccount::query()->create([
+        $created = GithubAccount::query()->create([
             'provider' => 'github',
             'external_id' => $externalId,
             ...$values,
         ]);
+        app(AccountClassifier::class)->persist($created);
+
+        return $created;
     }
 
     /**

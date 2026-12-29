@@ -96,6 +96,12 @@
                     <option value="7d" @selected(($filters['freshness'] ?? '') === '7d')>Updated in 7 days</option>
                 </select>
             </label>
+            <label>Automation
+                <select name="automation">
+                    <option value="0" @selected(($filters['automation'] ?? '0') !== '1')>Exclude bots and AI agents from contributor counts</option>
+                    <option value="1" @selected(($filters['automation'] ?? '') === '1')>Include bots and AI agents in contributor counts</option>
+                </select>
+            </label>
             <label>Sort
                 <select name="sort">
                     <option value="score" @selected(($filters['sort'] ?? 'score') === 'score')>Opportunity score</option>

@@ -82,6 +82,28 @@ def test_unavailable_contributors_are_not_zero(client, auth_header, monkeypatch)
     assert body["coverage_reason"] == "unavailable"
 
 
+def test_bot_account_type_is_preserved():
+    from app.normalize import normalize_account_ref, normalize_contributor
+
+    contributor = normalize_contributor({
+        "id": 49699333,
+        "login": "dependabot[bot]",
+        "type": "Bot",
+        "contributions": 4,
+        "html_url": "https://github.com/apps/dependabot",
+        "avatar_url": "https://avatars.githubusercontent.com/in/29110",
+    })
+    account = normalize_account_ref({
+        "id": 49699333,
+        "login": "dependabot[bot]",
+        "type": "Bot",
+        "html_url": "https://github.com/apps/dependabot",
+        "avatar_url": "https://avatars.githubusercontent.com/in/29110",
+    })
+    assert contributor["account_type"] == "Bot"
+    assert account["account_type"] == "Bot"
+
+
 def test_account_profile_refresh_resolves_by_id(client, auth_header):
     response = client.post(
         "/v1/account",

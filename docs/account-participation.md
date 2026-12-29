@@ -4,11 +4,11 @@ Account directory rows, profile counters, participation tags, and relationship g
 
 ## Directory
 
-`/accounts` lists durable GitHub accounts with a public catalog presence. Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to human accounts. Organizations and automation stay available through filters. Kind separates human accounts, organizations, and automation. Sort and pagination run on the server across the eligible catalog. Column headers sort the filtered dataset, not only the current page. Filters stay in the URL.
+`/accounts` lists durable GitHub accounts with a public catalog presence. Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to ordinary accounts. GitHub User is stored separately and is not treated as proof of a personal or human identity. Organizations, bots, AI agents, and unknown identities stay available through filters. Kind separates personal accounts, organizations, bots, AI agents, and unknown. Sort and pagination run on the server across the eligible catalog. Column headers sort the filtered dataset, not only the current page. Filters stay in the URL.
 
 Default columns are avatar and username, participation tags, observed commits, projects contributed to, merged pull requests, and last observed activity where space permits. Optional columns cover projects owned, issues reported, bugs reported, issues closed, pull requests authored, reviews submitted, account kind, and data coverage. Participation tags are clickable filters and can be combined.
 
-Default order uses observed participation. Automation is not ranked as a human developer.
+Default order uses observed participation. Automated accounts are not ranked as personal developers. Identity badges appear for organizations, bots, AI agents, and evidenced AI-assisted or automated activity. Ordinary unknown or personal rows do not carry a Human badge.
 
 Observed commits are the latest stored contribution counts. Projects contributed to is a distinct repository count. Those figures are not interchangeable. Missing coverage stays blank. A stored zero appears only after coverage exists. Sampled or capped history is labeled. Uncollected activity is not treated as inactivity.
 
@@ -24,10 +24,13 @@ Rules live in `laravel/config/radar.php` under `account_classification`.
 | Bug reporter | At least one stored issue labeled bug, after issue coverage exists |
 | Reviewer | At least one stored sampled review |
 | Maintainer | At least one stored issue close or pull request merge |
-| High activity | Human account with at least 100 observed commits or 3 contributed projects |
+| High activity | Personal or unknown account with at least 100 observed commits or 3 contributed projects |
 | Recently observed | First stored participation evidence within 90 days, and the account is not automation. This does not mean the person is a new developer. Older stored GitHub issue or pull request dates keep an established account out of this tag even if XR Radar indexed it recently. |
 | Organization | GitHub account type Organization |
-| Automation | Account type Bot, or login ending in `[bot]` |
+| Bot | GitHub account type Bot, a verified registry ID, or login ending in `[bot]` |
+| AI agent | Verified registry GitHub ID. Username alone is not used |
+| AI-assisted development | Stored commit-level evidence such as an explicit AI co-author trailer |
+| Automated contributions | Bot or AI-agent classification, or stored automation evidence |
 
 Tags describe stored roles. They are not a quality score and do not infer personal characteristics.
 

@@ -57,8 +57,8 @@ class ResponseValidator
         if (array_key_exists('owner_external_id', $item) && $item['owner_external_id'] !== null && ! preg_match('/^[0-9]+$/', (string) $item['owner_external_id'])) {
             throw new CollectorException('invalid_contract', 'Owner ID must be a decimal string.', false);
         }
-        if (array_key_exists('owner_type', $item) && $item['owner_type'] !== null && ! in_array($item['owner_type'], ['User', 'Organization'], true)) {
-            throw new CollectorException('invalid_contract', 'Owner type must be User or Organization.', false);
+        if (array_key_exists('owner_type', $item) && $item['owner_type'] !== null && ! in_array($item['owner_type'], ['User', 'Organization', 'Bot'], true)) {
+            throw new CollectorException('invalid_contract', 'Owner type must be User, Organization, or Bot.', false);
         }
 
         return $item;

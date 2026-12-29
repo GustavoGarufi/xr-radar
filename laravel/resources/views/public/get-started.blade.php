@@ -64,7 +64,7 @@
             <li>
                 <a href="{{ route('accounts') }}">Use Accounts</a> to find a developer, organization, or automation account, or open an account page from a project owner or contributor link.
                 <ul>
-                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to human accounts. Organizations, automation, and participation tags stay available through filters. Tags can be combined, and filters stay in the URL.</li>
+                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to ordinary accounts. GitHub User is not treated as proof of a personal identity. Organizations, bots, AI agents, unknown identities, and participation tags stay available through filters. Tags can be combined, and filters stay in the URL.</li>
                     <li>Default columns show avatar and username, tags, observed commits, projects contributed to, merged pull requests, and last activity where space permits. Optional columns keep every other stored metric reachable. Sort and pagination run on the server across the filtered catalog.</li>
                     <li>Observed commits and projects contributed to are different figures. Missing coverage stays blank. Sampled or capped history is labeled. Uncollected activity is not treated as inactivity.</li>
                     <li>Participation tags describe stored roles such as project owner, core contributor, reviewer, or automation. Recently observed means the first stored participation evidence is recent. It does not mean the person is a new developer. Tags are not a quality ranking.</li>

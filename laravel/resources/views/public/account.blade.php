@@ -9,7 +9,7 @@
             @endif
             <div>
                 <h1>{{ $account->login }}</h1>
-                <p class="lede">{{ $directory['kind_label'] ?? ($account->account_type ?: 'GitHub account') }} · durable ID {{ $account->external_id }}</p>
+                <p class="lede">{{ $directory['kind_label'] ?? 'Unknown' }} · GitHub type {{ $account->account_type ?: 'unknown' }} · durable ID {{ $account->external_id }}</p>
             </div>
         </div>
         @if($account->html_url)
@@ -23,6 +23,47 @@
                     <span class="topic-badge">{{ $tag['label'] }}</span>
                 @endforeach
             </p>
+        @endif
+        <div class="surface-head">
+            <h2>Identity classification</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About identity classification',
+                'text' => $directory['classification']['explanation'] ?? 'XR Radar keeps GitHub account type separate from its own classification. GitHub User is not proof of a personal or human identity. Unknown is used when stored evidence is insufficient. AI usage is not inferred from username, code style, commit volume, or activity frequency.',
+            ])
+        </div>
+        <dl class="metric-list">
+            <div><dt>XR Radar classification</dt><dd>{{ $directory['classification']['label'] ?? 'Unknown' }}</dd></div>
+            <div><dt>GitHub account type</dt><dd>{{ $account->account_type ?: 'Unknown' }}</dd></div>
+            <div><dt>Source</dt><dd>{{ $directory['classification']['source'] ?? 'insufficient_evidence' }}</dd></div>
+            <div><dt>Confidence</dt><dd>{{ $directory['classification']['confidence'] ?? 'low' }}</dd></div>
+            <div><dt>Last verification</dt><dd>{{ ! empty($directory['classification']['verified_at']) ? radar_date($directory['classification']['verified_at']) : 'Unknown' }}</dd></div>
+        </dl>
+        <p class="hint">{{ $directory['classification']['evidence'] ?? 'No classification evidence is stored.' }}</p>
+        @if(! empty($directory['classification']['activity_tags']))
+            <p class="account-tags">
+                @foreach($directory['classification']['activity_tags'] as $tag)
+                    <span class="topic-badge">{{ $tag['label'] }}</span>
+                @endforeach
+            </p>
+        @endif
+        @if(($account->activityEvidence ?? collect())->isNotEmpty())
+            <div class="table-wrap">
+                <table>
+                    <caption>Stored commit-level activity evidence</caption>
+                    <thead><tr><th>Kind</th><th>Source</th><th>Evidence</th><th>Commit</th><th>Observed</th></tr></thead>
+                    <tbody>
+                    @foreach($account->activityEvidence as $row)
+                        <tr>
+                            <td>{{ $row->kind === 'ai_assisted' ? 'AI-assisted development' : 'Automated contributions' }}</td>
+                            <td>{{ $row->source }}</td>
+                            <td>{{ $row->evidence }}</td>
+                            <td>{{ $row->commit_sha ?: '—' }}</td>
+                            <td>{{ radar_date($row->observed_at) }}</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </section>
 

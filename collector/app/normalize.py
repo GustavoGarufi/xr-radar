@@ -112,7 +112,7 @@ def normalize_repository(payload: dict[str, Any]) -> dict[str, Any]:
     if isinstance(owner_id, int) and not isinstance(owner_id, bool) and owner_id > 0:
         owner_external_id = str(owner_id)
     owner_type = owner_payload.get("type")
-    if owner_type not in {"User", "Organization"}:
+    if owner_type not in {"User", "Organization", "Bot"}:
         owner_type = None
     created_at = parse_utc(payload.get("created_at"))
     if created_at is None:
@@ -192,7 +192,7 @@ def normalize_contributor(payload: dict[str, Any]) -> dict[str, Any] | None:
         "anonymous": False,
         "account_external_id": str(account_id),
         "login": str(login)[:100],
-        "account_type": account_type if account_type in {"User", "Organization"} else None,
+        "account_type": account_type if account_type in {"User", "Organization", "Bot"} else None,
         "html_url": html_url.split("?", 1)[0],
         "avatar_url": clean_text(payload.get("avatar_url"), 300),
         "contributions": contributions,
@@ -213,7 +213,7 @@ def normalize_account_ref(payload: Any) -> dict[str, Any] | None:
     return {
         "account_external_id": str(account_id),
         "login": str(login)[:100],
-        "account_type": account_type if account_type in {"User", "Organization"} else None,
+        "account_type": account_type if account_type in {"User", "Organization", "Bot"} else None,
         "html_url": html_url.split("?", 1)[0],
         "avatar_url": clean_text(payload.get("avatar_url"), 300),
     }

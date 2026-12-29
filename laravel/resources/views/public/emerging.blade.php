@@ -62,6 +62,12 @@
                     <option value="unknown" @selected(($discovery['filters']['history'] ?? '') === 'unknown')>History unknown</option>
                 </select>
             </label>
+            <label>Automation
+                <select name="automation">
+                    <option value="0" @selected(($discovery['filters']['automation'] ?? '0') !== '1')>Exclude bots and AI agents</option>
+                    <option value="1" @selected(($discovery['filters']['automation'] ?? '') === '1')>Include bots and AI agents</option>
+                </select>
+            </label>
             <button type="submit">Apply</button>
         </form>
         <p class="hint">{{ $discovery['note'] }} Projects with insufficient history in this result: {{ $discovery['insufficient_history'] }}.</p>

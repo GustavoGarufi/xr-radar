@@ -67,7 +67,7 @@ class ContributionCatalog
             ->get()
             ->unique('project_id')
             ->keyBy('project_id');
-        $contributorCounts = $this->contributorCounts($projectIds);
+        $contributorCounts = $this->contributorCounts($projectIds, ($filters['automation'] ?? '') === '1');
 
         $rows = $issues->map(function (Issue $issue) use ($pulls, $community, $contributorCounts) {
             return $this->present($issue, $pulls, $community->get($issue->project_id), $contributorCounts[$issue->project_id] ?? null);
@@ -440,7 +440,7 @@ class ContributionCatalog
      * @param  Collection<int, int>  $projectIds
      * @return array<int, int>
      */
-    private function contributorCounts(Collection $projectIds): array
+    private function contributorCounts(Collection $projectIds, bool $includeAutomation = false): array
     {
         if ($projectIds->isEmpty()) {
             return [];
@@ -452,11 +452,7 @@ class ContributionCatalog
             ->pluck('latest_on', 'project_id');
         $counts = [];
         foreach ($latest as $projectId => $day) {
-            $counts[(int) $projectId] = RepositoryContributor::query()
-                ->where('project_id', $projectId)
-                ->where('observed_on', $day)
-                ->whereNotNull('account_id')
-                ->count();
+            $counts[(int) $projectId] = app(AccountClassifier::class)->countStoredContributors((int) $projectId, $day, $includeAutomation);
         }
 
         return $counts;

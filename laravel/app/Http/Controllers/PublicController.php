@@ -60,14 +60,14 @@ class PublicController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'in:user,organization,human,automation,bot'],
-            'kind' => ['nullable', 'in:human,organization,automation,user,bot,any'],
+            'type' => ['nullable', 'in:user,organization,human,ordinary,personal,unknown,automation,bot,ai_agent'],
+            'kind' => ['nullable', 'in:human,ordinary,personal,unknown,organization,automation,user,bot,ai_agent,any'],
             'tag' => ['nullable', 'string', 'max:160'],
             'sort' => ['nullable', 'in:participation,login,kind,commits,projects,owned,issues,bugs,closed,pulls,merged,reviews,recent'],
             'dir' => ['nullable', 'in:asc,desc'],
         ]);
         if (! array_key_exists('kind', $filters) && ! array_key_exists('type', $filters)) {
-            $filters['kind'] = 'human';
+            $filters['kind'] = 'ordinary';
         }
 
         return view('public.accounts', [
@@ -91,6 +91,7 @@ class PublicController extends Controller
             'hardware' => ['nullable', 'string', 'max:80'],
             'license' => ['nullable', 'string', 'max:50'],
             'freshness' => ['nullable', 'in:7d'],
+            'automation' => ['nullable', 'in:0,1'],
             'sort' => ['nullable', 'in:score,updated,created,comments'],
             'recommended' => ['nullable', 'in:1'],
             'prefs_applied' => ['nullable', 'in:1'],
@@ -136,6 +137,7 @@ class PublicController extends Controller
             'technology' => ['nullable', 'string', 'max:50'],
             'license' => ['nullable', 'string', 'max:50'],
             'history' => ['nullable', 'in:known,unknown'],
+            'automation' => ['nullable', 'in:0,1'],
         ]);
 
         return view('public.emerging', [
@@ -150,7 +152,7 @@ class PublicController extends Controller
             ...$this->catalog->aggregations(),
             'languageTrends' => $this->analytics->languageTrends(),
             'categoryTrends' => $this->analytics->categoryTrends(),
-            'forkRankings' => $this->analytics->forkRankings(),
+            'forkRankings' => $this->analytics->forkRankings(request('automation') === '1'),
         ]);
     }
 
@@ -360,6 +362,7 @@ class PublicController extends Controller
     public function account(int $id): View
     {
         $account = $this->catalog->account($id);
+        $account->load('activityEvidence');
         $profile = $this->catalog->accountProfile($account);
         $presented = app(\App\Services\AccountDirectoryQuery::class)->present($account);
         $expanded = request('graph') === 'expanded';

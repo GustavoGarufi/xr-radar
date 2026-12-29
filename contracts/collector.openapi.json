@@ -687,7 +687,8 @@
                 "type": "string",
                 "enum": [
                   "User",
-                  "Organization"
+                  "Organization",
+                  "Bot"
                 ]
               },
               {
@@ -795,7 +796,8 @@
                 "type": "string",
                 "enum": [
                   "User",
-                  "Organization"
+                  "Organization",
+                  "Bot"
                 ]
               },
               {
@@ -1032,7 +1034,8 @@
                 "type": "string",
                 "enum": [
                   "User",
-                  "Organization"
+                  "Organization",
+                  "Bot"
                 ]
               },
               {
@@ -2421,7 +2424,8 @@
                 "type": "string",
                 "enum": [
                   "User",
-                  "Organization"
+                  "Organization",
+                  "Bot"
                 ]
               },
               {
@@ -3385,7 +3389,8 @@
                 "type": "string",
                 "enum": [
                   "User",
-                  "Organization"
+                  "Organization",
+                  "Bot"
                 ]
               },
               {

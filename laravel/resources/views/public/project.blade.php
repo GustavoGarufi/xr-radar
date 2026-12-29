@@ -345,7 +345,7 @@
             <div><dt>Owner</dt><dd>
                 @if($contributorView['owner'])
                     <a href="{{ route('account', $contributorView['owner']->id) }}">{{ $contributorView['owner']->login }}</a>
-                    ({{ $contributorView['owner']->account_type ?: 'account' }})
+                    ({{ app(\App\Services\AccountClassifier::class)->classify($contributorView['owner'])['label'] }} · GitHub type {{ $contributorView['owner']->account_type ?: 'unknown' }})
                 @else
                     {{ $project->owner }}
                 @endif
@@ -381,7 +381,7 @@
                                 Unknown account
                             @endif
                         </td>
-                        <td>{{ $row->account?->account_type ?: '—' }}</td>
+                        <td>{{ $row->account ? app(\App\Services\AccountClassifier::class)->classify($row->account)['label'].' · GitHub type '.($row->account->account_type ?: 'unknown') : '—' }}</td>
                         <td class="tabular" data-sort-value="{{ $row->contributions }}">{{ $row->contributions }}</td>
                     </tr>
                 @endforeach

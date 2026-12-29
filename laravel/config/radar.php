@@ -127,6 +127,21 @@ return [
         'maintainer_min_closes_or_merges' => 1,
         'automation_login_suffix' => '[bot]',
     ],
+    // Verified automation and AI-agent identities, keyed by stable GitHub account ID.
+    // Username matching is not used for this registry.
+    'account_identity_registry' => [
+        ['external_id' => '49699333', 'classification' => 'bot', 'evidence' => 'Documented GitHub Dependabot app identity.'],
+        ['external_id' => '27856297', 'classification' => 'bot', 'evidence' => 'Documented GitHub Dependabot preview app identity.'],
+        ['external_id' => '29139614', 'classification' => 'bot', 'evidence' => 'Documented Renovate GitHub App identity.'],
+        ['external_id' => '41898282', 'classification' => 'bot', 'evidence' => 'Documented GitHub Actions app identity.'],
+        ['external_id' => '209825114', 'classification' => 'ai_agent', 'evidence' => 'Documented Claude GitHub App identity.'],
+        ['external_id' => '175728472', 'classification' => 'ai_agent', 'evidence' => 'Documented Copilot pull-request reviewer app identity.'],
+        ['external_id' => '199175422', 'classification' => 'ai_agent', 'evidence' => 'Documented ChatGPT Codex connector app identity.'],
+        ['external_id' => '158243242', 'classification' => 'ai_agent', 'evidence' => 'Documented Devin GitHub App identity.'],
+        ['external_id' => '176961590', 'classification' => 'ai_agent', 'evidence' => 'Documented Gemini Code Assist app identity.'],
+        ['external_id' => '219766164', 'classification' => 'ai_agent', 'evidence' => 'Documented OpenCode agent app identity.'],
+        ['external_id' => '136622811', 'classification' => 'ai_agent', 'evidence' => 'Documented CodeRabbit GitHub App identity.'],
+    ],
     'account_graph' => [
         'default_neighbors' => 6,
         'expanded_neighbors' => 12,

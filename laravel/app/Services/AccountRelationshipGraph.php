@@ -98,8 +98,8 @@ class AccountRelationshipGraph
             if (! $neighbor || ! $neighbor->hasPublicCatalogPresence()) {
                 continue;
             }
-            $kind = $this->classifier->kind($neighbor->login, $neighbor->account_type);
-            if ($kind === 'automation' && ! $includeAutomation) {
+            $kind = $this->classifier->kindFor($neighbor);
+            if ($this->classifier->isAutomatedAccount($neighbor) && ! $includeAutomation) {
                 continue;
             }
 
@@ -160,7 +160,7 @@ class AccountRelationshipGraph
             ];
             $ranked = $this->scoring->score($components, []);
             $score = $ranked['score'];
-            if ($kind === 'automation') {
+            if (in_array($kind, ['bot', 'ai_agent', 'automation'], true)) {
                 $score *= $automationWeight;
             }
 
@@ -303,10 +303,10 @@ class AccountRelationshipGraph
 
         return [
             'id' => $account->id,
-            'node_type' => $this->classifier->kind($account->login, $account->account_type) === 'organization' ? 'organization' : 'developer',
+            'node_type' => $this->classifier->kindFor($account) === 'organization' ? 'organization' : 'developer',
             'login' => $this->displayLogin($login),
-            'kind' => $this->classifier->kind($account->login, $account->account_type),
-            'kind_label' => $this->classifier->kindLabel($this->classifier->kind($account->login, $account->account_type)),
+            'kind' => $this->classifier->kindFor($account),
+            'kind_label' => $this->classifier->kindLabel($this->classifier->kindFor($account)),
             'avatar_url' => $account->avatar_url,
             'center' => $center,
             'degree' => $center ? 'center' : $degree,
@@ -491,8 +491,8 @@ class AccountRelationshipGraph
             if (! $right) {
                 continue;
             }
-            $kind = $this->classifier->kind($right->login, $right->account_type);
-            if ($kind === 'automation' && ! $includeAutomation) {
+            $kind = $this->classifier->kindFor($right);
+            if ($this->classifier->isAutomatedAccount($right) && ! $includeAutomation) {
                 continue;
             }
             $shared = $pairShared[$key] ?? [];
@@ -753,7 +753,7 @@ class AccountRelationshipGraph
         foreach ($edges as $edge) {
             $ranked = $this->scoring->score($edge['component_scores'] ?? [], $this->filters['types'] ?? []);
             $score = $ranked['score'];
-            if (($edge['kind'] ?? '') === 'automation') {
+            if (in_array($edge['kind'] ?? '', ['bot', 'ai_agent', 'automation'], true)) {
                 $score *= $automationWeight;
             }
             if ($score < (float) ($this->filters['min_score'] ?? 0) || $ranked['types'] === []) {
@@ -956,7 +956,7 @@ class AccountRelationshipGraph
                 'language' => $languages[0] ?? null,
                 'image_url' => $owner?->avatar_url,
                 'owner_login' => $owner?->login,
-                'owner_kind' => $owner ? $this->classifier->kind($owner->login, $owner->account_type) : null,
+                'owner_kind' => $owner ? $this->classifier->kindFor($owner) : null,
                 'coverage' => $coverage,
                 'degree' => 'repository',
                 'center' => false,
@@ -981,8 +981,8 @@ class AccountRelationshipGraph
                     if (! $extraAccount || ! $extraAccount->hasPublicCatalogPresence()) {
                         continue;
                     }
-                    $kind = $this->classifier->kind($extraAccount->login, $extraAccount->account_type);
-                    if ($kind === 'automation' && ! $includeAutomation) {
+                    $kind = $this->classifier->kindFor($extraAccount);
+                    if ($this->classifier->isAutomatedAccount($extraAccount) && ! $includeAutomation) {
                         continue;
                     }
                     $extraNodes[] = $this->node($extraAccount, false, 'expanded');

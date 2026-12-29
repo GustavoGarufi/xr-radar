@@ -149,7 +149,13 @@
                 'text' => 'Most forked, fastest fork growth, fork-to-star ratio, active derivative counts, unique contributors, external pull request participation, and contributor friendliness use stored observations and bounded lists. Missing history or coverage stays unknown. These rankings are not a quality score.',
             ])
         </div>
-        <p class="hint">{{ $forkRankings['note'] }}</p>
+        <p class="hint">{{ $forkRankings['note'] }} Unique contributor rankings {{ ! empty($forkRankings['include_automation']) ? 'include' : 'exclude' }} bots and AI agents.
+            @if(! empty($forkRankings['include_automation']))
+                <a href="{{ route('aggregations') }}#fork-rankings">Exclude automation</a>
+            @else
+                <a href="{{ route('aggregations', ['automation' => 1]) }}#fork-rankings">Include automation</a>
+            @endif
+        </p>
         <div class="grid-2">
             <div>
                 <h3>Most forked</h3>

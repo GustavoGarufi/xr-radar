@@ -262,10 +262,17 @@ class CatalogQuery
         }
 
         $ids = [];
+        $classifier = app(AccountClassifier::class);
+        $accounts = GithubAccount::query()->whereIn('id', array_keys($counts) ?: [0])->get()->keyBy('id');
         foreach ($counts as $accountId => $projects) {
-            if (count($projects) >= 2) {
-                $ids[] = (int) $accountId;
+            if (count($projects) < 2) {
+                continue;
             }
+            $account = $accounts->get($accountId);
+            if ($account && $classifier->isAutomatedAccount($account)) {
+                continue;
+            }
+            $ids[] = (int) $accountId;
         }
 
         return $ids;

@@ -228,8 +228,8 @@ class V1Controller extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'in:user,organization,human,automation,bot'],
-            'kind' => ['nullable', 'in:human,organization,automation,user,bot'],
+            'type' => ['nullable', 'in:user,organization,human,ordinary,personal,unknown,automation,bot,ai_agent'],
+            'kind' => ['nullable', 'in:human,ordinary,personal,unknown,organization,automation,user,bot,ai_agent,any'],
             'tag' => ['nullable', 'string', 'max:160'],
             'sort' => ['nullable', 'string', 'max:40'],
             'dir' => ['nullable', 'in:asc,desc'],
@@ -587,6 +587,7 @@ class V1Controller extends Controller
             'login' => $account->login,
             'account_type' => $account->account_type,
             'html_url' => $account->html_url,
+            'classification' => app(\App\Services\AccountClassifier::class)->classify($account),
         ];
     }
 
