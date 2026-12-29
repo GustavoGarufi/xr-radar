@@ -63,11 +63,11 @@
             <li>
                 <a href="{{ route('accounts') }}">Use Accounts</a> to find a developer, organization, or automation account, or open an account page from a project owner or contributor link.
                 <ul>
-                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. Filter by human, organization, or automation, and by participation tags.</li>
-                    <li>Default order uses observed participation across the eligible catalog. Sort and pagination run on the server. Automation is listed separately and is not ranked as a human developer.</li>
+                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to human accounts. Organizations, automation, and participation tags stay available through filters. Tags can be combined, and filters stay in the URL.</li>
+                    <li>Default columns show avatar and username, tags, observed commits, projects contributed to, merged pull requests, and last activity where space permits. Optional columns keep every other stored metric reachable. Sort and pagination run on the server across the filtered catalog.</li>
                     <li>Observed commits and projects contributed to are different figures. Missing coverage stays blank. Sampled or capped history is labeled. Uncollected activity is not treated as inactivity.</li>
-                    <li>Participation tags describe stored roles such as project owner, core contributor, reviewer, or automation. They are not a quality ranking.</li>
-                    <li>The account page lists owned repositories, commit contributions, participation counters, and an observed relationship graph with a table alternative. Graph edges are stored ecosystem relationships, not friendships.</li>
+                    <li>Participation tags describe stored roles such as project owner, core contributor, reviewer, or automation. Recently observed means the first stored participation evidence is recent. It does not mean the person is a new developer. Tags are not a quality ranking.</li>
+                    <li>The account page lists owned repositories, commit contributions, participation counters, and a Developer network graph with a table alternative. Graph edges are stored ecosystem relationships, not friendships. Relationship filters recalculate stored evidence and do not collect from GitHub.</li>
                     <li>A renamed login keeps the same account ID. Follow stores that account ID in this browser.</li>
                 </ul>
             </li>

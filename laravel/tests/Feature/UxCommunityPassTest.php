@@ -155,6 +155,17 @@ class UxCommunityPassTest extends TestCase
         $this->assertStringContainsString('5251', $html);
         $this->assertStringNotContainsString('helper[bot]', $html);
 
+        $defaultHtml = $this->get('/accounts')->assertOk()->getContent();
+        $this->assertStringContainsString('ThomasExample', $defaultHtml);
+        $this->assertStringContainsString('Recently observed', $defaultHtml);
+        $this->assertStringContainsString('Advanced filters', $defaultHtml);
+        $this->assertStringNotContainsString('xr-org', $defaultHtml);
+        $this->get('/accounts?kind=any')->assertOk()->assertSee('xr-org');
+        $this->get('/accounts?tag=core_contributor,high_activity')
+            ->assertOk()
+            ->assertSee('ThomasExample')
+            ->assertDontSee('WideContributor');
+
         $pageOne = $this->get('/accounts?sort=login&dir=asc&kind=human&page=1');
         $pageOne->assertOk();
         $this->get('/accounts?kind=automation')
@@ -166,8 +177,9 @@ class UxCommunityPassTest extends TestCase
         $profile->assertSee('Observed commits');
         $profile->assertSee('Projects contributed to');
         $profile->assertSee('5251');
-        $profile->assertSee('Observed relationships');
+        $profile->assertSee('Developer network');
         $profile->assertSee('Accessible relationship list');
+        $profile->assertSee('View all connections');
 
         $participation = app(ParticipationRecorder::class)->countersFor($human->id);
         $this->assertSame(5251, $participation['observed_commit_count']);
@@ -268,14 +280,90 @@ class UxCommunityPassTest extends TestCase
         $withBots = app(AccountRelationshipGraph::class)->forAccount($center, false, true);
         $this->assertTrue(collect($withBots['edges'])->contains(fn ($edge) => $edge['login'] === 'review-bot[bot]'));
 
+        $this->assertNotEmpty($graph['nodes']);
+        $this->assertSame('CenterDev', $graph['nodes'][0]['login']);
+        $this->assertArrayHasKey('avatar_url', $graph['nodes'][0]);
+        $this->assertLessThanOrEqual(6, $graph['shown']);
+        $this->assertArrayHasKey('links', $graph);
+
         $this->get('/accounts/'.$center->id)
             ->assertOk()
+            ->assertSee('Developer network')
             ->assertSee('NeighborDev')
             ->assertSee('shared-repo')
+            ->assertSee('Reset filters')
             ->assertSee('not friendships');
         $this->get('/accounts/'.$center->id.'?automation=1')
             ->assertOk()
             ->assertSee('review-bot[bot]');
+    }
+
+    public function test_second_degree_connections_use_stored_paths_and_skip_internal_ids_as_logins(): void
+    {
+        $center = $this->account('CenterDev', '93031', 'User');
+        $bridge = $this->account('BridgeDev', '93032', 'User');
+        $second = $this->account('SecondHop', '93033', 'User');
+        $owned = $this->project('center-repo', '92041', [
+            'owner_account_id' => $center->id,
+            'owner' => 'CenterDev',
+            'full_name' => 'CenterDev/center-repo',
+            'last_contributor_success_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $other = $this->project('bridge-repo', '92042', [
+            'owner_account_id' => $bridge->id,
+            'owner' => 'BridgeDev',
+            'full_name' => 'BridgeDev/bridge-repo',
+            'last_contributor_success_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->contribute($owned, $center, 20);
+        $this->contribute($owned, $bridge, 8);
+        $this->contribute($other, $bridge, 15);
+        $this->contribute($other, $second, 6);
+
+        $graph = app(AccountRelationshipGraph::class)->forAccount($center);
+        $this->assertSame('BridgeDev', $graph['edges'][0]['login']);
+        $this->assertTrue(collect($graph['secondary'])->contains(fn ($node) => $node['login'] === 'SecondHop'));
+        $this->assertFalse(collect($graph['nodes'])->contains(fn ($node) => $node['login'] === (string) $second->id));
+        $this->assertTrue(collect($graph['links'])->contains(fn ($link) => (int) $link['target'] === $second->id || (int) $link['source'] === $second->id));
+
+        $this->get('/accounts/'.$center->id)
+            ->assertOk()
+            ->assertSee('SecondHop')
+            ->assertSee('second-degree connections');
+    }
+
+    public function test_recently_indexed_accounts_with_older_github_activity_are_not_tagged_as_new(): void
+    {
+        config(['radar.clock' => '2026-12-20T12:00:00Z']);
+        $account = $this->account('EstablishedDev', '93041', 'User');
+        $project = $this->project('old-work', '92051', [
+            'owner_account_id' => $account->id,
+            'owner' => 'EstablishedDev',
+            'full_name' => 'EstablishedDev/old-work',
+            'last_contributor_success_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->contribute($project, $account, 12);
+        Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '41',
+            'number' => 41,
+            'title' => 'Older issue',
+            'state' => 'closed',
+            'html_url' => 'https://github.com/EstablishedDev/old-work/issues/41',
+            'labels' => [],
+            'reporter_account_id' => $account->id,
+            'github_created_at' => '2025-01-10T12:00:00Z',
+            'github_updated_at' => '2025-01-11T12:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+
+        $presented = app(\App\Services\AccountDirectoryQuery::class)->present($account->fresh());
+        $this->assertFalse(collect($presented['tags'])->contains(fn ($tag) => $tag['key'] === 'new_contributor'));
+        $this->assertFalse(collect($presented['tags'])->contains(fn ($tag) => $tag['label'] === 'Recently observed'));
+        $this->get('/accounts?q=EstablishedDev')
+            ->assertOk()
+            ->assertSee('EstablishedDev')
+            ->assertSee('Project owner');
     }
 
     public function test_library_keeps_feed_as_an_internal_tab_and_feed_route_still_works(): void

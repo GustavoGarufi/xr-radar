@@ -113,11 +113,11 @@ class AccountClassifier
         }
 
         $newDays = (int) ($rules['new_contributor_days'] ?? 90);
-        $firstSeen = $stats['first_observed_at'] ?? $account->last_seen_at?->toIso8601String();
-        if ($kind !== 'automation' && $firstSeen) {
-            $first = CarbonImmutable::parse($firstSeen);
+        $firstParticipation = $stats['first_participation_at'] ?? null;
+        if ($kind !== 'automation' && $firstParticipation) {
+            $first = CarbonImmutable::parse($firstParticipation);
             if ($first->greaterThanOrEqualTo(radar_now()->subDays($newDays))) {
-                $tags[] = ['key' => 'new_contributor', 'label' => 'New contributor'];
+                $tags[] = ['key' => 'new_contributor', 'label' => 'Recently observed'];
             }
         }
 

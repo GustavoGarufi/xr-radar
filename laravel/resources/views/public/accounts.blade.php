@@ -1,58 +1,158 @@
 @extends('layouts.public')
 @section('title', 'XR Radar — Accounts')
 @section('content')
+    @php
+        $selectedTags = $selectedTags ?? [];
+        $kind = $filters['kind'] ?? 'human';
+        $commonTags = [
+            'project_owner' => 'Project owner',
+            'core_contributor' => 'Core contributor',
+            'cross_project_contributor' => 'Cross-project contributor',
+            'maintainer' => 'Maintainer',
+            'high_activity' => 'High activity',
+            'new_contributor' => 'Recently observed',
+        ];
+        $tagLabels = $commonTags + [
+            'bug_reporter' => 'Bug reporter',
+            'reviewer' => 'Reviewer',
+            'organization' => 'Organization',
+            'automation' => 'Automation',
+        ];
+        $queryBase = collect($filters)->except(['page'])->filter(fn ($value) => $value !== null && $value !== '')->all();
+        $tagUrl = function (string $tag) use ($queryBase, $selectedTags) {
+            $next = in_array($tag, $selectedTags, true)
+                ? array_values(array_diff($selectedTags, [$tag]))
+                : [...$selectedTags, $tag];
+            $query = $queryBase;
+            if ($next === []) {
+                unset($query['tag']);
+            } else {
+                $query['tag'] = implode(',', $next);
+            }
+            if (in_array('organization', $next, true)) {
+                $query['kind'] = 'organization';
+            } elseif (in_array('automation', $next, true)) {
+                $query['kind'] = 'automation';
+            }
+            return route('accounts', $query);
+        };
+        $activeFilters = [];
+        if (! empty($filters['q'])) {
+            $activeFilters[] = ['key' => 'q', 'label' => 'Search', 'value' => $filters['q']];
+        }
+        if ($kind && $kind !== 'human') {
+            $activeFilters[] = ['key' => 'kind', 'label' => 'Kind', 'value' => $kind === 'any' ? 'Any' : ucfirst($kind)];
+        }
+        foreach ($selectedTags as $tag) {
+            $activeFilters[] = ['key' => 'tag:'.$tag, 'label' => 'Tag', 'value' => $tagLabels[$tag] ?? $tag, 'tag' => $tag];
+        }
+    @endphp
     <section class="hero compact">
         <h1>Accounts</h1>
-        <p class="lede">Developers, organizations, and automation observed on publicly visible catalog projects. Default order uses stored participation, not alphabetical login. Filters stay in the URL.</p>
+        <p class="lede">Human accounts observed on publicly visible catalog projects. Organizations and automation stay available through filters. Default order uses stored participation. Filters stay in the URL.</p>
     </section>
 
     <div class="surface-head">
         <h2>Filters</h2>
         @include('public.partials.info-tip', [
             'label' => 'About account filters',
-            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. Kind separates human accounts, organizations, and automation. Participation tags come from stored roles. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automation is not ranked as a human developer.',
+            'text' => 'Search matches login, account type, and publicly visible owned project names without regard to letter case. The directory defaults to human accounts. Kind separates human accounts, organizations, and automation. Participation tags are clickable filters and can be combined. Sort and pagination run on the server across the eligible catalog. Missing coverage stays blank. Automation is not ranked as a human developer.',
         ])
     </div>
-    <form class="filters" method="get" action="{{ route('accounts') }}">
+    <form class="filters account-filters" method="get" action="{{ route('accounts') }}">
         <label>Search <input type="search" name="q" value="{{ $filters['q'] ?? '' }}"></label>
-        <label>Kind
-            <select name="kind">
-                <option value="">Any</option>
-                <option value="human" @selected(($filters['kind'] ?? $filters['type'] ?? '') === 'human' || ($filters['type'] ?? '') === 'user')>Human</option>
-                <option value="organization" @selected(($filters['kind'] ?? $filters['type'] ?? '') === 'organization')>Organization</option>
-                <option value="automation" @selected(($filters['kind'] ?? $filters['type'] ?? '') === 'automation' || ($filters['type'] ?? '') === 'bot')>Automation</option>
-            </select>
-        </label>
-        <label>Tag
-            <select name="tag">
-                <option value="">Any</option>
-                <option value="project_owner" @selected(($filters['tag'] ?? '') === 'project_owner')>Project owner</option>
-                <option value="core_contributor" @selected(($filters['tag'] ?? '') === 'core_contributor')>Core contributor</option>
-                <option value="cross_project_contributor" @selected(($filters['tag'] ?? '') === 'cross_project_contributor')>Cross-project contributor</option>
-                <option value="bug_reporter" @selected(($filters['tag'] ?? '') === 'bug_reporter')>Bug reporter</option>
-                <option value="reviewer" @selected(($filters['tag'] ?? '') === 'reviewer')>Reviewer</option>
-                <option value="maintainer" @selected(($filters['tag'] ?? '') === 'maintainer')>Maintainer</option>
-                <option value="high_activity" @selected(($filters['tag'] ?? '') === 'high_activity')>High activity</option>
-            </select>
-        </label>
-        <label>Sort
-            <select name="sort">
-                <option value="participation" @selected(($filters['sort'] ?? 'participation') === 'participation')>Observed participation</option>
-                <option value="commits" @selected(($filters['sort'] ?? '') === 'commits')>Observed commits</option>
-                <option value="projects" @selected(($filters['sort'] ?? '') === 'projects')>Projects contributed to</option>
-                <option value="owned" @selected(($filters['sort'] ?? '') === 'owned')>Projects owned</option>
-                <option value="issues" @selected(($filters['sort'] ?? '') === 'issues')>Issues reported</option>
-                <option value="bugs" @selected(($filters['sort'] ?? '') === 'bugs')>Bugs reported</option>
-                <option value="closed" @selected(($filters['sort'] ?? '') === 'closed')>Issues closed</option>
-                <option value="pulls" @selected(($filters['sort'] ?? '') === 'pulls')>Pull requests authored</option>
-                <option value="merged" @selected(($filters['sort'] ?? '') === 'merged')>Pull requests merged</option>
-                <option value="reviews" @selected(($filters['sort'] ?? '') === 'reviews')>Reviews submitted</option>
-                <option value="recent" @selected(($filters['sort'] ?? '') === 'recent')>Recent activity</option>
-                <option value="login" @selected(($filters['sort'] ?? '') === 'login')>Username</option>
-            </select>
-        </label>
+        @if($kind !== 'human')
+            <input type="hidden" name="kind" value="{{ $kind }}">
+        @endif
+        @if($selectedTags !== [])
+            <input type="hidden" name="tag" value="{{ implode(',', $selectedTags) }}">
+        @endif
+        @if(! empty($filters['sort']))
+            <input type="hidden" name="sort" value="{{ $filters['sort'] }}">
+        @endif
+        @if(! empty($filters['dir']))
+            <input type="hidden" name="dir" value="{{ $filters['dir'] }}">
+        @endif
         <button type="submit">Apply</button>
     </form>
+
+    <div class="tag-filter-row" aria-label="Common participation tags">
+        @foreach($commonTags as $key => $label)
+            <a class="topic-badge {{ in_array($key, $selectedTags, true) ? 'is-active' : '' }}" href="{{ $tagUrl($key) }}">{{ $label }}</a>
+        @endforeach
+    </div>
+
+    <details class="advanced-filters" @if($kind !== 'human' || array_intersect($selectedTags, ['bug_reporter', 'reviewer', 'organization', 'automation']) !== []) open @endif>
+        <summary>Advanced filters</summary>
+        <form class="filters" method="get" action="{{ route('accounts') }}">
+            @if(! empty($filters['q']))
+                <input type="hidden" name="q" value="{{ $filters['q'] }}">
+            @endif
+            @if($selectedTags !== [])
+                <input type="hidden" name="tag" value="{{ implode(',', $selectedTags) }}">
+            @endif
+            <label>Kind
+                <select name="kind">
+                    <option value="human" @selected($kind === 'human')>Human</option>
+                    <option value="any" @selected($kind === 'any')>Any</option>
+                    <option value="organization" @selected($kind === 'organization')>Organization</option>
+                    <option value="automation" @selected($kind === 'automation' || $kind === 'bot')>Automation</option>
+                </select>
+            </label>
+            <label>Additional tag
+                <select name="extra_tag" data-extra-tag>
+                    <option value="">Any</option>
+                    <option value="bug_reporter">Bug reporter</option>
+                    <option value="reviewer">Reviewer</option>
+                    <option value="organization">Organization</option>
+                    <option value="automation">Automation</option>
+                </select>
+            </label>
+            <button type="submit">Apply advanced filters</button>
+        </form>
+        <div class="column-selector" data-column-selector>
+            <p class="hint">Optional columns</p>
+            @foreach([
+                'owned' => 'Projects owned',
+                'issues' => 'Issues reported',
+                'bugs' => 'Bugs reported',
+                'closed' => 'Issues closed',
+                'pulls' => 'Pull requests authored',
+                'reviews' => 'Reviews submitted',
+                'kind' => 'Account kind',
+                'coverage' => 'Data coverage',
+            ] as $column => $label)
+                <label><input type="checkbox" data-column-toggle="{{ $column }}"> {{ $label }}</label>
+            @endforeach
+        </div>
+    </details>
+
+    @if($activeFilters !== [])
+        <div class="filter-pills" aria-label="Active filters">
+            @foreach($activeFilters as $pill)
+                @php
+                    if (($pill['key'] ?? '') === 'kind') {
+                        $remaining = array_merge($queryBase, ['kind' => 'human']);
+                    } elseif (str_starts_with($pill['key'], 'tag:')) {
+                        $remainingTags = array_values(array_diff($selectedTags, [$pill['tag']]));
+                        $remaining = $queryBase;
+                        if ($remainingTags === []) {
+                            unset($remaining['tag']);
+                        } else {
+                            $remaining['tag'] = implode(',', $remainingTags);
+                        }
+                    } else {
+                        $remaining = collect($queryBase)->except([$pill['key']])->all();
+                    }
+                @endphp
+                <a class="filter-pill" href="{{ route('accounts', $remaining) }}">
+                    <span>{{ $pill['label'] }}: {{ $pill['value'] }}</span>
+                    <span aria-hidden="true">×</span>
+                    <span class="sr-table">Remove {{ $pill['label'] }} filter</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
 
     @if($accounts->isEmpty())
         <p class="empty">No accounts match these filters. Clear a filter or wait until a visible project stores an owner or contributor account.</p>
@@ -61,60 +161,79 @@
             <h2>Community participation</h2>
             @include('public.partials.info-tip', [
                 'label' => 'About the account directory',
-                'text' => 'Each row is a durable GitHub account ID. Observed commits are the latest stored contribution counts. Projects contributed to is a distinct repository count. Those two figures are not interchangeable. Missing coverage stays blank rather than zero. Sampled or capped history is labeled. Tags describe stored roles, not developer quality. Uncollected activity is not treated as inactivity. /api/v1/accounts uses the same publication policy.',
+                'text' => 'Each row is a durable GitHub account ID. Observed commits are the latest stored contribution counts. Projects contributed to is a distinct repository count. Those two figures are not interchangeable. Missing coverage stays blank rather than zero. Sampled or capped history is labeled. Tags describe stored roles, not developer quality. Recently observed means the first stored participation evidence is recent; it does not mean the person is a new developer. Uncollected activity is not treated as inactivity. /api/v1/accounts uses the same publication policy.',
             ])
         </div>
         <div class="table-wrap">
-            <table>
+            <table class="account-directory" data-account-directory>
                 <thead>
                     <tr>
-                        <th>Account</th>
-                        <th>Kind</th>
-                        <th>Commits</th>
-                        <th>Projects</th>
-                        <th>Owned</th>
-                        <th>Issues</th>
-                        <th>Bugs</th>
-                        <th>Closed</th>
-                        <th>PRs</th>
-                        <th>Merged</th>
-                        <th>Reviews</th>
-                        <th>Recent</th>
+                        @include('public.partials.sort-header', ['column' => 'login', 'label' => 'Account', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation'])
                         <th>Tags</th>
-                        <th>Coverage</th>
+                        @include('public.partials.sort-header', ['column' => 'commits', 'label' => 'Commits', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation'])
+                        @include('public.partials.sort-header', ['column' => 'projects', 'label' => 'Projects', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation'])
+                        @include('public.partials.sort-header', ['column' => 'merged', 'label' => 'Merged', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation'])
+                        @include('public.partials.sort-header', ['column' => 'recent', 'label' => 'Last activity', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'extraClass' => 'col-recent'])
+                        @include('public.partials.sort-header', ['column' => 'owned', 'label' => 'Owned', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'owned'])
+                        @include('public.partials.sort-header', ['column' => 'issues', 'label' => 'Issues', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'issues'])
+                        @include('public.partials.sort-header', ['column' => 'bugs', 'label' => 'Bugs', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'bugs'])
+                        @include('public.partials.sort-header', ['column' => 'closed', 'label' => 'Closed', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'closed'])
+                        @include('public.partials.sort-header', ['column' => 'pulls', 'label' => 'PRs', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'pulls'])
+                        @include('public.partials.sort-header', ['column' => 'reviews', 'label' => 'Reviews', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'reviews'])
+                        @include('public.partials.sort-header', ['column' => 'kind', 'label' => 'Kind', 'filters' => $filters, 'routeName' => 'accounts', 'defaultSort' => 'participation', 'optionalCol' => 'kind'])
+                        <th data-optional-col="coverage">Coverage</th>
                     </tr>
                 </thead>
                 <tbody>
                 @foreach($accounts as $row)
-                    @php $account = $row['account']; @endphp
+                    @php
+                        $account = $row['account'];
+                        $tags = $row['tags'];
+                        $visibleTags = array_slice($tags, 0, 3);
+                        $hiddenTags = array_slice($tags, 3);
+                    @endphp
                     <tr>
                         <td>
                             <span class="account-identity">
                                 @if($account->avatar_url)
                                     <img src="{{ $account->avatar_url }}" alt="" width="28" height="28">
+                                @else
+                                    <span class="account-initials" aria-hidden="true">{{ strtoupper(substr($account->login ?: '?', 0, 1)) }}</span>
                                 @endif
                                 <a href="{{ route('account', $account->id) }}">{{ $account->login }}</a>
                             </span>
                         </td>
-                        <td>{{ $row['kind_label'] }}</td>
+                        <td>
+                            <span class="account-tag-list">
+                                @forelse($visibleTags as $tag)
+                                    <a class="topic-badge" href="{{ $tagUrl($tag['key']) }}">{{ $tag['label'] }}</a>
+                                @empty
+                                    —
+                                @endforelse
+                                @if($hiddenTags !== [])
+                                    <button type="button" class="tag-more" data-tag-more aria-expanded="false">+{{ count($hiddenTags) }}</button>
+                                    <span class="tag-more-list" hidden>
+                                        @foreach($hiddenTags as $tag)
+                                            <a class="topic-badge" href="{{ $tagUrl($tag['key']) }}">{{ $tag['label'] }}</a>
+                                        @endforeach
+                                    </span>
+                                @endif
+                            </span>
+                        </td>
                         <td class="tabular">{{ $row['observed_commit_count'] ?? '—' }}</td>
                         <td class="tabular">{{ $row['projects_contributed_to'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['owned_repositories'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['issues_reported'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['bugs_reported'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['issues_closed'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['pull_requests_authored'] ?? '—' }}</td>
                         <td class="tabular">{{ $row['pull_requests_merged'] ?? '—' }}</td>
-                        <td class="tabular">{{ $row['reviews_submitted'] ?? '—' }}</td>
-                        <td>{{ $row['last_observed_activity'] ? radar_date($row['last_observed_activity']) : '—' }}</td>
-                        <td>
-                            @forelse($row['tags'] as $tag)
-                                <span class="topic-badge">{{ $tag['label'] }}</span>
-                            @empty
-                                —
-                            @endforelse
+                        <td class="col-recent">{{ $row['last_observed_activity'] ? radar_date($row['last_observed_activity']) : '—' }}</td>
+                        <td class="tabular" data-optional-col="owned">{{ $row['owned_repositories'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="issues">{{ $row['issues_reported'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="bugs">{{ $row['bugs_reported'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="closed">{{ $row['issues_closed'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="pulls">{{ $row['pull_requests_authored'] ?? '—' }}</td>
+                        <td class="tabular" data-optional-col="reviews">{{ $row['reviews_submitted'] ?? '—' }}</td>
+                        <td data-optional-col="kind">{{ $row['kind_label'] }}</td>
+                        <td data-optional-col="coverage">
+                            <span class="coverage-badge" title="{{ $row['coverage_label'] }}">{{ $row['coverage_label'] }}</span>
                         </td>
-                        <td>{{ $row['coverage_label'] }}</td>
                     </tr>
                 @endforeach
                 </tbody>

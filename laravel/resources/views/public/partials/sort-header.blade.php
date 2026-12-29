@@ -1,9 +1,13 @@
 @php
     $column = $column ?? '';
     $label = $label ?? '';
-    $textColumns = ['name', 'language', 'license'];
+    $routeName = $routeName ?? 'directory';
+    $defaultSort = $defaultSort ?? 'first_seen';
+    $textColumns = $textColumns ?? ['name', 'language', 'license', 'login', 'kind'];
+    $optionalCol = $optionalCol ?? null;
+    $extraClass = $extraClass ?? null;
     $firstDir = in_array($column, $textColumns, true) ? 'asc' : 'desc';
-    $currentSort = $filters['sort'] ?? 'first_seen';
+    $currentSort = $filters['sort'] ?? $defaultSort;
     $currentDir = $filters['dir'] ?? (in_array($currentSort, $textColumns, true) ? 'asc' : 'desc');
     $isDefault = empty($filters['sort']) && empty($filters['dir']);
     $isActive = ! $isDefault && $currentSort === $column;
@@ -23,8 +27,8 @@
         $indicator = $currentDir === 'asc' ? '↑' : '↓';
     }
 @endphp
-<th aria-sort="{{ $aria }}">
-    <a class="sort-header" href="{{ route('directory', $next) }}">
+<th aria-sort="{{ $aria }}" @if($optionalCol) data-optional-col="{{ $optionalCol }}" @endif @if($extraClass) class="{{ $extraClass }}" @endif>
+    <a class="sort-header" href="{{ route($routeName, $next) }}">
         <span>{{ $label }}</span>
         @if($indicator !== '')
             <span class="sort-indicator" aria-hidden="true">{{ $indicator }}</span>

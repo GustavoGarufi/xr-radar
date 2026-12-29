@@ -151,21 +151,69 @@
         </dl>
     </section>
 
-    <section class="panel" data-relationship-graph>
+    <section class="panel developer-network" data-relationship-graph data-network-endpoint="{{ route('account.network', $account->id) }}" data-account-id="{{ $account->id }}">
         <div class="surface-head">
-            <h2>Observed relationships</h2>
+            <h2>Developer network</h2>
             @include('public.partials.info-tip', [
-                'label' => 'About observed relationships',
-                'text' => 'The graph places this account at the center and draws stored neighbors from shared repository contributions, relative commit participation, shared issue and pull request activity, review interactions, and common XR topics. Weights are normalized so large repositories and automated accounts do not dominate. These are observed ecosystem relationships, not friendships or confirmed collaboration. Rendering uses stored catalog data only.',
+                'label' => 'About the developer network',
+                'text' => 'The graph places this account at the center and draws stored neighbors from shared repository contributions, relative commit participation, shared issue and pull request activity, review interactions, and common XR topics. Default view shows up to six strongest direct connections and up to six second-degree connections chosen from stored evidence. Weights are normalized so large repositories, automated accounts, and overall popularity do not dominate. These are observed ecosystem relationships, not friendships or confirmed collaboration. Rendering uses stored catalog data only.',
             ])
         </div>
         <p class="hint">{{ $relationshipGraph['note'] }}</p>
-        <p class="hint">Showing {{ $relationshipGraph['shown'] }} of {{ $relationshipGraph['total_candidates'] }} stored neighbors.</p>
+        <p class="hint" data-network-counts>Showing {{ $relationshipGraph['shown'] }} of {{ $relationshipGraph['available_direct'] ?? $relationshipGraph['total_candidates'] }} direct connections and {{ $relationshipGraph['shown_secondary'] ?? 0 }} of {{ $relationshipGraph['available_secondary'] ?? 0 }} second-degree connections.</p>
+        <p class="hint" data-network-coverage>{{ $relationshipGraph['coverage_note'] ?? 'Stored coverage is labeled on each relationship. Missing history is not treated as inactivity.' }}</p>
+        <form class="network-filters" data-network-filters method="get" action="{{ route('account', $account->id) }}">
+            @if($relationshipGraph['expanded'])
+                <input type="hidden" name="graph" value="expanded">
+            @endif
+            @if($relationshipGraph['include_automation'])
+                <input type="hidden" name="automation" value="1">
+            @endif
+            <div class="network-chip-row" role="group" aria-label="Relationship types">
+                @foreach($relationshipGraph['available_types'] ?? [] as $type)
+                    <label class="network-chip" style="--chip: {{ $type['color'] }}">
+                        <input type="checkbox" name="rel[]" value="{{ $type['key'] }}" @checked(in_array($type['key'], $relationshipGraph['filters']['types'] ?? [], true) || ($relationshipGraph['filters']['types'] ?? []) === [])>
+                        <span>{{ $type['label'] }}</span>
+                        <small>{{ $type['association'] === 'direct' ? 'Direct' : 'Inferred' }}</small>
+                    </label>
+                @endforeach
+            </div>
+            <div class="network-legend" aria-label="Relationship legend">
+                @foreach($relationshipGraph['available_types'] ?? [] as $type)
+                    <span class="network-legend-item"><i style="background: {{ $type['color'] }}"></i>{{ $type['label'] }} · {{ $type['association'] }}</span>
+                @endforeach
+            </div>
+            <div class="network-filter-fields">
+                <label>Minimum strength
+                    <input type="range" name="min_score" min="0" max="1" step="0.05" value="{{ $relationshipGraph['filters']['min_score'] ?? 0 }}">
+                </label>
+                <label>Exploration
+                    <select name="degree">
+                        <option value="2" @selected(($relationshipGraph['filters']['degree'] ?? 2) === 2)>First and second degree</option>
+                        <option value="1" @selected(($relationshipGraph['filters']['degree'] ?? 2) === 1)>First degree only</option>
+                    </select>
+                </label>
+                <label>Repository
+                    <input type="text" name="repository" value="{{ $relationshipGraph['filters']['repository'] ?? '' }}" maxlength="120" placeholder="owner/repo">
+                </label>
+                <label>Topic or language
+                    <input type="text" name="topic" value="{{ $relationshipGraph['filters']['topic'] ?? '' }}" maxlength="50">
+                </label>
+                <label>From
+                    <input type="date" name="from" value="{{ $relationshipGraph['filters']['from'] ?? '' }}">
+                </label>
+                <label>To
+                    <input type="date" name="to" value="{{ $relationshipGraph['filters']['to'] ?? '' }}">
+                </label>
+                <button type="submit">Apply filters</button>
+                <button type="button" data-network-filter-reset>Reset filters</button>
+            </div>
+        </form>
         <p>
             @if(! $relationshipGraph['expanded'])
-                <a href="{{ route('account', ['id' => $account->id, 'graph' => 'expanded', 'automation' => $relationshipGraph['include_automation'] ? '1' : null]) }}">Show more neighbors</a>
+                <a href="{{ route('account', ['id' => $account->id, 'graph' => 'expanded', 'automation' => $relationshipGraph['include_automation'] ? '1' : null]) }}">Show more connections</a>
             @else
-                <a href="{{ route('account', $account->id) }}">Show strongest neighbors</a>
+                <a href="{{ route('account', $account->id) }}">Show strongest connections</a>
             @endif
             ·
             @if($relationshipGraph['include_automation'])
@@ -174,53 +222,78 @@
                 <a href="{{ route('account', ['id' => $account->id, 'graph' => $relationshipGraph['expanded'] ? 'expanded' : null, 'automation' => '1']) }}">Include automation</a>
             @endif
         </p>
-        <canvas id="relationship-canvas" width="720" height="420" aria-label="Force-directed graph of observed account relationships"></canvas>
-        <p class="hint" data-relationship-evidence>Hover or select an edge to see shared repositories, contribution counts, interaction types, and coverage limitations.</p>
-        <div class="table-wrap">
-            <table>
-                <caption>Accessible relationship list</caption>
-                <thead>
-                    <tr>
-                        <th>Account</th>
-                        <th>Kind</th>
-                        <th>Score</th>
-                        <th>Shared repositories</th>
-                        <th>Issues</th>
-                        <th>Pull requests</th>
-                        <th>Reviews</th>
-                        <th>Evidence</th>
-                    </tr>
-                </thead>
-                <tbody>
-                @forelse($relationshipGraph['edges'] as $edge)
-                    <tr>
-                        <td><a href="{{ $edge['href'] }}">{{ $edge['login'] }}</a></td>
-                        <td>{{ $edge['kind_label'] }}</td>
-                        <td class="tabular">{{ $edge['score'] }}</td>
-                        <td class="tabular">{{ $edge['shared_repository_count'] }}</td>
-                        <td class="tabular">{{ $edge['issue_interactions'] }}</td>
-                        <td class="tabular">{{ $edge['pull_interactions'] }}</td>
-                        <td class="tabular">{{ $edge['review_interactions'] }}</td>
-                        <td>
-                            @foreach($edge['shared_repositories'] as $shared)
-                                {{ $shared['full_name'] }}
-                                ({{ $shared['center_commits'] ?? '—' }} / {{ $shared['neighbor_commits'] }} commits,
-                                {{ $shared['coverage'] }})@if(! $loop->last); @endif
-                            @endforeach
-                            @if($edge['shared_topics'])
-                                · topics {{ implode(', ', $edge['shared_topics']) }}
-                            @endif
-                            @if($edge['limitations'])
-                                · {{ implode(' ', $edge['limitations']) }}
-                            @endif
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="8">No stored neighbors are available yet.</td></tr>
-                @endforelse
-                </tbody>
-            </table>
+        <div class="network-graph" data-network-graph>
+            <div class="network-toolbar">
+                <button type="button" data-network-zoom-in>Zoom in</button>
+                <button type="button" data-network-zoom-out>Zoom out</button>
+                <button type="button" data-network-reset>Reset</button>
+                <button type="button" data-network-fullscreen>Fullscreen</button>
+            </div>
+            <svg class="network-canvas" data-network-canvas role="img" aria-label="Force-directed graph of observed developer connections" tabindex="0"></svg>
+            <div class="network-tooltip" data-network-tooltip hidden></div>
+            <aside class="network-panel" data-network-panel hidden>
+                <button type="button" data-network-panel-close>Close</button>
+                <h3 data-network-panel-login></h3>
+                <p data-network-panel-meta></p>
+                <p><a data-network-panel-profile href="#">Open profile</a> · <a data-network-panel-recenter href="#">Recenter network</a></p>
+            </aside>
         </div>
+        <p class="hint" data-relationship-evidence>Hover or select an edge to see relationship types, scoring breakdown, shared repositories, contribution counts, issue, pull request, and review interactions, and coverage limitations.</p>
+        <div class="network-evidence" data-network-evidence hidden></div>
+        <details class="network-table">
+            <summary>View all connections</summary>
+            <div class="table-wrap">
+                <table>
+                    <caption>Accessible relationship list</caption>
+                    <thead>
+                        <tr>
+                            <th>Account</th>
+                            <th>Kind</th>
+                            <th>Score</th>
+                            <th>Shared repositories</th>
+                            <th>Issues</th>
+                            <th>Pull requests</th>
+                            <th>Reviews</th>
+                            <th>Evidence</th>
+                        </tr>
+                    </thead>
+                    <tbody data-network-table-body>
+                    @forelse($relationshipGraph['edges'] as $edge)
+                        <tr>
+                            <td><a href="{{ $edge['href'] }}">{{ $edge['login'] }}</a></td>
+                            <td>{{ $edge['kind_label'] }}</td>
+                            <td class="tabular">{{ $edge['score'] }}</td>
+                            <td class="tabular">{{ $edge['shared_repository_count'] }}</td>
+                            <td class="tabular">{{ $edge['issue_interactions'] }}</td>
+                            <td class="tabular">{{ $edge['pull_interactions'] }}</td>
+                            <td class="tabular">{{ $edge['review_interactions'] }}</td>
+                            <td>
+                                @foreach($edge['shared_repositories'] as $shared)
+                                    {{ $shared['full_name'] }}
+                                    ({{ $shared['center_commits'] ?? '—' }} / {{ $shared['neighbor_commits'] }} commits,
+                                    {{ $shared['coverage'] }})@if(! $loop->last); @endif
+                                @endforeach
+                                @if($edge['shared_topics'])
+                                    · topics {{ implode(', ', $edge['shared_topics']) }}
+                                @endif
+                                @if($edge['limitations'])
+                                    · {{ implode(' ', $edge['limitations']) }}
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="8">No stored neighbors are available yet.</td></tr>
+                    @endforelse
+                    @foreach($relationshipGraph['secondary'] ?? [] as $node)
+                        <tr>
+                            <td><a href="{{ $node['href'] }}">{{ $node['login'] }}</a></td>
+                            <td colspan="7">Second-degree connection from stored evidence.</td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </details>
     </section>
 @endsection
 

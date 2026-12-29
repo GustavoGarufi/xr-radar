@@ -193,8 +193,15 @@ def main() -> int:
                     raise SystemExit("Account page did not render")
                 if "Participation" not in account_html:
                     raise SystemExit("Account page is missing participation")
-                if "Observed relationships" not in account_html or "Accessible relationship list" not in account_html:
+                if "Developer network" not in account_html or "Accessible relationship list" not in account_html:
                     raise SystemExit("Account page is missing the relationship graph")
+                if "Reset filters" not in account_html or "Relationship types" not in account_html:
+                    raise SystemExit("Account page is missing relationship filters")
+                network = fetch("/accounts/" + str(first["owner_account_id"]) + "/network?degree=1")
+                if "available_types" not in network or "filters" not in network:
+                    raise SystemExit("Account network endpoint did not return stored relationship scores")
+                if '"edges":[{' in network.replace(" ", "") and "component_scores" not in network:
+                    raise SystemExit("Account network endpoint omitted relationship component scores")
     except SystemExit:
         raise
     except Exception as exc:

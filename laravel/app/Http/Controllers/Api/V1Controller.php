@@ -230,7 +230,7 @@ class V1Controller extends Controller
             'q' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'in:user,organization,human,automation,bot'],
             'kind' => ['nullable', 'in:human,organization,automation,user,bot'],
-            'tag' => ['nullable', 'string', 'max:40'],
+            'tag' => ['nullable', 'string', 'max:160'],
             'sort' => ['nullable', 'string', 'max:40'],
             'dir' => ['nullable', 'in:asc,desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],

@@ -58,15 +58,19 @@ class PublicController extends Controller
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'in:user,organization,human,automation,bot'],
-            'kind' => ['nullable', 'in:human,organization,automation,user,bot'],
-            'tag' => ['nullable', 'in:project_owner,core_contributor,cross_project_contributor,bug_reporter,reviewer,maintainer,high_activity,organization,automation'],
+            'kind' => ['nullable', 'in:human,organization,automation,user,bot,any'],
+            'tag' => ['nullable', 'string', 'max:160'],
             'sort' => ['nullable', 'in:participation,login,kind,commits,projects,owned,issues,bugs,closed,pulls,merged,reviews,recent'],
             'dir' => ['nullable', 'in:asc,desc'],
         ]);
+        if (! array_key_exists('kind', $filters) && ! array_key_exists('type', $filters)) {
+            $filters['kind'] = 'human';
+        }
 
         return view('public.accounts', [
             'accounts' => $this->catalog->accountDirectory($filters),
             'filters' => $filters,
+            'selectedTags' => app(\App\Services\AccountDirectoryQuery::class)->selectedTags($filters),
         ]);
     }
 
@@ -273,6 +277,18 @@ class PublicController extends Controller
         ]);
     }
 
+    public function accountNetwork(int $id): JsonResponse
+    {
+        $account = $this->catalog->account($id);
+        $expanded = request('graph') === 'expanded';
+        $includeAutomation = request('automation') === '1';
+        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to']);
+
+        return response()->json(
+            app(\App\Services\AccountRelationshipGraph::class)->forAccount($account, $expanded, $includeAutomation, true, $graphFilters)
+        );
+    }
+
     public function account(int $id): View
     {
         $account = $this->catalog->account($id);
@@ -280,11 +296,12 @@ class PublicController extends Controller
         $presented = app(\App\Services\AccountDirectoryQuery::class)->present($account);
         $expanded = request('graph') === 'expanded';
         $includeAutomation = request('automation') === '1';
+        $graphFilters = request()->only(['rel', 'min_score', 'degree', 'repository', 'topic', 'from', 'to']);
 
         return view('public.account', [
             ...$profile,
             'directory' => $presented,
-            'relationshipGraph' => app(\App\Services\AccountRelationshipGraph::class)->forAccount($account, $expanded, $includeAutomation),
+            'relationshipGraph' => app(\App\Services\AccountRelationshipGraph::class)->forAccount($account, $expanded, $includeAutomation, true, $graphFilters),
             'repositoryGraph' => $this->analytics->accountRepositories(
                 $account,
                 max(1, (int) request('page', 1)),

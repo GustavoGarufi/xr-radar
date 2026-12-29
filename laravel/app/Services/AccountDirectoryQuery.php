@@ -184,37 +184,92 @@ class AccountDirectoryQuery
             });
         }
 
-        $tag = $filters['tag'] ?? null;
-        match ($tag) {
-            'project_owner' => $query->whereRaw('coalesce(owned.owned_repositories, 0) > 0'),
-            'core_contributor' => $query->whereRaw('coalesce(contrib.max_project_commits, 0) >= ?', [
-                (int) config('radar.account_classification.core_contributor_min_commits', 50),
-            ])->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]']),
-            'cross_project_contributor' => $query->whereRaw('coalesce(contrib.projects_contributed_to, 0) >= ?', [
-                (int) config('radar.account_classification.cross_project_min_projects', 2),
-            ]),
-            'bug_reporter' => $query->whereRaw('coalesce(bugs_reported.bugs_reported, 0) > 0'),
-            'reviewer' => $query->whereRaw('coalesce(reviews.reviews_submitted, 0) > 0'),
-            'maintainer' => $query->where(function (Builder $inner) {
-                $inner->whereRaw('coalesce(issues_closed.issues_closed, 0) > 0')
-                    ->orWhereRaw('coalesce(pulls_merged.pull_requests_merged, 0) > 0');
-            }),
-            'high_activity' => $query->where('github_accounts.account_type', 'User')
-                ->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]'])
-                ->where(function (Builder $inner) {
-                    $inner->whereRaw('coalesce(contrib.observed_commit_count, 0) >= ?', [
-                        (int) config('radar.account_classification.high_activity_min_commits', 100),
-                    ])->orWhereRaw('coalesce(contrib.projects_contributed_to, 0) >= ?', [
-                        (int) config('radar.account_classification.high_activity_min_projects', 3),
-                    ]);
+        foreach ($this->selectedTags($filters) as $tag) {
+            match ($tag) {
+                'project_owner' => $query->whereRaw('coalesce(owned.owned_repositories, 0) > 0'),
+                'core_contributor' => $query->whereRaw('coalesce(contrib.max_project_commits, 0) >= ?', [
+                    (int) config('radar.account_classification.core_contributor_min_commits', 50),
+                ])->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]']),
+                'cross_project_contributor' => $query->whereRaw('coalesce(contrib.projects_contributed_to, 0) >= ?', [
+                    (int) config('radar.account_classification.cross_project_min_projects', 2),
+                ]),
+                'bug_reporter' => $query->whereRaw('coalesce(bugs_reported.bugs_reported, 0) > 0'),
+                'reviewer' => $query->whereRaw('coalesce(reviews.reviews_submitted, 0) > 0'),
+                'maintainer' => $query->where(function (Builder $inner) {
+                    $inner->whereRaw('coalesce(issues_closed.issues_closed, 0) > 0')
+                        ->orWhereRaw('coalesce(pulls_merged.pull_requests_merged, 0) > 0');
                 }),
-            'organization' => $query->where('github_accounts.account_type', 'Organization'),
-            'automation' => $query->where(function (Builder $inner) {
-                $inner->where('github_accounts.account_type', 'Bot')
-                    ->orWhereRaw("lower(github_accounts.login) like ?", ['%[bot]']);
-            }),
-            default => null,
-        };
+                'high_activity' => $query->where('github_accounts.account_type', 'User')
+                    ->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]'])
+                    ->where(function (Builder $inner) {
+                        $inner->whereRaw('coalesce(contrib.observed_commit_count, 0) >= ?', [
+                            (int) config('radar.account_classification.high_activity_min_commits', 100),
+                        ])->orWhereRaw('coalesce(contrib.projects_contributed_to, 0) >= ?', [
+                            (int) config('radar.account_classification.high_activity_min_projects', 3),
+                        ]);
+                    }),
+                'new_contributor' => $query->whereRaw("lower(github_accounts.login) not like ?", ['%[bot]'])
+                    ->where(function (Builder $inner) {
+                        $since = radar_now()->subDays((int) config('radar.account_classification.new_contributor_days', 90))->toDateTimeString();
+                        $inner->whereExists(function ($exists) use ($since) {
+                            $exists->selectRaw('1')
+                                ->from('repository_contributors')
+                                ->whereColumn('repository_contributors.account_id', 'github_accounts.id')
+                                ->groupBy('repository_contributors.account_id')
+                                ->havingRaw('min(repository_contributors.observed_on) >= ?', [$since]);
+                        })->orWhereExists(function ($exists) use ($since) {
+                            $exists->selectRaw('1')
+                                ->from('project_account_roles')
+                                ->whereColumn('project_account_roles.account_id', 'github_accounts.id')
+                                ->groupBy('project_account_roles.account_id')
+                                ->havingRaw('min(project_account_roles.first_observed_at) >= ?', [$since]);
+                        })->orWhereExists(function ($exists) use ($since) {
+                            $exists->selectRaw('1')
+                                ->from('issues')
+                                ->whereColumn('issues.reporter_account_id', 'github_accounts.id')
+                                ->groupBy('issues.reporter_account_id')
+                                ->havingRaw('min(issues.github_created_at) >= ?', [$since]);
+                        })->orWhereExists(function ($exists) use ($since) {
+                            $exists->selectRaw('1')
+                                ->from('pull_requests')
+                                ->whereColumn('pull_requests.author_account_id', 'github_accounts.id')
+                                ->groupBy('pull_requests.author_account_id')
+                                ->havingRaw('min(pull_requests.github_created_at) >= ?', [$since]);
+                        });
+                    })
+                    ->whereNotExists(function ($exists) {
+                        $since = radar_now()->subDays((int) config('radar.account_classification.new_contributor_days', 90))->toDateTimeString();
+                        $exists->selectRaw('1')
+                            ->from('issues')
+                            ->whereColumn('issues.reporter_account_id', 'github_accounts.id')
+                            ->where('issues.github_created_at', '<', $since);
+                    })
+                    ->whereNotExists(function ($exists) {
+                        $since = radar_now()->subDays((int) config('radar.account_classification.new_contributor_days', 90))->toDateTimeString();
+                        $exists->selectRaw('1')
+                            ->from('pull_requests')
+                            ->whereColumn('pull_requests.author_account_id', 'github_accounts.id')
+                            ->where('pull_requests.github_created_at', '<', $since);
+                    }),
+                'organization' => $query->where('github_accounts.account_type', 'Organization'),
+                'automation' => $query->where(function (Builder $inner) {
+                    $inner->where('github_accounts.account_type', 'Bot')
+                        ->orWhereRaw("lower(github_accounts.login) like ?", ['%[bot]']);
+                }),
+                default => null,
+            };
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function selectedTags(array $filters): array
+    {
+        $raw = $filters['tag'] ?? $filters['tags'] ?? [];
+        $parts = is_array($raw) ? $raw : (preg_split('/[,\s]+/', (string) $raw) ?: []);
+
+        return array_values(array_unique(array_filter(array_map('strval', $parts))));
     }
 
     private function applySort(Builder $query, array $filters): void
@@ -306,11 +361,24 @@ class AccountDirectoryQuery
             'pull_requests_merged' => $pullCovered ? (int) ($account->pull_requests_merged_count ?? 0) : ($account->pull_requests_merged_count !== null ? (int) $account->pull_requests_merged_count : null),
             'reviews_submitted' => $reviewCovered ? (int) ($account->reviews_submitted_count ?? 0) : ($account->reviews_submitted_count !== null ? (int) $account->reviews_submitted_count : null),
             'last_observed_activity' => $lastActivity,
-            'first_observed_at' => $account->last_seen_at?->toIso8601String(),
+            'first_participation_at' => $this->firstParticipationAt($account),
+            'first_observed_at' => $this->firstParticipationAt($account),
             'coverage' => $coverage['coverage'],
             'partial_coverage' => $partial,
             'sampled_or_capped' => $sampled,
             'coverage_label' => $partial ? ($sampled ? 'Sampled or capped' : 'Partial coverage') : 'Stored coverage',
         ];
+    }
+
+    private function firstParticipationAt(GithubAccount $account): ?string
+    {
+        $dates = collect([
+            DB::table('repository_contributors')->where('account_id', $account->id)->min('observed_on'),
+            DB::table('project_account_roles')->where('account_id', $account->id)->min('first_observed_at'),
+            DB::table('issues')->where('reporter_account_id', $account->id)->min('github_created_at'),
+            DB::table('pull_requests')->where('author_account_id', $account->id)->min('github_created_at'),
+        ])->filter()->map(fn ($value) => (string) $value)->sort()->values();
+
+        return $dates->first();
     }
 }

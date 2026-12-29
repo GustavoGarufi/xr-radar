@@ -31,6 +31,8 @@
 - Raised conservative first-collection limits, kept participation counters null without per-account coverage, and marked capped issue or pull history incomplete.
 - Added a searchable account directory, emerging lists distinct from lookout, operator-managed creator tracking, a Filament candidate browser, compare health blanks, and independent account profile refresh.
 - Consolidated public navigation, moved comparison into a sticky drawer, made project tabs genuine content panels, redesigned the account directory around stored participation, and added observed account relationship graphs.
+- Simplified the Accounts directory with default columns, optional metrics, combinable tag filters, and a Developer network force-directed graph that uses stored avatars and second-degree evidence.
+- Added filterable developer-network relationship types, strength and coverage controls, and stored-evidence re-ranking without live GitHub collection.
 
 ## Outstanding
 

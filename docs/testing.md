@@ -57,7 +57,7 @@ If host port 8080 is already taken, set `WEB_PORT` in `.env` and use that port i
 RADAR_BASE_URL=http://127.0.0.1:19090 python scripts/browser_smoke.py
 ```
 
-The smoke script covers overview emerging sections, directory and account search, `/emerging`, related edges, compare health blanks, compare language and owner links, library and the feed tab, analytics, project tabs, account pages and relationship lists, Get started as its own page, the consolidated header, the comparison drawer, admin login, and that `/admin/operations`, `/admin/discovery-candidates` and `/admin/tracked-creators` stay behind login.
+The smoke script covers overview emerging sections, directory and account search, `/emerging`, related edges, compare health blanks, compare language and owner links, library and the feed tab, analytics, project tabs, account pages, Developer network lists and stored network filters, Get started as its own page, the consolidated header, the comparison drawer, admin login, and that `/admin/operations`, `/admin/discovery-candidates` and `/admin/tracked-creators` stay behind login.
 
 CI copies `.env.example`, reads `WEB_PORT` from that file, and points the health checks, integration curls and browser smoke at the same port. Local `.env` ports stay unchanged.
 
