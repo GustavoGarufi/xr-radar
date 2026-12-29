@@ -27,9 +27,14 @@
         </label>
         <label>Types <input type="text" name="types" placeholder="beginner, help_wanted"></label>
         <button type="submit">Save preferences</button>
-        <a href="{{ route('contribute', ['recommended' => 1]) }}">Recommended for you</a>
+        <a href="{{ route('contribute', ['recommended' => 1]) }}" data-contribute-recommended>Recommended for you</a>
     </form>
     <p class="hint" data-contribute-pref-note>Preferences stay in this browser.</p>
+    @if(! empty($recommendation['notes']))
+        @foreach($recommendation['notes'] as $note)
+            <p class="hint" data-contribute-recommendation-note>{{ $note }}</p>
+        @endforeach
+    @endif
 
     <section class="panel">
         <div class="surface-head">
@@ -168,7 +173,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7">No stored open issues match these filters.</td></tr>
+                    <tr><td colspan="7">{{ ! empty($recommendation['active']) ? 'No stored opportunities match these preferences.' : 'No stored open issues match these filters.' }}</td></tr>
                 @endforelse
                 </tbody>
             </table>

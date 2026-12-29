@@ -90,7 +90,7 @@ class EmergingDiscovery
             })
             ->count();
         $activeForks = 0;
-        if ($project->last_fork_list_success_at) {
+        if ($project->forkListObserved()) {
             $activeForks = RepositoryFork::query()->where('project_id', $project->id)->get()
                 ->filter(fn (RepositoryFork $fork) => $this->forks->classifyFork($fork, $project)['potentially_active'])
                 ->count();
@@ -119,7 +119,7 @@ class EmergingDiscovery
             'help_wanted' => $helpWanted,
             'responsiveness' => $responsiveness,
             'external_merged' => $externalMerged,
-            'active_forks' => $project->last_fork_list_success_at ? $activeForks : null,
+            'active_forks' => $project->forkListObserved() ? $activeForks : null,
             'impact' => $impact,
             'explanation' => $this->explanation($project, $forkGrowth, $contributor, $helpWanted, $openOpportunities),
         ];

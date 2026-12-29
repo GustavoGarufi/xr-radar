@@ -79,6 +79,16 @@ class Project extends Model
         return $this->belongsTo(GithubAccount::class, 'creator_account_id');
     }
 
+    public function forkListObserved(): bool
+    {
+        if ($this->last_fork_list_success_at) {
+            return true;
+        }
+
+        return $this->last_fork_list_check_at !== null
+            && in_array((string) $this->fork_list_coverage, ['complete', 'capped'], true);
+    }
+
     public function repositoryForks(): HasMany
     {
         return $this->hasMany(RepositoryFork::class);

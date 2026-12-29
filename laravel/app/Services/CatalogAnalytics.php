@@ -35,7 +35,7 @@ class CatalogAnalytics
         $rows = $projects->map(function (Project $project) use ($metrics) {
             $forks = $metrics->forProject($project);
             $active = null;
-            if ($project->last_fork_list_success_at) {
+            if ($project->forkListObserved()) {
                 $active = $project->repositoryForks()->get()
                     ->filter(fn ($fork) => $metrics->classifyFork($fork, $project)['potentially_active'])
                     ->count();

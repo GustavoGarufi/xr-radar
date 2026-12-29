@@ -98,7 +98,7 @@ class ForkMetrics
      */
     public function observedNewForks(Project $project): array
     {
-        if (! $project->last_fork_list_success_at) {
+        if (! $project->forkListObserved()) {
             return [
                 'status' => 'unknown',
                 'count' => null,

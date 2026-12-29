@@ -25,7 +25,7 @@ class ContributionCatalog
      */
     public function paginate(array $filters, int $perPage = 20): LengthAwarePaginator
     {
-        $rows = $this->opportunities($filters);
+        $rows = $this->recommendationPending($filters) ? collect() : $this->opportunities($filters);
         $page = max(1, (int) ($filters['page'] ?? 1));
         $slice = $rows->forPage($page, $perPage)->values();
 
@@ -42,8 +42,9 @@ class ContributionCatalog
     public function opportunities(array $filters = []): Collection
     {
         $query = Issue::query()
-            ->with(['project.topics', 'project.languages', 'project.ownerAccount'])
+            ->with(['project.topics', 'project.languages', 'project.ownerAccount', 'project.compatibilityFacts'])
             ->where('state', 'open')
+            ->where('opportunity', true)
             ->whereHas('project', fn (Builder $project) => $project->publiclyVisible());
 
         if (! empty($filters['q'])) {
@@ -54,7 +55,7 @@ class ContributionCatalog
             });
         }
 
-        $issues = $query->orderByDesc('github_updated_at')->limit(800)->get();
+        $issues = $query->orderByDesc('github_updated_at')->limit(5000)->get();
         $projectIds = $issues->pluck('project_id')->unique()->values();
         $pulls = PullRequest::query()
             ->whereIn('project_id', $projectIds->all() ?: [0])
@@ -73,6 +74,7 @@ class ContributionCatalog
         })->filter(fn (array $row) => $row['types'] !== []);
 
         $rows = $this->applyFilters($rows, $filters);
+        $rows = $this->applyPreferenceFilters($rows, $filters);
         $sort = (string) ($filters['sort'] ?? 'score');
         $rows = $rows->sortByDesc(function (array $row) use ($sort) {
             return match ($sort) {
@@ -138,7 +140,7 @@ class ContributionCatalog
      */
     public function forkRows(Project $project): array
     {
-        if (! $project->last_fork_list_success_at) {
+        if (! $project->forkListObserved()) {
             return [
                 'status' => 'unknown',
                 'rows' => [],
@@ -176,7 +178,9 @@ class ContributionCatalog
             'stored' => $project->repositoryForks()->count(),
             'parent' => $project->parent_full_name,
             'source' => $project->source_full_name,
-            'note' => 'Direct public forks from the bounded scheduled list. Lineage edges are repository relationships. They are not developer participation edges, and the list does not recurse through every fork of a fork.',
+            'note' => $project->fork_list_incomplete
+                ? 'Direct public forks from the bounded scheduled list. Coverage is capped or incomplete, so this is a stored sample, not the full fork network.'
+                : 'Direct public forks from the bounded scheduled list. Lineage edges are repository relationships. They are not developer participation edges, and the list does not recurse through every fork of a fork.',
         ];
     }
 
@@ -246,6 +250,12 @@ class ContributionCatalog
             'language' => $project?->language,
             'languages' => $languages,
             'topics' => $project?->topics?->pluck('slug')->all() ?? [],
+            'hardware_facts' => $project?->compatibilityFacts
+                ?->flatMap(fn ($fact) => [(string) $fact->normalized_value, (string) $fact->display_value])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all() ?? [],
             'license' => $project?->license_spdx,
             'archived' => (bool) $project?->archived,
             'pushed_at' => $project?->pushed_at,
@@ -460,7 +470,7 @@ class ContributionCatalog
     private function applyFilters(Collection $rows, array $filters): Collection
     {
         return $rows->filter(function (array $row) use ($filters) {
-            if (! empty($filters['language']) && ! in_array($filters['language'], $row['languages'] ?: [$row['language']], true)) {
+            if (! empty($filters['language']) && ! $this->languageMatches($row, [(string) $filters['language']])) {
                 return false;
             }
             if (! empty($filters['technology']) && ! in_array($filters['technology'], $row['topics'], true)) {
@@ -496,18 +506,267 @@ class ContributionCatalog
                     return false;
                 }
             }
-            if (! empty($filters['hardware'])) {
-                $project = Project::query()->find($row['project_id']);
-                if (! $project) {
-                    return false;
-                }
-                $facts = $project->compatibilityFacts()->pluck('value')->map(fn ($value) => strtolower((string) $value));
-                if (! $facts->contains(fn ($value) => str_contains($value, strtolower((string) $filters['hardware'])))) {
-                    return false;
-                }
+            if (! empty($filters['hardware']) && ! $this->hardwareMatches($row, (string) $filters['hardware'])) {
+                return false;
             }
 
             return true;
         })->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{active: bool, pending: bool, notes: list<string>}
+     */
+    public function recommendation(array $filters): array
+    {
+        if (($filters['recommended'] ?? '') !== '1') {
+            return ['active' => false, 'pending' => false, 'notes' => []];
+        }
+        if ($this->recommendationPending($filters)) {
+            return [
+                'active' => true,
+                'pending' => true,
+                'notes' => ['Applying contribution preferences saved in this browser. Recommendations use the full stored opportunity set.'],
+            ];
+        }
+
+        $prefs = $this->preferenceValues($filters);
+        if ($prefs === []) {
+            return [
+                'active' => true,
+                'pending' => false,
+                'notes' => ['No contribution preferences are saved in this browser. Recommended for you needs at least one stored preference, and it does not fall back to unrelated issues.'],
+            ];
+        }
+
+        $notes = ['Recommended for you filters the full stored opportunity set with preferences saved in this browser. GitHub is not queried.'];
+        $matched = $this->opportunities($filters);
+        if ($matched->isEmpty()) {
+            $notes[] = 'No stored opportunities match these preferences. Unrelated issues are not shown as recommendations.';
+        }
+        if (($prefs['hardware'] ?? '') !== '' && ! $this->hardwareEvidenceExists($prefs['hardware'])) {
+            $notes[] = 'Hardware preference "'.$prefs['hardware'].'" could not be matched from stored compatibility evidence.';
+        }
+        if (($prefs['languages'] ?? []) !== [] && ! $this->languageEvidenceExists($prefs['languages'])) {
+            $notes[] = 'Language preference could not be matched from stored repository languages.';
+        }
+
+        return ['active' => true, 'pending' => false, 'notes' => $notes];
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     */
+    private function recommendationPending(array $filters): bool
+    {
+        return ($filters['recommended'] ?? '') === '1' && ($filters['prefs_applied'] ?? '') !== '1';
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $filters
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function applyPreferenceFilters(Collection $rows, array $filters): Collection
+    {
+        if (($filters['recommended'] ?? '') !== '1' || ($filters['prefs_applied'] ?? '') !== '1') {
+            return $rows;
+        }
+
+        $prefs = $this->preferenceValues($filters);
+        if ($prefs === []) {
+            return collect();
+        }
+
+        return $rows->filter(function (array $row) use ($prefs) {
+            if (($prefs['languages'] ?? []) !== [] && ! $this->languageMatches($row, $prefs['languages'])) {
+                return false;
+            }
+            if (($prefs['technologies'] ?? []) !== [] && ! $this->technologyMatches($row, $prefs['technologies'])) {
+                return false;
+            }
+            if (($prefs['types'] ?? []) !== [] && ! $this->typeMatches($row, $prefs['types'])) {
+                return false;
+            }
+            if (($prefs['difficulty'] ?? '') !== '' && ($row['difficulty']['value'] ?? '') !== $prefs['difficulty']) {
+                return false;
+            }
+            if (($prefs['hardware'] ?? '') !== '' && ! $this->hardwareMatches($row, $prefs['hardware'])) {
+                return false;
+            }
+
+            return true;
+        })->values();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{languages?: list<string>, technologies?: list<string>, types?: list<string>, difficulty?: string, hardware?: string}
+     */
+    private function preferenceValues(array $filters): array
+    {
+        $prefs = [];
+        $languages = $this->csvList($filters['pref_languages'] ?? null);
+        $technologies = $this->csvList($filters['pref_technologies'] ?? null);
+        $types = array_values(array_filter(array_map(
+            fn (string $type) => $this->normalizePreferenceType($type),
+            $this->csvList($filters['pref_types'] ?? null),
+        )));
+        $difficulty = trim((string) ($filters['pref_difficulty'] ?? ''));
+        $hardware = trim((string) ($filters['pref_hardware'] ?? ''));
+        if ($languages !== []) {
+            $prefs['languages'] = $languages;
+        }
+        if ($technologies !== []) {
+            $prefs['technologies'] = $technologies;
+        }
+        if ($types !== []) {
+            $prefs['types'] = $types;
+        }
+        if ($difficulty !== '') {
+            $prefs['difficulty'] = $difficulty;
+        }
+        if ($hardware !== '') {
+            $prefs['hardware'] = $hardware;
+        }
+
+        return $prefs;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function csvList(mixed $value): array
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(
+            fn (string $item) => trim($item),
+            explode(',', $value),
+        ), fn (string $item) => $item !== ''));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $languages
+     */
+    private function languageMatches(array $row, array $languages): bool
+    {
+        $primary = strtolower(trim((string) ($row['language'] ?? '')));
+        $stored = $primary !== ''
+            ? [$primary]
+            : array_map('strtolower', $row['languages'] ?: []);
+        foreach ($languages as $language) {
+            if (in_array(strtolower($language), $stored, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $technologies
+     */
+    private function technologyMatches(array $row, array $technologies): bool
+    {
+        $topics = array_map('strtolower', $row['topics'] ?? []);
+        foreach ($technologies as $technology) {
+            $needle = strtolower($technology);
+            foreach ($topics as $topic) {
+                if ($topic === $needle || str_contains($topic, $needle)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $types
+     */
+    private function typeMatches(array $row, array $types): bool
+    {
+        foreach ($types as $type) {
+            if (in_array($type, $row['types'] ?? [], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    private function hardwareMatches(array $row, string $hardware): bool
+    {
+        $needle = strtolower(trim($hardware));
+        if ($needle === '') {
+            return true;
+        }
+        foreach ($row['hardware_facts'] ?? [] as $fact) {
+            if (str_contains(strtolower((string) $fact), $needle)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function hardwareEvidenceExists(string $hardware): bool
+    {
+        $needle = strtolower(trim($hardware));
+
+        return \App\Models\CompatibilityFact::query()
+            ->where(function ($query) use ($needle) {
+                $query->whereRaw('lower(normalized_value) like ?', ['%'.$needle.'%'])
+                    ->orWhereRaw('lower(display_value) like ?', ['%'.$needle.'%']);
+            })
+            ->exists();
+    }
+
+    /**
+     * @param  list<string>  $languages
+     */
+    private function languageEvidenceExists(array $languages): bool
+    {
+        foreach ($languages as $language) {
+            $needle = strtolower($language);
+            $exists = Project::query()
+                ->publiclyVisible()
+                ->where(function ($query) use ($needle) {
+                    $query->whereRaw('lower(language) = ?', [$needle])
+                        ->orWhereHas('languages', fn ($inner) => $inner->whereRaw('lower(name) = ?', [$needle]));
+                })
+                ->exists();
+            if ($exists) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function normalizePreferenceType(string $type): string
+    {
+        $normalized = ContributionLabels::normalize($type);
+        $key = str_replace(' ', '_', $normalized);
+        if (isset(ContributionLabels::TYPES[$key])) {
+            return $key;
+        }
+        foreach (ContributionLabels::TYPES as $name => $aliases) {
+            if (in_array($normalized, $aliases, true)) {
+                return $name;
+            }
+        }
+
+        return $key;
     }
 }

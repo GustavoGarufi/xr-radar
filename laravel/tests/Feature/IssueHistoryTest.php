@@ -160,7 +160,11 @@ class IssueHistoryTest extends TestCase
                     'next_page' => 3,
                     'page' => 1,
                     'pages_fetched' => 2,
-                    'items' => [$this->issueItem()],
+                    'items' => [array_merge($this->issueItem(), [
+                        'assignee_count' => 0,
+                        'comment_count' => 1,
+                        'assignees' => [],
+                    ])],
                 ]), 200);
             }
 
@@ -178,6 +182,9 @@ class IssueHistoryTest extends TestCase
                     'number' => 99,
                     'title' => 'Later page issue',
                     'html_url' => 'https://github.com/garufi-labs/webxr-starter/issues/99',
+                    'assignee_count' => 1,
+                    'comment_count' => 0,
+                    'assignees' => [],
                 ])],
             ]), 200);
         });
@@ -196,6 +203,80 @@ class IssueHistoryTest extends TestCase
         $this->assertSame('complete', IssueSyncCursor::query()->where('project_id', $project->id)->value('issue_coverage'));
         $this->assertNotNull($project->fresh()->last_issue_history_success_at);
         $this->assertSame('succeeded', $second->fresh()->status);
+    }
+
+    public function test_issue_history_refetches_when_assignment_has_not_been_collected(): void
+    {
+        $this->collectorConfig();
+        $project = $this->project('webxr-starter', '91001', 'garufi-labs');
+        IssueSyncCursor::query()->create([
+            'project_id' => $project->id,
+            'issue_next_page' => 1,
+            'issue_coverage' => 'complete',
+            'issue_since' => '2026-12-19T15:00:00Z',
+            'pull_next_page' => 1,
+            'pull_coverage' => 'unknown',
+        ]);
+        Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '501001',
+            'number' => 12,
+            'title' => 'Add a first WebXR session sample',
+            'state' => 'open',
+            'html_url' => 'https://github.com/garufi-labs/webxr-starter/issues/12',
+            'labels' => ['good first issue'],
+            'opportunity' => true,
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-19T15:00:00Z',
+        ]);
+
+        $missing = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+        $this->assertNull($missing->units()->firstOrFail()->payload['since']);
+        $this->assertSame(1, (int) $missing->units()->firstOrFail()->payload['page']);
+        $missing->forceFill(['status' => 'succeeded', 'finished_at' => '2026-12-20T12:00:00Z'])->save();
+
+        Issue::query()->where('external_id', '501001')->update([
+            'assignee_count' => 0,
+            'comment_count' => 2,
+            'assignees' => [],
+        ]);
+        $collected = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T13:00:00Z'), 'manual');
+        $this->assertSame('2026-12-19T15:00:00+00:00', CarbonImmutable::parse($collected->units()->firstOrFail()->payload['since'])->utc()->toIso8601String());
+    }
+
+    public function test_missing_assignment_restarts_a_capped_issue_cursor_from_the_first_page(): void
+    {
+        $this->collectorConfig();
+        $project = $this->project('webxr-starter', '91001', 'garufi-labs');
+        $project->forceFill(['last_issue_history_check_at' => '2026-12-19T15:00:00Z'])->save();
+        IssueSyncCursor::query()->create([
+            'project_id' => $project->id,
+            'issue_next_page' => 15,
+            'issue_coverage' => 'capped',
+            'issue_since' => null,
+            'pull_next_page' => 1,
+            'pull_coverage' => 'unknown',
+        ]);
+        Issue::query()->create([
+            'project_id' => $project->id,
+            'external_id' => '501001',
+            'number' => 12,
+            'title' => 'Add a first WebXR session sample',
+            'state' => 'open',
+            'html_url' => 'https://github.com/garufi-labs/webxr-starter/issues/12',
+            'labels' => ['good first issue'],
+            'opportunity' => true,
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-19T15:00:00Z',
+        ]);
+
+        $run = app(CollectionService::class)->startIssueHistory(CarbonImmutable::parse('2026-12-20T12:00:00Z'), 'manual');
+        $unit = $run->units()->firstOrFail();
+        $this->assertSame(1, (int) $unit->payload['page']);
+        $this->assertNull($unit->payload['since']);
+        $this->assertSame(2, (int) $unit->payload['max_pages']);
     }
 
     public function test_pulls_store_author_merger_and_sampled_reviews(): void

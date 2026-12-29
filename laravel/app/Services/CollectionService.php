@@ -9,6 +9,7 @@ use App\Models\CollectionUnit;
 use App\Models\DiscoveryPartition;
 use App\Models\DiscoverySetting;
 use App\Models\GithubAccount;
+use App\Models\Issue;
 use App\Models\Project;
 use App\Models\QuotaCooldown;
 use App\Models\SourceSnapshot;
@@ -281,14 +282,20 @@ class CollectionService
 
             foreach ($projects as $project) {
                 $cursor = $this->issueHistory->cursorFor($project);
-                $page = $this->historyRequestPage($cursor->issue_coverage, (int) $cursor->issue_next_page);
+                $missingAssignment = Issue::query()
+                    ->where('project_id', $project->id)
+                    ->whereNull('assignee_count')
+                    ->exists();
+                $page = $missingAssignment
+                    ? 1
+                    : $this->historyRequestPage($cursor->issue_coverage, (int) $cursor->issue_next_page);
                 if ($page === null) {
                     continue;
                 }
                 $continuing = $page > 1;
                 $this->addUnit($run, 'issue-list', $project->external_id, [
                     'external_id' => $project->external_id,
-                    'since' => $continuing ? null : $cursor->issue_since?->utc()->toIso8601String(),
+                    'since' => ($continuing || $missingAssignment) ? null : $cursor->issue_since?->utc()->toIso8601String(),
                     'page' => $page,
                     'per_page' => 50,
                     'max_pages' => 2,

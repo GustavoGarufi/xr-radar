@@ -218,7 +218,22 @@ class ContributionDiscoveryTest extends TestCase
             'fork_list_incomplete' => true,
             'fork_list_coverage' => 'capped',
         ]);
-        $this->get('/projects/'.$incomplete->id)->assertOk()->assertSee('Fork lineage has not been collected yet');
+        RepositoryFork::query()->create([
+            'project_id' => $incomplete->id,
+            'external_id' => '95010',
+            'full_name' => 'fork-owner/incomplete',
+            'owner' => 'fork-owner',
+            'html_url' => 'https://github.com/fork-owner/incomplete',
+            'stars' => 2,
+            'forks' => 0,
+            'github_created_at' => '2026-12-01T09:00:00Z',
+            'pushed_at' => '2026-12-19T18:00:00Z',
+            'archived' => false,
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        $this->get('/projects/'.$incomplete->id)->assertOk()->assertSee('fork-owner/incomplete')->assertSee('Coverage is capped or incomplete')->assertDontSee('Fork lineage has not been collected yet');
+        $never = $this->project('never-forks', '8113', ['forks' => 12]);
+        $this->get('/projects/'.$never->id)->assertOk()->assertSee('Fork lineage has not been collected yet');
 
         $parent = $this->project('lineage', '8111', [
             'last_fork_list_success_at' => '2026-12-20T12:00:00Z',
@@ -308,6 +323,62 @@ class ContributionDiscoveryTest extends TestCase
         $this->get('/contribute')->assertOk()->assertSee('do not call GitHub')->assertSee('Recommended for you');
         $this->get('/library?tab=contribute')->assertOk()->assertSee('Contribution bookmarks');
         $this->postJson('/contribute/resolve', ['ids' => []])->assertOk()->assertJsonPath('data', []);
+    }
+
+    public function test_recommended_preferences_filter_the_full_stored_set(): void
+    {
+        $kotlin = $this->project('pocket-xr', '8201', ['language' => 'Kotlin', 'last_language_success_at' => '2026-12-20T12:00:00Z']);
+        $csharp = $this->project('open-brush', '8202', ['language' => 'C#']);
+        \App\Models\ProjectLanguage::query()->create([
+            'project_id' => $kotlin->id,
+            'name' => 'C#',
+            'bytes' => 1200,
+            'position' => 1,
+        ]);
+        $this->issue($kotlin, 183, 'Kotlin permission bug', ['help wanted'], 'open', [
+            'github_updated_at' => '2026-12-19T12:00:00Z',
+        ]);
+        for ($number = 1; $number <= 20; $number++) {
+            $this->issue($kotlin, $number, 'Kotlin filler '.$number, ['help wanted'], 'open', [
+                'github_updated_at' => '2026-12-19T12:00:00Z',
+            ]);
+        }
+        $this->issue($csharp, 429, 'CSharp help wanted task', ['help wanted'], 'open', [
+            'github_updated_at' => '2026-12-10T12:00:00Z',
+        ]);
+        \App\Models\CompatibilityFact::query()->create([
+            'project_id' => $csharp->id,
+            'fact_kind' => 'device',
+            'normalized_value' => 'meta-quest',
+            'display_value' => 'Meta Quest',
+            'source_path' => 'README.md',
+            'source_url' => 'https://github.com/demo/open-brush',
+            'excerpt' => 'Works with Meta Quest',
+            'observed_at' => '2026-12-20T12:00:00Z',
+        ]);
+
+        $page = $this->get('/contribute?sort=updated')->assertOk()->getContent();
+        $this->assertStringContainsString('Kotlin permission bug', $page);
+        $this->assertStringNotContainsString('CSharp help wanted task', $page);
+        $this->get('/contribute?language=C%23&type=help_wanted')->assertOk()->assertSee('CSharp help wanted task')->assertDontSee('Kotlin permission bug');
+
+        $recommended = $this->get('/contribute?recommended=1&prefs_applied=1&pref_languages=C%23&pref_types=help_wanted')
+            ->assertOk()
+            ->getContent();
+        $this->assertStringContainsString('CSharp help wanted task', $recommended);
+        $this->assertStringNotContainsString('Kotlin permission bug', $recommended);
+        $this->assertStringContainsString('full stored opportunity set', $recommended);
+
+        $this->get('/contribute?recommended=1&prefs_applied=1&pref_languages=C%23&pref_types=help_wanted&pref_hardware=quest')
+            ->assertOk()
+            ->assertSee('CSharp help wanted task');
+        $this->get('/contribute?recommended=1&prefs_applied=1&pref_hardware=hololens')
+            ->assertOk()
+            ->assertSee('could not be matched from stored compatibility evidence')
+            ->assertDontSee('CSharp help wanted task')
+            ->assertDontSee('Kotlin permission bug');
+        $this->get('/contribute?hardware=quest')->assertOk()->assertSee('CSharp help wanted task')->assertDontSee('Kotlin permission bug');
+        $this->get('/contribute?recommended=1')->assertOk()->assertSee('Applying contribution preferences saved in this browser')->assertDontSee('Kotlin permission bug');
     }
 
     /**

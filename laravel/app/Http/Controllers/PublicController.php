@@ -93,12 +93,22 @@ class PublicController extends Controller
             'freshness' => ['nullable', 'in:7d'],
             'sort' => ['nullable', 'in:score,updated,created,comments'],
             'recommended' => ['nullable', 'in:1'],
+            'prefs_applied' => ['nullable', 'in:1'],
+            'pref_languages' => ['nullable', 'string', 'max:120'],
+            'pref_technologies' => ['nullable', 'string', 'max:120'],
+            'pref_hardware' => ['nullable', 'string', 'max:80'],
+            'pref_difficulty' => ['nullable', 'in:beginner,intermediate,unknown'],
+            'pref_types' => ['nullable', 'string', 'max:120'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
+        $catalog = app(\App\Services\ContributionCatalog::class);
+
         return view('public.contribute', [
-            'opportunities' => app(\App\Services\ContributionCatalog::class)->paginate($filters),
+            'opportunities' => $catalog->paginate($filters),
             'small_projects' => app(\App\Services\EmergingDiscovery::class)->smallProjects(6),
             'filters' => $filters,
+            'recommendation' => $catalog->recommendation($filters),
         ]);
     }
 

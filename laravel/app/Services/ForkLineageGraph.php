@@ -59,7 +59,7 @@ class ForkLineageGraph
 
         $stored = 0;
         $shown = 0;
-        if ($project->last_fork_list_success_at) {
+        if ($project->forkListObserved()) {
             $query = RepositoryFork::query()->where('project_id', $project->id)->orderByDesc('stars')->orderByDesc('pushed_at');
             $stored = (clone $query)->count();
             $forks = $query->limit($limit)->get();
@@ -109,7 +109,7 @@ class ForkLineageGraph
             'stored' => $stored,
             'nodes' => $nodes,
             'edges' => $edges,
-            'status' => $project->last_fork_list_success_at ? 'known' : 'unknown',
+            'status' => $project->forkListObserved() ? ($project->fork_list_incomplete ? 'partial' : 'known') : 'unknown',
             'note' => 'Lineage edges are repository-to-repository fork relationships. Participation edges connect a fork owner to that fork. Traversal stays on the bounded stored list and does not recurse through every fork of a fork.',
         ];
     }

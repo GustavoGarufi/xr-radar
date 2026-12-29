@@ -1049,21 +1049,25 @@ document.querySelectorAll('[data-opportunity-status]').forEach((select) => {
         writeContributeMap('tracker', tracker);
     });
 });
-if (new URLSearchParams(window.location.search).get('recommended') === '1') {
+const contributeRecommendationUrl = () => {
     const prefs = readContributePrefs();
-    const languages = (prefs.languages || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-    const technologies = (prefs.technologies || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-    const types = (prefs.types || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
-    document.querySelectorAll('[data-opportunity-id]').forEach((row) => {
-        const rowLanguages = (row.getAttribute('data-languages') || '').toLowerCase();
-        const rowTopics = (row.getAttribute('data-topics') || '').toLowerCase();
-        const rowTypes = (row.getAttribute('data-types') || '').toLowerCase();
-        const languageOk = ! languages.length || languages.some((item) => rowLanguages.includes(item));
-        const techOk = ! technologies.length || technologies.some((item) => rowTopics.includes(item));
-        const typeOk = ! types.length || types.some((item) => rowTypes.includes(item));
-        const difficultyOk = ! prefs.difficulty || row.getAttribute('data-difficulty') === prefs.difficulty;
-        row.hidden = ! (languageOk && techOk && typeOk && difficultyOk);
+    const params = new URLSearchParams();
+    params.set('recommended', '1');
+    params.set('prefs_applied', '1');
+    ['languages', 'technologies', 'hardware', 'difficulty', 'types'].forEach((name) => {
+        if (prefs[name]) {
+            params.set(`pref_${name}`, prefs[name]);
+        }
     });
+    return `/contribute?${params.toString()}`;
+};
+document.querySelector('[data-contribute-recommended]')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    window.location.assign(contributeRecommendationUrl());
+});
+if (new URLSearchParams(window.location.search).get('recommended') === '1'
+    && new URLSearchParams(window.location.search).get('prefs_applied') !== '1') {
+    window.location.replace(contributeRecommendationUrl());
 }
 if (document.querySelector('[data-contribute-library]')) {
     const bookmarks = Object.keys(readContributeMap('bookmarks'));
