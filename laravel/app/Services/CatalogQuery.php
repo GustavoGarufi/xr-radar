@@ -293,7 +293,7 @@ class CatalogQuery
     /**
      * @return array<string, mixed>
      */
-    public function projectContributors(Project $project): array
+    public function projectContributors(Project $project, ?int $perPage = null, int $page = 1): array
     {
         $project->loadMissing(['ownerAccount', 'creatorAccount']);
         $latestDay = RepositoryContributor::query()
@@ -301,14 +301,22 @@ class CatalogQuery
             ->max('observed_on');
         $latestDate = $latestDay ? CarbonImmutable::parse($latestDay)->toDateString() : null;
         $rows = collect();
+        $paginator = null;
+        $total = 0;
         if ($latestDate) {
-            $rows = RepositoryContributor::query()
+            $query = RepositoryContributor::query()
                 ->with('account')
                 ->where('project_id', $project->id)
                 ->whereDate('observed_on', $latestDate)
                 ->orderByDesc('contributions')
-                ->orderBy('id')
-                ->get();
+                ->orderBy('id');
+            $total = (clone $query)->count();
+            if ($perPage !== null) {
+                $paginator = $query->paginate($perPage, ['*'], 'contributors_page', max(1, $page));
+                $rows = collect($paginator->items());
+            } else {
+                $rows = $query->get();
+            }
         }
 
         return [
@@ -318,6 +326,8 @@ class CatalogQuery
             'creator_established' => $project->creator_account_id !== null,
             'observed_on' => $latestDate,
             'contributors' => $rows,
+            'contributor_total' => $total,
+            'contributor_paginator' => $paginator,
             'anonymous_remainder' => $project->anonymous_contributor_remainder,
             'coverage_reason' => $project->contributor_coverage_reason,
             'incomplete' => (bool) $project->contributor_list_incomplete,

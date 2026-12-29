@@ -473,18 +473,67 @@ const drawTrendChart = (prefix, key) => {
 const projectEl = document.getElementById('project-data');
 const projectCanvas = document.getElementById('project-chart');
 if (projectEl && projectCanvas) {
-    const rows = JSON.parse(projectEl.textContent);
-    new Chart(projectCanvas, {
+    const payload = JSON.parse(projectEl.textContent);
+    const seriesMeta = {
+        stars: { label: 'Stars', color: '#0f5f5c' },
+        forks: { label: 'Forks', color: '#c46b2c' },
+        contributors: { label: 'Observed contributors', color: '#3d5a80' },
+        merged_pulls: { label: 'Merged pull requests', color: '#7a4e7a' },
+        releases: { label: 'Releases', color: '#5c6b4a' },
+    };
+    const dates = payload.dates || payload.map?.((row) => row.date) || [];
+    const series = payload.series || {
+        stars: (payload || []).map((row) => row.stars),
+        forks: (payload || []).map((row) => row.forks),
+    };
+    const transform = (values, mode) => {
+        if (mode === 'absolute') {
+            return values;
+        }
+        const first = values.find((value) => value !== null && value !== undefined);
+        return values.map((value, index) => {
+            if (value === null || value === undefined) {
+                return null;
+            }
+            if (mode === 'net') {
+                const previous = [...values.slice(0, index)].reverse().find((item) => item !== null && item !== undefined);
+                return previous === undefined ? 0 : value - previous;
+            }
+            if (! first) {
+                return null;
+            }
+            return Number((((value - first) / first) * 100).toFixed(1));
+        });
+    };
+    const visibleKeys = () => [...document.querySelectorAll('[data-growth-series]:checked')].map((input) => input.getAttribute('data-growth-series'));
+    const modeSelect = document.querySelector('[data-growth-mode]');
+    const chart = new Chart(projectCanvas, {
         type: 'line',
-        data: {
-            labels: rows.map((row) => row.date),
-            datasets: [
-                { label: 'Stars', data: rows.map((row) => row.stars), borderColor: '#0f5f5c', spanGaps: false },
-                { label: 'Forks', data: rows.map((row) => row.forks), borderColor: '#c46b2c', spanGaps: false },
-            ],
+        data: { labels: dates, datasets: [] },
+        options: {
+            plugins: { legend: { position: 'bottom' } },
+            spanGaps: false,
         },
-        options: { plugins: { legend: { position: 'bottom' } } },
     });
+    const redraw = () => {
+        const mode = modeSelect?.value || 'absolute';
+        const keys = visibleKeys();
+        const useKeys = keys.length ? keys : Object.keys(series);
+        chart.data.datasets = useKeys.filter((key) => series[key]).map((key) => ({
+            label: seriesMeta[key]?.label || key,
+            data: transform(series[key], mode),
+            borderColor: seriesMeta[key]?.color || '#0f5f5c',
+            spanGaps: false,
+            yAxisID: mode === 'absolute' && useKeys.length > 1 ? key : 'y',
+        }));
+        chart.options.scales = mode === 'absolute' && useKeys.length > 1
+            ? Object.fromEntries(useKeys.map((key, index) => [key, { type: 'linear', display: index < 2, position: index === 0 ? 'left' : 'right' }]))
+            : { y: { display: true } };
+        chart.update();
+    };
+    modeSelect?.addEventListener('change', redraw);
+    document.querySelectorAll('[data-growth-series]').forEach((input) => input.addEventListener('change', redraw));
+    redraw();
 }
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (ch) => ({
@@ -1100,3 +1149,229 @@ syncContributeUi();
 
 mountAccountDirectory();
 mountRelationshipGraphs();
+
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('[data-section-nav] a[href^="#"]').forEach((link) => {
+    link.addEventListener('click', (event) => {
+        const id = link.getAttribute('href')?.slice(1);
+        const target = id ? document.getElementById(id) : null;
+        if (! target) {
+            return;
+        }
+        event.preventDefault();
+        target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+        history.pushState(null, '', `#${id}`);
+    });
+});
+const sectionLinks = [...document.querySelectorAll('[data-section-nav] a[href^="#"]')];
+if (sectionLinks.length && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+        const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+        if (! visible) {
+            return;
+        }
+        sectionLinks.forEach((link) => {
+            const active = link.getAttribute('href') === `#${visible.target.id}`;
+            link.classList.toggle('is-active', active);
+            if (active) {
+                link.setAttribute('aria-current', 'page');
+            } else if (link.getAttribute('href')?.startsWith('#')) {
+                link.removeAttribute('aria-current');
+            }
+        });
+    }, { rootMargin: '-30% 0px -55% 0px', threshold: [0.15, 0.4] });
+    sectionLinks.forEach((link) => {
+        const id = link.getAttribute('href')?.slice(1);
+        const target = id ? document.getElementById(id) : null;
+        if (target) {
+            observer.observe(target);
+        }
+    });
+}
+
+document.querySelectorAll('[data-chip-more]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const list = button.closest('[data-chip-list]');
+        const expanded = button.getAttribute('aria-expanded') === 'true';
+        list?.querySelectorAll('.is-overflow').forEach((chip) => {
+            chip.hidden = expanded;
+        });
+        button.setAttribute('aria-expanded', expanded ? 'false' : 'true');
+        button.textContent = expanded ? `+${list?.querySelectorAll('.is-overflow').length || 0}` : 'Show less';
+    });
+});
+
+document.querySelectorAll('[data-bounded-table]').forEach((table) => {
+    const body = table.tBodies[0];
+    if (! body || body.rows.length <= 5) {
+        return;
+    }
+    const rows = [...body.rows];
+    rows.forEach((row, index) => {
+        row.hidden = index >= 5;
+    });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip-more';
+    button.textContent = `View all ${rows.length} rows`;
+    button.addEventListener('click', () => {
+        const expanded = button.dataset.expanded === '1';
+        rows.forEach((row, index) => {
+            row.hidden = expanded && index >= 5;
+        });
+        button.dataset.expanded = expanded ? '0' : '1';
+        button.textContent = expanded ? `View all ${rows.length} rows` : 'Show fewer rows';
+    });
+    table.closest('.table-wrap')?.after(button);
+});
+document.querySelectorAll('[data-bounded-list]').forEach((list) => {
+    const items = [...list.children];
+    if (items.length <= 5) {
+        return;
+    }
+    items.forEach((item, index) => {
+        item.hidden = index >= 5;
+    });
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip-more';
+    button.textContent = `View all ${items.length}`;
+    button.addEventListener('click', () => {
+        const expanded = button.dataset.expanded === '1';
+        items.forEach((item, index) => {
+            item.hidden = expanded && index >= 5;
+        });
+        button.dataset.expanded = expanded ? '0' : '1';
+        button.textContent = expanded ? `View all ${items.length}` : 'Show fewer';
+    });
+    list.after(button);
+});
+
+const snapshotRoot = document.querySelector('[data-snapshot-explorer]');
+const snapshotData = document.getElementById('language-history-data');
+if (snapshotRoot && snapshotData) {
+    const snapshots = JSON.parse(snapshotData.textContent);
+    const select = snapshotRoot.querySelector('[data-snapshot-select]');
+    const compareSelect = snapshotRoot.querySelector('[data-snapshot-compare-select]');
+    const compareWrap = snapshotRoot.querySelector('[data-snapshot-compare-wrap]');
+    const body = snapshotRoot.querySelector('[data-snapshot-body]');
+    const status = snapshotRoot.querySelector('[data-snapshot-status]');
+    const caption = snapshotRoot.querySelector('[data-snapshot-caption]');
+    snapshots.forEach((snapshot, index) => {
+        const option = document.createElement('option');
+        option.value = String(index);
+        option.textContent = `${snapshot.label} · ${snapshot.date}${snapshot.missing ? ' · missing languages' : ''}`;
+        select.appendChild(option);
+        compareSelect.appendChild(option.cloneNode(true));
+    });
+    select.value = String(snapshots.length - 1);
+    const render = () => {
+        const current = snapshots[Number(select.value)];
+        const compareOn = ! compareWrap.hidden;
+        const other = compareOn ? snapshots[Number(compareSelect.value)] : null;
+        body.replaceChildren();
+        if (! current) {
+            return;
+        }
+        caption.textContent = `${current.label} · ${current.date}`;
+        if (current.missing) {
+            status.textContent = 'Language collection is missing for this observation. Missing collection is not treated as unchanged.';
+            return;
+        }
+        if (other?.missing) {
+            status.textContent = 'The comparison snapshot is missing language collection. Missing collection is not treated as unchanged.';
+        } else if (other && current.hash && other.hash && current.hash === other.hash) {
+            status.textContent = 'These snapshots are unchanged. Observation timestamps stay distinct.';
+        } else if (other) {
+            status.textContent = `Comparing ${other.date} with ${current.date}.`;
+        } else {
+            status.textContent = current.label;
+        }
+        const names = [...new Set([...(current.languages || []).map((row) => row.name), ...((other && ! other.missing ? other.languages : []) || []).map((row) => row.name)])];
+        names.forEach((name) => {
+            const now = (current.languages || []).find((row) => row.name === name);
+            const before = other && ! other.missing ? (other.languages || []).find((row) => row.name === name) : null;
+            const row = document.createElement('tr');
+            let change = '—';
+            if (other && ! other.missing) {
+                if (! before && now) {
+                    change = 'Added';
+                    row.className = 'snapshot-added';
+                } else if (before && ! now) {
+                    change = 'Removed';
+                    row.className = 'snapshot-removed';
+                } else if (before && now && (before.bytes !== now.bytes || before.percent !== now.percent)) {
+                    change = `${now.bytes - before.bytes} bytes · ${(now.percent - before.percent).toFixed(1)} pp`;
+                    row.className = 'snapshot-changed';
+                } else {
+                    change = 'Unchanged';
+                }
+            }
+            row.innerHTML = `<td>${escapeHtml(name)}</td><td class="tabular">${now ? now.bytes.toLocaleString() : '—'}</td><td class="tabular">${now ? now.percent.toFixed(1) + '%' : '—'}</td><td>${escapeHtml(change)}</td>`;
+            body.appendChild(row);
+        });
+    };
+    snapshotRoot.querySelector('[data-snapshot-compare]')?.addEventListener('click', () => {
+        compareWrap.hidden = ! compareWrap.hidden;
+        if (! compareWrap.hidden) {
+            compareSelect.value = String(Math.max(0, snapshots.length - 2));
+        }
+        render();
+    });
+    select.addEventListener('change', render);
+    compareSelect.addEventListener('change', render);
+    render();
+}
+
+document.querySelectorAll('[data-opportunity-filter]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const kind = button.getAttribute('data-opportunity-filter');
+        document.querySelectorAll('[data-opportunity-filter]').forEach((other) => other.setAttribute('aria-pressed', other === button ? 'true' : 'false'));
+        document.querySelectorAll('[data-opportunity-kind]').forEach((row) => {
+            row.hidden = kind !== 'all' && row.getAttribute('data-opportunity-kind') !== kind;
+        });
+    });
+});
+document.querySelector('[data-lineage-filter="active"]')?.addEventListener('change', (event) => {
+    const onlyActive = event.target.checked;
+    document.querySelectorAll('[data-fork-labels]').forEach((row) => {
+        const labels = row.getAttribute('data-fork-labels') || '';
+        row.hidden = onlyActive && ! /potentially active|popular derivative|independent/i.test(labels);
+    });
+});
+
+const readmeDrawer = document.querySelector('[data-readme-drawer]');
+document.querySelector('[data-readme-open]')?.addEventListener('click', async () => {
+    const button = document.querySelector('[data-readme-open]');
+    const status = readmeDrawer?.querySelector('[data-readme-status]');
+    const body = readmeDrawer?.querySelector('[data-readme-body]');
+    const fallback = readmeDrawer?.querySelector('[data-readme-fallback-link]');
+    if (! readmeDrawer || ! button) {
+        return;
+    }
+    readmeDrawer.showModal();
+    if (status) {
+        status.textContent = 'Loading README preview…';
+    }
+    if (body) {
+        body.replaceChildren();
+    }
+    try {
+        const response = await fetch(button.getAttribute('data-readme-url'), { headers: { Accept: 'application/json' } });
+        const payload = await response.json();
+        const data = payload.data || {};
+        if (fallback && data.html_url) {
+            fallback.setAttribute('href', data.html_url);
+        }
+        if (status) {
+            status.textContent = data.note || 'README preview unavailable.';
+        }
+        if (body && data.html) {
+            body.innerHTML = data.html;
+        }
+    } catch (error) {
+        if (status) {
+            status.textContent = 'The README preview could not be loaded.';
+        }
+    }
+});

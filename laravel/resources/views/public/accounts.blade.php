@@ -67,7 +67,7 @@
     @endphp
     <section class="hero compact">
         <h1>Accounts</h1>
-        <p class="lede">Accounts observed on publicly visible catalog projects. GitHub User is not treated as proof of a personal identity. Organizations, bots, and AI agents stay available through filters. Default order uses stored participation. Filters stay in the URL.</p>
+        <p class="lede">Accounts observed on publicly visible catalog projects.</p>
     </section>
 
     <div class="surface-head">

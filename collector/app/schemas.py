@@ -121,6 +121,13 @@ class CompatibilityRequest(StrictModel):
     external_id: str = Field(pattern=r"^[0-9]+$")
 
 
+class ReadmeRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    etag: str | None = Field(default=None, max_length=200)
+
+
 class AccountRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -425,6 +432,23 @@ class CompatibilityResponse(StrictModel):
     sources: list[CompatibilitySource]
     facts: list[CompatibilityFact]
     request_count: int = Field(ge=1, le=3)
+    quota: Quota
+
+
+class ReadmeResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    available: bool
+    path: str | None
+    html_url: str | None
+    markdown: str | None
+    truncated: bool
+    encoding: str | None
+    etag: str | None
+    not_modified: bool
     quota: Quota
 
 

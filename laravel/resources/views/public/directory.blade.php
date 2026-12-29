@@ -3,7 +3,7 @@
 @section('content')
     <section class="hero compact">
         <h1>Directory</h1>
-        <p class="lede">Search public projects with a recognized SPDX license. Filters stay in the URL.</p>
+        <p class="lede">Search public projects with a recognized SPDX license.</p>
     </section>
 
     <div class="surface-head">

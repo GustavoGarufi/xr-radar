@@ -30,6 +30,8 @@ from app.schemas import (
     CompatibilityRequest,
     CompatibilityResponse,
     CompatibilitySource,
+    ReadmeRequest,
+    ReadmeResponse,
     ContributorsRequest,
     ContributorsResponse,
     IssueListRequest,
@@ -609,6 +611,55 @@ class CollectorService:
             coverage_reason=None,
             quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
             **profile,
+        )
+
+    def readme(self, request: ReadmeRequest) -> ReadmeResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        file_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        path = "README.md"
+        html_url = f"https://github.com/{record['full_name']}/blob/{record.get('default_branch') or 'main'}/README.md"
+        markdown = None
+        truncated = False
+        encoding = None
+        etag = None
+        available = False
+        try:
+            readme_result = self.transport.readme(file_key)
+            remaining = readme_result.remaining if readme_result.remaining is not None else remaining
+            reset_at = readme_result.reset_at or reset_at
+            payload = readme_result.payload if isinstance(readme_result.payload, dict) else {}
+            encoding = payload.get("encoding") if isinstance(payload.get("encoding"), str) else None
+            if isinstance(payload.get("path"), str) and payload["path"]:
+                path = payload["path"]
+            if isinstance(payload.get("html_url"), str) and payload["html_url"].startswith("https://github.com/"):
+                html_url = payload["html_url"]
+            decoded = decode_github_file(payload)
+            if decoded is not None:
+                available = True
+                raw_size = payload.get("size")
+                truncated = isinstance(raw_size, int) and raw_size > len(decoded.encode("utf-8"))
+                markdown = decoded
+        except CollectorError as exc:
+            if exc.code != "not_found":
+                raise
+
+        return ReadmeResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            available=available,
+            path=path if available else None,
+            html_url=html_url,
+            markdown=markdown,
+            truncated=truncated,
+            encoding=encoding,
+            etag=etag,
+            not_modified=False,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
         )
 
     def compatibility(self, request: CompatibilityRequest) -> CompatibilityResponse:

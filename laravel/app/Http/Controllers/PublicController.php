@@ -281,23 +281,22 @@ class PublicController extends Controller
             ->map(function ($observation) use ($latestObservationId) {
                 $rows = $observation->languageSnapshots;
                 $total = (int) $rows->sum('bytes');
-                if ($total <= 0) {
-                    return null;
-                }
-
                 $isCurrent = $latestObservationId === $observation->id;
+                $missing = $total <= 0;
 
                 return [
                     'date' => $observation->observed_on->toDateString(),
                     'label' => $isCurrent ? 'Current observation' : 'Observation',
-                    'languages' => $rows->map(fn ($row) => [
+                    'missing' => $missing,
+                    'acquired_at' => $observation->acquired_at?->utc()?->toIso8601String(),
+                    'hash' => $missing ? null : md5($rows->map(fn ($row) => $row->name.':'.$row->bytes)->sort()->implode(',')),
+                    'languages' => $missing ? [] : $rows->map(fn ($row) => [
                         'name' => $row->name,
                         'bytes' => (int) $row->bytes,
                         'percent' => round(((int) $row->bytes / $total) * 100, 1),
                     ])->values(),
                 ];
             })
-            ->filter()
             ->values();
         $baseline = $this->languageShareBaseline($languageHistory, $latestObservation?->observed_on?->toDateString());
         $languageMix = $languageTotal > 0
@@ -328,7 +327,12 @@ class PublicController extends Controller
             'languageHistory' => $languageHistory,
             'languageBaseline' => $baseline,
             'difficulty' => $project->difficultySignal(),
-            'contributorView' => $this->catalog->projectContributors($project),
+            'contributorView' => $this->catalog->projectContributors(
+                $project,
+                request('contributors') === 'all' ? 25 : 5,
+                max(1, (int) request('contributors_page', 1)),
+            ),
+            'growthSeries' => app(\App\Services\ProjectGrowthSeries::class)->forProject($project, $observations),
             'tab' => in_array(request('tab'), ['issues', 'pulls', 'health'], true) ? request('tab') : 'overview',
             'issueView' => $this->catalog->projectIssues($project, $issueState, $issueBugs),
             'issueState' => $issueState,
@@ -344,6 +348,15 @@ class PublicController extends Controller
                 20,
             ),
             'compatibilityView' => $this->compatibilityView($project),
+        ]);
+    }
+
+    public function projectReadme(int $id): JsonResponse
+    {
+        $project = $this->catalog->project($id);
+
+        return response()->json([
+            'data' => app(\App\Services\ReadmePreview::class)->forProject($project),
         ]);
     }
 
@@ -423,7 +436,7 @@ class PublicController extends Controller
         }
 
         $earlier = $languageHistory
-            ->filter(fn ($snapshot) => $snapshot['date'] < $currentDate)
+            ->filter(fn ($snapshot) => $snapshot['date'] < $currentDate && empty($snapshot['missing']))
             ->sortBy('date')
             ->values();
         if ($earlier->isEmpty()) {

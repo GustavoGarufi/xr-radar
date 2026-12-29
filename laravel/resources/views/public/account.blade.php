@@ -2,21 +2,28 @@
 @section('title', $account->login.' — XR Radar')
 @section('content')
     <p class="eyebrow"><a href="{{ route('accounts') }}">Accounts</a></p>
-    <section class="hero compact">
-        <div class="account-hero">
-            @if($account->avatar_url)
-                <img class="account-avatar" src="{{ $account->avatar_url }}" alt="" width="64" height="64">
-            @endif
-            <div>
-                <h1>{{ $account->login }}</h1>
-                <p class="lede">{{ $directory['kind_label'] ?? 'Unknown' }} · GitHub type {{ $account->account_type ?: 'unknown' }} · durable ID {{ $account->external_id }}</p>
+    <section class="hero compact" id="overview">
+        <div class="detail-header">
+            <div class="detail-identity">
+                @if($account->avatar_url)
+                    <img class="account-avatar" src="{{ $account->avatar_url }}" alt="" width="64" height="64">
+                @endif
+                <div>
+                    <h1>{{ $account->login }}</h1>
+                    <p class="lede">{{ $directory['classification']['label'] ?? $directory['kind_label'] ?? 'Unknown' }} · GitHub type {{ $account->account_type ?: 'unknown' }}</p>
+                    @if($account->html_url)
+                        <p><a href="{{ $account->html_url }}" rel="noreferrer">Open on GitHub</a></p>
+                    @endif
+                </div>
+            </div>
+            <div class="detail-toolbar" data-account-id="{{ $account->id }}">
+                @include('public.partials.follow-account', ['account' => $account])
             </div>
         </div>
-        @if($account->html_url)
-            <p><a href="{{ $account->html_url }}" rel="noreferrer">Open on GitHub</a></p>
-        @endif
-        @include('public.partials.follow-account', ['account' => $account])
-        <p class="hint">Follow is stored in this browser and keyed by this account ID. GitHub login is not required.</p>
+        @include('public.partials.info-tip', [
+            'label' => 'About follow',
+            'text' => 'Follow is stored in this browser and keyed by this account ID. GitHub login is not required.',
+        ])
         @if(! empty($directory['tags']))
             <p class="account-tags">
                 @foreach($directory['tags'] as $tag)
@@ -31,14 +38,25 @@
                 'text' => $directory['classification']['explanation'] ?? 'XR Radar keeps GitHub account type separate from its own classification. GitHub User is not proof of a personal or human identity. Unknown is used when stored evidence is insufficient. AI usage is not inferred from username, code style, commit volume, or activity frequency.',
             ])
         </div>
-        <dl class="metric-list">
-            <div><dt>XR Radar classification</dt><dd>{{ $directory['classification']['label'] ?? 'Unknown' }}</dd></div>
-            <div><dt>GitHub account type</dt><dd>{{ $account->account_type ?: 'Unknown' }}</dd></div>
-            <div><dt>Source</dt><dd>{{ $directory['classification']['source'] ?? 'insufficient_evidence' }}</dd></div>
-            <div><dt>Confidence</dt><dd>{{ $directory['classification']['confidence'] ?? 'low' }}</dd></div>
-            <div><dt>Last verification</dt><dd>{{ ! empty($directory['classification']['verified_at']) ? radar_date($directory['classification']['verified_at']) : 'Unknown' }}</dd></div>
+        <dl class="metrics metrics-compact">
+            <div class="metric"><span>Classification</span><strong>{{ $directory['classification']['label'] ?? 'Unknown' }}</strong></div>
+            <div class="metric"><span>GitHub type</span><strong>{{ $account->account_type ?: 'Unknown' }}</strong></div>
+            <div class="metric"><span>Owned repositories</span><strong>{{ $participation['owned_repositories'] ?? '—' }}</strong></div>
+            <div class="metric"><span>Observed commits</span><strong>{{ $participation['observed_commit_count'] ?? '—' }}</strong></div>
+            <div class="metric"><span>Projects contributed to</span><strong>{{ $participation['projects_contributed_to'] ?? $participation['commit_contributions'] ?? '—' }}</strong></div>
         </dl>
-        <p class="hint">{{ $directory['classification']['evidence'] ?? 'No classification evidence is stored.' }}</p>
+        <details class="diag-details">
+            <summary>Classification details</summary>
+            <dl class="metric-list">
+                <div><dt>XR Radar classification</dt><dd>{{ $directory['classification']['label'] ?? 'Unknown' }}</dd></div>
+                <div><dt>GitHub account type</dt><dd>{{ $account->account_type ?: 'Unknown' }}</dd></div>
+                <div><dt>Source</dt><dd>{{ $directory['classification']['source'] ?? 'insufficient_evidence' }}</dd></div>
+                <div><dt>Confidence</dt><dd>{{ $directory['classification']['confidence'] ?? 'low' }}</dd></div>
+                <div><dt>Last verification</dt><dd>{{ ! empty($directory['classification']['verified_at']) ? radar_date($directory['classification']['verified_at']) : 'Unknown' }}</dd></div>
+                <div><dt>Durable ID</dt><dd>{{ $account->external_id }}</dd></div>
+            </dl>
+            <p class="hint">{{ $directory['classification']['evidence'] ?? 'No classification evidence is stored.' }}</p>
+        </details>
         @if(! empty($directory['classification']['activity_tags']))
             <p class="account-tags">
                 @foreach($directory['classification']['activity_tags'] as $tag)
@@ -67,7 +85,18 @@
         @endif
     </section>
 
-    <section class="panel">
+    @include('public.partials.section-nav', [
+        'label' => 'Account sections',
+        'items' => [
+            ['label' => 'Overview', 'href' => '#overview', 'current' => true],
+            ['label' => 'Projects', 'href' => '#projects'],
+            ['label' => 'Participation', 'href' => '#participation'],
+            ['label' => 'Developer network', 'href' => '#network'],
+            ['label' => 'Contributions', 'href' => '#contributions'],
+        ],
+    ])
+
+    <section class="panel" id="projects">
         <div class="surface-head">
             <h2>Owned repositories</h2>
             @include('public.partials.info-tip', [
@@ -75,7 +104,7 @@
                 'text' => 'These are publicly visible catalog repositories whose current owner is this account. A rename keeps the same account ID. Hidden, private, and unrecognized-license projects stay unpublished. Original creator stays unknown unless it can be established from public data.',
             ])
         </div>
-        <ul class="release-list">
+        <ul class="release-list" data-bounded-list>
             @forelse($owned as $project)
                 <li>
                     <span class="project-name-row">
@@ -90,7 +119,7 @@
         </ul>
     </section>
 
-    <section class="panel">
+    <section class="panel" id="contributions">
         <div class="surface-head">
             <h2>Commit contributions</h2>
             @include('public.partials.info-tip', [
@@ -99,8 +128,8 @@
             ])
         </div>
         <p class="hint">{{ $maintainers_note }} GitHub contributor statistics can be a few hours old.</p>
-        <div class="table-wrap">
-        <table class="sortable-table">
+        <div class="table-wrap bounded-scroll">
+        <table class="sortable-table" data-bounded-table>
             <caption>Latest stored commit contributions</caption>
             <thead><tr>
                 <th data-sort-type="text">Project</th>
@@ -138,8 +167,8 @@
             ])
         </div>
         <p class="hint">{{ $repositoryGraph['sample_note'] }}</p>
-        <div class="table-wrap">
-        <table class="sortable-table">
+        <div class="table-wrap bounded-scroll">
+        <table class="sortable-table" data-bounded-table>
             <caption>Owned repositories and commit contributions</caption>
             <thead><tr>
                 <th data-sort-type="text">Project</th>
@@ -167,7 +196,7 @@
         {{ $repositoryGraph['repositories']->onEachSide(1)->links('public.pagination') }}
     </section>
 
-    <section class="panel">
+    <section class="panel" id="participation">
         <div class="surface-head">
             <h2>Participation</h2>
             @include('public.partials.info-tip', [
@@ -192,7 +221,7 @@
         </dl>
     </section>
 
-    <section class="panel developer-network" data-relationship-graph data-network-endpoint="{{ route('account.network', $account->id) }}" data-account-id="{{ $account->id }}">
+    <section class="panel developer-network" id="network" data-relationship-graph data-network-endpoint="{{ route('account.network', $account->id) }}" data-account-id="{{ $account->id }}">
         <div class="surface-head">
             <h2>Developer network</h2>
             @include('public.partials.info-tip', [
@@ -293,8 +322,8 @@
         <div class="network-evidence" data-network-evidence hidden></div>
         <details class="network-table">
             <summary>View all connections</summary>
-            <div class="table-wrap">
-                <table>
+            <div class="table-wrap bounded-scroll">
+                <table data-bounded-table>
                     <caption>Accessible relationship list</caption>
                     <thead>
                         <tr>

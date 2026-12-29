@@ -3,7 +3,7 @@
 @section('content')
     <section class="hero compact">
         <h1>Emerging projects</h1>
-        <p class="lede">Accepted catalog projects that are distinct from the 90-day star-ranked lookout. XR relevance is required before a repository enters these lists. Growth windows use stored observations. Missing history stays unknown.</p>
+        <p class="lede">Accepted catalog projects distinct from the 90-day star-ranked lookout.</p>
     </section>
 
     <section class="panel">

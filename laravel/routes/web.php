@@ -20,5 +20,6 @@ Route::post('/library/resolve', [PublicController::class, 'libraryResolve'])->na
 Route::get('/feed', [PublicController::class, 'feed'])->name('feed');
 Route::post('/feed/events', [PublicController::class, 'feedEvents'])->name('feed.events');
 Route::get('/projects/{id}', [PublicController::class, 'project'])->whereNumber('id')->name('project');
+Route::get('/projects/{id}/readme', [PublicController::class, 'projectReadme'])->whereNumber('id')->name('project.readme');
 Route::get('/accounts/{id}', [PublicController::class, 'account'])->whereNumber('id')->name('account');
 Route::get('/accounts/{id}/network', [PublicController::class, 'accountNetwork'])->whereNumber('id')->name('account.network');

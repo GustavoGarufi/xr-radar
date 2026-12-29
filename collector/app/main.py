@@ -20,6 +20,8 @@ from app.schemas import (
     CommunityProfileResponse,
     CompatibilityRequest,
     CompatibilityResponse,
+    ReadmeRequest,
+    ReadmeResponse,
     ContributorsRequest,
     ContributorsResponse,
     ForksRequest,
@@ -179,6 +181,16 @@ def community_profile(
 ) -> CommunityProfileResponse:
     try:
         return collector.community_profile(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/readme", response_model=ReadmeResponse, dependencies=[Depends(require_token)])
+def readme(payload: ReadmeRequest, collector: CollectorService = Depends(service)) -> ReadmeResponse:
+    try:
+        return collector.readme(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

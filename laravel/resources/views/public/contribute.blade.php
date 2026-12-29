@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">Directory</p>
         <h1>Contribute</h1>
-        <p class="lede">Open issues across the public catalog whose stored GitHub labels match contribution variations. Pull requests are excluded. Preferences, bookmarks, and tracker status stay in this browser and never change GitHub.</p>
+        <p class="lede">Open issues across the public catalog whose stored GitHub labels match contribution variations.</p>
     </section>
 
     <div class="surface-head">
