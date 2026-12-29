@@ -351,10 +351,15 @@ class ContributionDiscoveryTest extends TestCase
         $this->assertStringContainsString('data-opportunity-bookmark="'.$device->id.'"', $html);
         $this->assertStringContainsString('Not tracked', $html);
         $this->assertStringContainsString('>C#</a>', $html);
-        $this->assertStringContainsString('data-chip-more', $html);
-        $this->assertStringContainsString('>HLSL</a>', $html);
-        $this->assertMatchesRegularExpression('/class="language-badge is-overflow[^"]*"[^>]*hidden[^>]*>HLSL</', $html);
-        $this->assertStringContainsString('Assignment unknown: assignee list has not been collected.', $html);
+        $this->assertStringContainsString('opportunity-languages', $html);
+        $this->assertStringContainsString('data-icon="code"', $html);
+        $this->assertStringContainsString('issue-label-badge', $html);
+        $this->assertStringContainsString('Score: ', $html);
+        $this->assertStringContainsString('Estimated effort', $html);
+        $this->assertStringContainsString('Last verified', $html);
+        $this->assertStringContainsString('Assignee information has not been collected.', $html);
+        $this->assertStringContainsString('No matching open pull request was detected in stored data.', $html);
+        $this->assertStringNotContainsString('Assignment unknown: assignee list has not been collected.', $html);
 
         $filtered = $this->get('/contribute?label='.urlencode('device testing'))->assertOk()->getContent();
         $this->assertStringContainsString('Device testers needed', $filtered);

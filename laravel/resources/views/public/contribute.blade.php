@@ -261,15 +261,20 @@
                     if ($primaryLanguage === '') {
                         $primaryLanguage = (string) ($languages->first() ?? '');
                     }
-                    $extraLanguages = $languages->filter(fn ($language) => strcasecmp((string) $language, $primaryLanguage) !== 0)->values();
+                    $visibleLanguages = $languages->take(3);
+                    $overflowLanguages = $languages->slice(3)->values();
                     $topics = collect($issue['topics'] ?? [])->filter()->unique()->values();
                     $visibleTopics = $topics->take(3);
                     $overflowTopics = $topics->slice(3)->values();
-                    $overflowCount = $extraLanguages->count() + $overflowTopics->count();
+                    $labels = collect($issue['labels'] ?? [])->filter()->values();
+                    $visibleLabels = $labels->take(6);
+                    $overflowLabels = $labels->slice(6)->values();
                     $activityLabel = $maintenanceLabels[$issue['maintenance'] ?? 'unknown'] ?? 'Unknown activity';
-                    $updated = radar_date($issue['github_updated_at'] ?? null, 'Unknown');
-                    $verified = radar_date($issue['verified_at'] ?? null, 'unknown');
+                    $verified = radar_date($issue['verified_at'] ?? null, 'Unknown');
                     $languageActive = fn ($language) => collect($activeLanguages)->contains(fn ($item) => strcasecmp($item, $language) === 0);
+                    $labelActive = fn ($label) => collect($activeLabels)->contains(fn ($item) => strcasecmp($item, $label) === 0);
+                    $licenseLabel = trim((string) ($issue['license'] ?? '')) !== '' ? $issue['license'] : 'Unknown';
+                    $assignmentKind = $issue['assignment']['kind'] ?? 'unknown';
                 @endphp
                 <article class="opportunity-card" data-opportunity-id="{{ $issue['id'] }}" data-languages="{{ implode(',', $issue['languages']) }}" data-topics="{{ implode(',', $issue['topics']) }}" data-types="{{ implode(',', $issue['types']) }}" data-difficulty="{{ $issue['difficulty']['value'] }}" data-score="{{ $issue['score'] }}">
                     <header class="opportunity-card-head">
@@ -301,89 +306,147 @@
                     <h3 class="opportunity-title">
                         <a href="{{ $issue['html_url'] }}" rel="noreferrer">{{ $issue['title'] }}</a>
                     </h3>
-                    <div class="opportunity-badges" data-chip-list>
-                        @foreach($issue['labels'] as $label)
-                            <a class="topic-badge{{ in_array($label, $activeLabels, true) || collect($activeLabels)->contains(fn ($item) => strcasecmp($item, $label) === 0) ? ' is-active' : '' }}" href="{{ $withValue('label', $label) }}">{{ $label }}</a>
+                    <div class="opportunity-badge-row opportunity-labels" data-chip-list>
+                        <span class="opportunity-badge-kicker">
+                            @include('public.partials.lucide-icon', ['name' => 'tag'])
+                            Issue labels
+                        </span>
+                        @forelse($visibleLabels as $label)
+                            <a class="issue-label-badge{{ $labelActive($label) ? ' is-active' : '' }}" href="{{ $withValue('label', $label) }}">{{ $label }}</a>
+                        @empty
+                            <span class="status-badge is-unknown">No stored labels</span>
+                        @endforelse
+                        @foreach($overflowLabels as $label)
+                            <a class="issue-label-badge is-overflow{{ $labelActive($label) ? ' is-active' : '' }}" href="{{ $withValue('label', $label) }}" @if(! $labelActive($label)) hidden @endif>{{ $label }}</a>
                         @endforeach
-                        @if($primaryLanguage !== '')
-                            <a class="language-badge{{ $languageActive($primaryLanguage) ? ' is-active' : '' }}" href="{{ $withValue('language', $primaryLanguage) }}">{{ $primaryLanguage }}</a>
-                        @endif
-                        @foreach($visibleTopics as $topic)
-                            <a class="topic-badge{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}">{{ $topic }}</a>
-                        @endforeach
-                        @foreach($extraLanguages as $language)
-                            <a class="language-badge is-overflow{{ $languageActive($language) ? ' is-active' : '' }}" href="{{ $withValue('language', $language) }}" @if(! $languageActive($language)) hidden @endif>{{ $language }}</a>
-                        @endforeach
-                        @foreach($overflowTopics as $topic)
-                            <a class="topic-badge is-overflow{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}" @if(! in_array($topic, $activeTechnologies, true)) hidden @endif>{{ $topic }}</a>
-                        @endforeach
-                        @if($overflowCount > 0)
-                            <button type="button" class="chip-more" data-chip-more aria-expanded="false">+{{ $overflowCount }}</button>
+                        @if($overflowLabels->isNotEmpty())
+                            <button type="button" class="chip-more" data-chip-more aria-expanded="false">+{{ $overflowLabels->count() }}</button>
                         @endif
                     </div>
+                    <div class="opportunity-badge-row opportunity-languages" data-chip-list>
+                        <span class="opportunity-badge-kicker">
+                            @include('public.partials.lucide-icon', ['name' => 'code'])
+                            Languages
+                        </span>
+                        @forelse($visibleLanguages as $language)
+                            <a class="language-badge{{ $languageActive($language) ? ' is-active' : '' }}" href="{{ $withValue('language', $language) }}">{{ $language }}</a>
+                        @empty
+                            <span class="status-badge is-unknown">Language unknown</span>
+                        @endforelse
+                        @foreach($overflowLanguages as $language)
+                            <a class="language-badge is-overflow{{ $languageActive($language) ? ' is-active' : '' }}" href="{{ $withValue('language', $language) }}" @if(! $languageActive($language)) hidden @endif>{{ $language }}</a>
+                        @endforeach
+                        @if($overflowLanguages->isNotEmpty())
+                            <button type="button" class="chip-more" data-chip-more aria-expanded="false">+{{ $overflowLanguages->count() }}</button>
+                        @endif
+                    </div>
+                    @if($topics->isNotEmpty())
+                        <div class="opportunity-badge-row opportunity-topics" data-chip-list>
+                            <span class="opportunity-badge-kicker">
+                                @include('public.partials.lucide-icon', ['name' => 'hash'])
+                                Topics
+                            </span>
+                            @foreach($visibleTopics as $topic)
+                                <a class="tech-badge{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}">{{ $topic }}</a>
+                            @endforeach
+                            @foreach($overflowTopics as $topic)
+                                <a class="tech-badge is-overflow{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}" @if(! in_array($topic, $activeTechnologies, true)) hidden @endif>{{ $topic }}</a>
+                            @endforeach
+                            @if($overflowTopics->isNotEmpty())
+                                <button type="button" class="chip-more" data-chip-more aria-expanded="false">+{{ $overflowTopics->count() }}</button>
+                            @endif
+                        </div>
+                    @endif
                     <dl class="opportunity-meta">
                         <div>
                             <dt>Difficulty</dt>
-                            <dd><a href="{{ $quickUrl(['difficulty' => $issue['difficulty']['value']]) }}">{{ ucfirst($issue['difficulty']['value']) }}</a> <small>({{ $issue['difficulty']['kind'] }})</small></dd>
+                            <dd>
+                                <a href="{{ $quickUrl(['difficulty' => $issue['difficulty']['value']]) }}">{{ ucfirst($issue['difficulty']['value']) }}</a>
+                                <span class="status-badge is-inferred">Inferred</span>
+                            </dd>
                         </div>
                         <div>
-                            <dt>Effort</dt>
-                            <dd><a href="{{ $quickUrl(['effort' => $issue['effort']['value']]) }}">{{ ucfirst($issue['effort']['value']) }}</a> <small>({{ $issue['effort']['kind'] }})</small></dd>
+                            <dt>Estimated effort</dt>
+                            <dd>
+                                <a href="{{ $quickUrl(['effort' => $issue['effort']['value']]) }}">{{ ucfirst($issue['effort']['value']) }}</a>
+                                <span class="status-badge is-inferred">Inferred</span>
+                            </dd>
                         </div>
                         <div class="opportunity-assignment">
                             <dt>Assignment</dt>
                             <dd>
                                 <a href="{{ $quickUrl(['assignment' => $issue['assignment']['status']]) }}">{{ $issue['assignment']['label'] }}</a>
+                                <span class="status-badge {{ $assignmentKind === 'confirmed' ? 'is-confirmed' : 'is-unknown' }}">{{ $assignmentKind === 'confirmed' ? 'Confirmed' : 'Unknown' }}</span>
                             </dd>
                         </div>
                         <div>
-                            <dt>Activity</dt>
+                            <dt>Repository activity</dt>
                             <dd>
-                                @include('public.partials.lucide-icon', ['name' => 'clock'])
-                                {{ $activityLabel }}
+                                <span class="status-badge {{ ($issue['maintenance'] ?? '') === 'recent_push' ? 'is-confirmed' : (($issue['maintenance'] ?? '') === 'archived' ? 'is-stale' : 'is-unknown') }}">{{ $activityLabel }}</span>
                                 @if(($issue['maintenance'] ?? '') === 'archived')
                                     <span class="visually-hidden">archived</span>
                                 @endif
                             </dd>
                         </div>
                         <div>
-                            <dt>Updated</dt>
-                            <dd>{{ $updated }}</dd>
+                            <dt>License</dt>
+                            <dd>
+                                @if($licenseLabel !== 'Unknown')
+                                    <a href="{{ $quickUrl(['license' => $issue['license']]) }}">{{ $licenseLabel }}</a>
+                                @else
+                                    <span>Unknown</span>
+                                @endif
+                            </dd>
                         </div>
                         <div>
-                            <dt>Comments</dt>
-                            <dd class="tabular">{{ $issue['comment_count'] === null ? 'Unknown' : $issue['comment_count'] }}</dd>
-                        </div>
-                        <div>
-                            <dt>Score</dt>
-                            <dd class="tabular">{{ $issue['score'] }}</dd>
+                            <dt>Last verified</dt>
+                            <dd>{{ $verified }}</dd>
                         </div>
                     </dl>
-                    <p class="hint opportunity-uncertainty">
+                    <ul class="opportunity-evidence">
                         @if(($issue['assignment']['status'] ?? '') === 'unknown')
-                            Assignment unknown: assignee list has not been collected.
+                            <li>
+                                @include('public.partials.lucide-icon', ['name' => 'info'])
+                                Assignee information has not been collected.
+                            </li>
+                        @elseif(($issue['assignment']['status'] ?? '') === 'unassigned')
+                            <li>
+                                @include('public.partials.lucide-icon', ['name' => 'info'])
+                                Unassigned does not mean the issue is available.
+                            </li>
                         @endif
-                        Last verified {{ $verified }}.
                         @if($issue['linked_pulls'] !== [])
-                            Linked pull requests, inferred:
-                            @foreach($issue['linked_pulls'] as $pull)
-                                <a href="{{ $pull['html_url'] }}" rel="noreferrer">#{{ $pull['number'] }}</a>
-                            @endforeach
+                            <li>
+                                @include('public.partials.lucide-icon', ['name' => 'info'])
+                                Matching open pull requests in stored data, inferred:
+                                @foreach($issue['linked_pulls'] as $pull)
+                                    <a href="{{ $pull['html_url'] }}" rel="noreferrer">#{{ $pull['number'] }}</a>
+                                @endforeach
+                            </li>
                         @else
-                            No stored open pull request title mentioned this issue.
+                            <li>
+                                @include('public.partials.lucide-icon', ['name' => 'info'])
+                                No matching open pull request was detected in stored data.
+                            </li>
                         @endif
-                        Unassigned does not mean the issue is available.
-                    </p>
+                    </ul>
                     <p class="opportunity-actions">
                         <a class="opportunity-action" href="{{ $issue['html_url'] }}" rel="noreferrer">
                             View issue
                             @include('public.partials.lucide-icon', ['name' => 'external-link'])
                         </a>
+                        @include('public.partials.info-tip', [
+                            'label' => 'About assignment and stored evidence',
+                            'text' => 'Unassigned is confirmed only when GitHub reported zero assignees. It is not a claim that the issue is available. Linked pull requests are inferred from stored titles. XR Radar does not claim issues, comment, fork, or open pull requests.',
+                        ])
                     </p>
                     <details class="score-breakdown">
                         <summary>
-                            Score breakdown
-                            @include('public.partials.lucide-icon', ['name' => 'chevron-down'])
+                            <span class="score-footer-value">Score: {{ $issue['score'] }}</span>
+                            <span class="score-footer-toggle">
+                                Score breakdown
+                                @include('public.partials.lucide-icon', ['name' => 'chevron-down'])
+                            </span>
                         </summary>
                         <div class="score-breakdown-body">
                             <div class="score-breakdown-inner">
