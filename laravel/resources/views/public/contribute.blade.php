@@ -256,11 +256,20 @@
         <div class="opportunity-list">
             @forelse($opportunities as $issue)
                 @php
-                    $languages = collect([$issue['language'] ?? null])->merge($issue['languages'] ?? [])->filter()->unique()->values();
+                    $primaryLanguage = trim((string) ($issue['language'] ?? ''));
+                    $languages = collect([$primaryLanguage !== '' ? $primaryLanguage : null])->merge($issue['languages'] ?? [])->filter()->unique()->values();
+                    if ($primaryLanguage === '') {
+                        $primaryLanguage = (string) ($languages->first() ?? '');
+                    }
+                    $extraLanguages = $languages->filter(fn ($language) => strcasecmp((string) $language, $primaryLanguage) !== 0)->values();
                     $topics = collect($issue['topics'] ?? [])->filter()->unique()->values();
+                    $visibleTopics = $topics->take(3);
+                    $overflowTopics = $topics->slice(3)->values();
+                    $overflowCount = $extraLanguages->count() + $overflowTopics->count();
                     $activityLabel = $maintenanceLabels[$issue['maintenance'] ?? 'unknown'] ?? 'Unknown activity';
                     $updated = radar_date($issue['github_updated_at'] ?? null, 'Unknown');
                     $verified = radar_date($issue['verified_at'] ?? null, 'unknown');
+                    $languageActive = fn ($language) => collect($activeLanguages)->contains(fn ($item) => strcasecmp($item, $language) === 0);
                 @endphp
                 <article class="opportunity-card" data-opportunity-id="{{ $issue['id'] }}" data-languages="{{ implode(',', $issue['languages']) }}" data-topics="{{ implode(',', $issue['topics']) }}" data-types="{{ implode(',', $issue['types']) }}" data-difficulty="{{ $issue['difficulty']['value'] }}" data-score="{{ $issue['score'] }}">
                     <header class="opportunity-card-head">
@@ -292,16 +301,25 @@
                     <h3 class="opportunity-title">
                         <a href="{{ $issue['html_url'] }}" rel="noreferrer">{{ $issue['title'] }}</a>
                     </h3>
-                    <div class="opportunity-badges">
+                    <div class="opportunity-badges" data-chip-list>
                         @foreach($issue['labels'] as $label)
                             <a class="topic-badge{{ in_array($label, $activeLabels, true) || collect($activeLabels)->contains(fn ($item) => strcasecmp($item, $label) === 0) ? ' is-active' : '' }}" href="{{ $withValue('label', $label) }}">{{ $label }}</a>
                         @endforeach
-                        @foreach($languages as $language)
-                            <a class="language-badge{{ collect($activeLanguages)->contains(fn ($item) => strcasecmp($item, $language) === 0) ? ' is-active' : '' }}" href="{{ $withValue('language', $language) }}">{{ $language }}</a>
-                        @endforeach
-                        @foreach($topics as $topic)
+                        @if($primaryLanguage !== '')
+                            <a class="language-badge{{ $languageActive($primaryLanguage) ? ' is-active' : '' }}" href="{{ $withValue('language', $primaryLanguage) }}">{{ $primaryLanguage }}</a>
+                        @endif
+                        @foreach($visibleTopics as $topic)
                             <a class="topic-badge{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}">{{ $topic }}</a>
                         @endforeach
+                        @foreach($extraLanguages as $language)
+                            <a class="language-badge is-overflow{{ $languageActive($language) ? ' is-active' : '' }}" href="{{ $withValue('language', $language) }}" @if(! $languageActive($language)) hidden @endif>{{ $language }}</a>
+                        @endforeach
+                        @foreach($overflowTopics as $topic)
+                            <a class="topic-badge is-overflow{{ in_array($topic, $activeTechnologies, true) ? ' is-active' : '' }}" href="{{ $withValue('technology', $topic) }}" @if(! in_array($topic, $activeTechnologies, true)) hidden @endif>{{ $topic }}</a>
+                        @endforeach
+                        @if($overflowCount > 0)
+                            <button type="button" class="chip-more" data-chip-more aria-expanded="false">+{{ $overflowCount }}</button>
+                        @endif
                     </div>
                     <dl class="opportunity-meta">
                         <div>
@@ -312,13 +330,10 @@
                             <dt>Effort</dt>
                             <dd><a href="{{ $quickUrl(['effort' => $issue['effort']['value']]) }}">{{ ucfirst($issue['effort']['value']) }}</a> <small>({{ $issue['effort']['kind'] }})</small></dd>
                         </div>
-                        <div>
+                        <div class="opportunity-assignment">
                             <dt>Assignment</dt>
                             <dd>
                                 <a href="{{ $quickUrl(['assignment' => $issue['assignment']['status']]) }}">{{ $issue['assignment']['label'] }}</a>
-                                @if(($issue['assignment']['status'] ?? '') === 'unknown')
-                                    <small>Assignee list has not been collected.</small>
-                                @endif
                             </dd>
                         </div>
                         <div>
@@ -345,6 +360,9 @@
                         </div>
                     </dl>
                     <p class="hint opportunity-uncertainty">
+                        @if(($issue['assignment']['status'] ?? '') === 'unknown')
+                            Assignment unknown: assignee list has not been collected.
+                        @endif
                         Last verified {{ $verified }}.
                         @if($issue['linked_pulls'] !== [])
                             Linked pull requests, inferred:

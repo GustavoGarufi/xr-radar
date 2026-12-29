@@ -330,7 +330,13 @@ class ContributionDiscoveryTest extends TestCase
 
     public function test_stored_label_filters_and_opportunity_cards(): void
     {
-        $project = $this->project('board', '8301', ['language' => 'C#']);
+        $project = $this->project('board', '8301', ['language' => 'C#', 'last_language_success_at' => '2026-12-20T12:00:00Z']);
+        \App\Models\ProjectLanguage::query()->create([
+            'project_id' => $project->id,
+            'name' => 'HLSL',
+            'bytes' => 800,
+            'position' => 1,
+        ]);
         $device = $this->issue($project, 12, 'Device testers needed for a very long stored issue title that should wrap cleanly on the card', ['help wanted', 'device testing', 'L10']);
         $this->issue($project, 13, 'Generic help wanted task', ['help wanted']);
         $this->issue($project, 14, 'Contracts chore', ['help wanted', 'contracts']);
@@ -344,6 +350,11 @@ class ContributionDiscoveryTest extends TestCase
         $this->assertStringNotContainsString('<a class="opportunity-card"', $html);
         $this->assertStringContainsString('data-opportunity-bookmark="'.$device->id.'"', $html);
         $this->assertStringContainsString('Not tracked', $html);
+        $this->assertStringContainsString('>C#</a>', $html);
+        $this->assertStringContainsString('data-chip-more', $html);
+        $this->assertStringContainsString('>HLSL</a>', $html);
+        $this->assertMatchesRegularExpression('/class="language-badge is-overflow[^"]*"[^>]*hidden[^>]*>HLSL</', $html);
+        $this->assertStringContainsString('Assignment unknown: assignee list has not been collected.', $html);
 
         $filtered = $this->get('/contribute?label='.urlencode('device testing'))->assertOk()->getContent();
         $this->assertStringContainsString('Device testers needed', $filtered);
