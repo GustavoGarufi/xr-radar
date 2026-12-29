@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\PullRequest;
 use App\Models\RepositoryContributor;
 use App\Models\RepositoryFork;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
 class EmergingDiscovery
@@ -45,13 +46,22 @@ class EmergingDiscovery
         $rows = $this->applyFilters($rows, $filters, $window);
         $sort = (string) ($filters['sort'] ?? ($preset['sort'] ?? 'impact'));
         $rows = $rows->sortByDesc(fn (array $row) => $this->sortValue($row, $sort, $window))->values();
+        $page = max(1, (int) ($filters['page'] ?? 1));
+        $perPage = 12;
+        $pageRows = $rows->forPage($page, $perPage)->values();
+        $paginator = new LengthAwarePaginator($pageRows, $rows->count(), $perPage, $page, [
+            'path' => request()->url(),
+            'query' => request()->query(),
+        ]);
 
         return [
             'window' => $window,
             'preset' => $presetKey,
             'presets' => $this->presets(),
             'filters' => $filters,
-            'rows' => $rows->take(40)->values(),
+            'rows' => $pageRows,
+            'paginator' => $paginator,
+            'total' => $rows->count(),
             'insufficient_history' => $rows->where('history_status', 'unknown')->count(),
             'note' => 'Rankings use stored catalog observations. Missing history stays unknown and is listed separately from confirmed zero growth. Fork and star counts are not a quality score.',
         ];
@@ -103,12 +113,26 @@ class EmergingDiscovery
             'project' => $project,
             'id' => $project->id,
             'full_name' => $project->full_name,
+            'description' => $project->description,
+            'owner' => $project->ownerAccount?->login ?: $project->owner,
+            'owner_account_id' => $project->owner_account_id,
+            'html_url' => $project->html_url,
+            'archived' => (bool) $project->archived,
             'language' => $project->language,
             'languages' => $project->displayLanguages(),
             'topics' => $project->topics->pluck('slug')->all(),
             'license' => $project->license_spdx,
             'stars' => $project->stars,
             'forks' => $project->forks,
+            'observations' => $project->observations
+                ->sortBy(fn ($row) => $row->observed_on->toDateString())
+                ->values()
+                ->map(fn ($row) => [
+                    'on' => $row->observed_on->toDateString(),
+                    'stars' => $row->stars,
+                    'forks' => $row->forks,
+                ])
+                ->all(),
             'age_days' => $project->github_created_at ? $project->github_created_at->diffInDays(radar_now()) : null,
             'pushed_at' => $project->pushed_at,
             'fork_growth' => $forkGrowth,

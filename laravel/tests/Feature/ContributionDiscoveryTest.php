@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\GithubAccount;
 use App\Models\Issue;
 use App\Models\Observation;
 use App\Models\Project;
 use App\Models\PullRequest;
+use App\Models\RepositoryContributor;
 use App\Models\RepositoryFork;
 use App\Services\ContributionCatalog;
 use App\Services\ContributionLabels;
@@ -96,7 +98,7 @@ class ContributionDiscoveryTest extends TestCase
         $this->assertSame('unknown', $metrics['growth_7d']['status']);
         $this->assertNull($metrics['growth_7d']['absolute']);
         $this->get('/projects/'.$project->id)->assertOk()->assertSee('Unknown')->assertSee('-2');
-        $this->get('/emerging?window=7')->assertOk()->assertSee('Unknown');
+        $this->get('/emerging?window=7')->assertOk()->assertSee('Insufficient historical observations for the selected period.');
     }
 
     public function test_relative_growth_skips_small_baselines_and_synced_forks_are_not_active(): void
@@ -198,6 +200,84 @@ class ContributionDiscoveryTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Stored forks');
         $this->get('/compare')->assertOk();
         $this->get('/emerging?sort=new_contributors')->assertOk()->assertSee('New observed contributors');
+        $html = $this->get('/emerging')->assertOk()->getContent();
+        $this->assertStringContainsString('discovery-presets', $html);
+        $this->assertStringContainsString('opportunity-languages', $html);
+        $this->assertStringContainsString('Impact score:', $html);
+        $this->assertStringContainsString('Explore contribution opportunities', $html);
+        $this->assertStringContainsString('data-emerging-view="table"', $html);
+        $this->get('/emerging?max_stars=80')->assertOk()->assertSee('demo/small');
+        $starCapped = app(EmergingDiscovery::class)->ranked(['max_stars' => 80, 'window' => 30]);
+        $this->assertTrue($starCapped['rows']->pluck('full_name')->contains('demo/small'));
+        $this->assertFalse($starCapped['rows']->pluck('full_name')->contains('demo/large'));
+        $this->get('/emerging?language=C%23')->assertOk();
+        $this->get('/contribute?q='.urlencode('demo/small'))->assertOk()->assertSee('Help wanted docs');
+        $this->assertStringContainsString('/contribute?q='.urlencode('demo/small'), $html);
+        $this->assertStringContainsString('+2', $html);
+        $this->assertStringContainsString('Star growth · 30 days', $html);
+    }
+
+    public function test_emerging_cards_keep_zero_growth_missing_history_and_partial_coverage_distinct(): void
+    {
+        $flat = $this->project('flat', '8111', [
+            'stars' => 20,
+            'forks' => 5,
+            'language' => 'C#',
+            'description' => str_repeat('Long XR discovery description. ', 12),
+            'last_contributor_success_at' => '2026-12-20T12:00:00Z',
+            'contributor_list_incomplete' => true,
+        ]);
+        $missing = $this->project('missing-history', '8112', [
+            'stars' => 7,
+            'forks' => 1,
+            'language' => 'Kotlin',
+        ]);
+        foreach (['2026-11-18', '2026-11-20', '2026-12-20'] as $day) {
+            Observation::query()->create([
+                'project_id' => $flat->id,
+                'observed_on' => $day,
+                'stars' => 20,
+                'forks' => 5,
+                'acquired_at' => $day.'T12:00:00Z',
+            ]);
+        }
+        $account = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '98111',
+            'login' => 'flat-dev',
+            'account_type' => 'User',
+            'html_url' => 'https://github.com/flat-dev',
+        ]);
+        RepositoryContributor::query()->create([
+            'project_id' => $flat->id,
+            'account_id' => $account->id,
+            'observed_on' => '2026-12-20',
+            'contributions' => 4,
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+        for ($i = 1; $i <= 12; $i++) {
+            $this->project('page-'.$i, '82'.$i, ['stars' => 3, 'forks' => 1]);
+        }
+
+        $html = $this->get('/emerging?window=30&language=C%23')->assertOk()->getContent();
+        $this->assertStringContainsString('demo/flat', $html);
+        $this->assertStringContainsString('Long XR discovery description.', $html);
+        $this->assertStringContainsString('growth-metric is-flat">0', $html);
+        $this->assertStringContainsString('Observed contributor counts are a partial stored sample.', $html);
+        $this->assertStringContainsString('emerging-sparkline', $html);
+        $this->assertStringContainsString('license-badge', $html);
+        $pageHtml = $this->get('/emerging?window=30')->assertOk()->getContent();
+        $this->assertStringContainsString('page=2', $pageHtml);
+        $this->assertSame(12, substr_count($pageHtml, 'class="opportunity-card emerging-card"'));
+        $missingHtml = $this->get('/emerging?window=30&language=Kotlin')->assertOk()->getContent();
+        $this->assertStringContainsString('demo/missing-history', $missingHtml);
+        $this->assertStringContainsString('growth-metric is-missing">—', $missingHtml);
+        $this->assertStringContainsString('Insufficient historical observations for the selected period.', $missingHtml);
+        $this->assertStringNotContainsString('>Unknown</', $missingHtml);
+        $ranked = app(EmergingDiscovery::class)->ranked(['window' => 30, 'page' => 2]);
+        $this->assertGreaterThan(12, $ranked['total']);
+        $this->assertLessThanOrEqual(12, $ranked['rows']->count());
+        $this->get('/emerging?page=2')->assertOk()->assertSee('demo/');
     }
 
     public function test_abandoned_incomplete_and_lineage_dedup_stay_honest(): void

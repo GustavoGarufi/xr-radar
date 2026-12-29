@@ -1250,6 +1250,33 @@ if (sectionLinks.length && 'IntersectionObserver' in window) {
     });
 }
 
+const emergingRoot = document.querySelector('[data-emerging-discovery]');
+if (emergingRoot) {
+    const viewKey = 'xr-radar-local-emerging-view';
+    const applyView = (mode) => {
+        const next = mode === 'table' ? 'table' : 'cards';
+        emergingRoot.setAttribute('data-view', next);
+        emergingRoot.querySelectorAll('[data-emerging-view]').forEach((button) => {
+            button.setAttribute('aria-pressed', button.getAttribute('data-emerging-view') === next ? 'true' : 'false');
+        });
+        try {
+            localStorage.setItem(viewKey, next);
+        } catch (error) {
+            // Persistence is best-effort if storage is blocked.
+        }
+    };
+    let savedView = 'cards';
+    try {
+        savedView = localStorage.getItem(viewKey) || 'cards';
+    } catch (error) {
+        savedView = 'cards';
+    }
+    applyView(savedView);
+    emergingRoot.querySelectorAll('[data-emerging-view]').forEach((button) => {
+        button.addEventListener('click', () => applyView(button.getAttribute('data-emerging-view')));
+    });
+}
+
 document.querySelectorAll('[data-chip-more]').forEach((button) => {
     button.addEventListener('click', () => {
         const list = button.closest('[data-chip-list]');

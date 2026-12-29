@@ -146,7 +146,18 @@ class PublicController extends Controller
             'license' => ['nullable', 'string', 'max:50'],
             'history' => ['nullable', 'in:known,unknown'],
             'automation' => ['nullable', 'in:0,1'],
+            'max_stars' => ['nullable', 'integer', 'min:0'],
+            'max_forks' => ['nullable', 'integer', 'min:0'],
+            'max_contributors' => ['nullable', 'integer', 'min:0'],
+            'size' => ['nullable', 'in:small,team'],
+            'page' => ['nullable', 'integer', 'min:1'],
         ]);
+        if (($filters['size'] ?? '') === 'small' && ! isset($filters['max_stars'])) {
+            $filters['max_stars'] = 80;
+        }
+        if (($filters['size'] ?? '') === 'team' && ! isset($filters['max_contributors'])) {
+            $filters['max_contributors'] = 8;
+        }
 
         return view('public.emerging', [
             ...$this->catalog->emerging(),
