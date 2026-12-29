@@ -74,3 +74,28 @@ Collector authentication failures return a shared error envelope. Tokens are not
 ## Backup
 
 See [backup-restore.md](backup-restore.md). Keep dumps off the application containers.
+
+## Current live coverage sample
+
+Read-only snapshot of the live catalog on 29 December 2026 at 10:02 Europe/Malta, while continuous dispatch was running. These figures are a sample of the observed accepted catalog. They are not a complete XR census. Missing observation days stay gaps. Do not backfill unobserved days.
+
+| Sample | Count |
+|---|---|
+| Visible recognized-license projects | 376 |
+| Live project rows | 583 |
+| Visible projects with metadata refresh | 350 |
+| Visible projects never refreshed | 26 |
+| Language, release, issue-count, contributor, community and compatibility success | 350 of 376 visible |
+| Issue-history success | 263 of 376 visible, plus 81 capped incomplete |
+| Pull-request success | 97 of 376 visible, plus 16 capped incomplete |
+| Compatibility facts | 749 facts on 270 projects |
+| Contribution-opportunity projects | 24 |
+| GitHub accounts | 13,046 |
+| Accounts with public catalog presence | 12,873, none profile-refreshed yet |
+| Original creator established | 0 |
+| Operator-tracked creators | 0 |
+| Discovery candidates | 528 accepted, 107 rejected, 0 pending |
+| Observation history | 755 rows on 2 UTC days: 540 on 2026-12-28 and 215 on 2026-12-29 |
+| Seven-day star ranking | empty until two samples exist seven UTC days apart |
+
+`/api/v1/emerging` listed 8 emerging projects and 8 established-contributor leads, both disjoint from lookout, and 0 tracked-creator leads. Date-partition discovery stored overlapping GitHub `total_count` values; those sums are not a unique population estimate. The observed catalog remains the accepted set.

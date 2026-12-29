@@ -20,7 +20,7 @@ docker compose exec web php artisan radar:demo
 
 Open http://localhost:8080. Demo mode labels synthetic fixture data. The collector stays in `COLLECTOR_MODE=fixture` and uses the fixed clock `2026-12-20T12:00:00Z`. Public demo views read `projects.provenance = fixture`.
 
-Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation.
+Open **Get started** for the first path through the catalog. Use the ⓘ icon beside a table, graph, or similar surface for a local explanation. Public pages are Overview, Directory, Accounts, Emerging, Aggregations, Compare, Library, Feed, and Get started. Get started stays its own page after Feed. The header has no API link.
 
 If port 8080 is already in use, set `WEB_PORT` in `.env` to a free port and open that URL instead. This checkout's local live stack uses `WEB_PORT=19090`.
 
@@ -54,7 +54,7 @@ These images come from the offline demo. Reproduce them with [docs/screenshots.m
 
 ## Collection
 
-The collector exposes search, repository refresh, languages, releases, issue counts, issue history, pull requests, community profiles, documented compatibility, contributors and WebXR metadata. Laravel dispatches due work every minute, keeps `radar:recover`, and records discovery candidates before accepting XR-relevant repositories. Per-run caps remain. See [docs/operations.md](docs/operations.md) for unattended operation and restart recovery.
+The collector exposes search, repository refresh, languages, releases, issue counts, issue history, pull requests, community profiles, documented compatibility, contributors, account profile lookup, account repository listing and WebXR metadata. Laravel dispatches due work every minute, keeps `radar:recover`, and records discovery candidates before accepting XR-relevant repositories. Per-run caps remain. See [docs/operations.md](docs/operations.md) for unattended operation, restart recovery, and the current live coverage sample.
 
 Metadata is fresh only after a successful repository refresh. Discovery timestamps do not count as refreshes. Never-refreshed projects are labeled separately from stale ones.
 

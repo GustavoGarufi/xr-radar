@@ -16,6 +16,8 @@ The browser talks only to Laravel. Workers call the collector on the Compose net
 
 Public pages keep a **Get started** tab and page for the first path through the catalog. Tables, graphs, and similar surfaces keep a small ⓘ icon whose copy is updated when that surface changes.
 
+Public routes are `/`, `/projects`, `/projects/{id}`, `/accounts`, `/accounts/{id}`, `/emerging`, `/aggregations`, `/compare`, `/library`, `/feed` and `/get-started`. Header order is Overview, Directory, Accounts, Emerging, Aggregations, Compare, Library, Feed, Get started, then Admin. There is no API header link. `/accounts` searches developers and organizations without regard to letter case. `/emerging` and `/api/v1/emerging` list accepted catalog projects distinct from the 90-day lookout, including established-contributor and operator-tracked creator leads. Compare shows stored health signals and leaves missing values blank.
+
 ## Collector operations
 
 The private contract covers these collection operations:

@@ -73,9 +73,20 @@ def main() -> int:
         raise SystemExit("Overview is missing the seven-day list")
     if "Get started" not in overview or "info-tip-trigger" not in overview:
         raise SystemExit("Overview is missing Get started or info icons")
+    nav_start = overview.find('<nav aria-label="Primary">')
+    nav_end = overview.find("</nav>", nav_start)
+    nav = overview[nav_start:nav_end] if nav_start != -1 and nav_end != -1 else ""
+    expected_nav = ["Overview", "Directory", "Accounts", "Emerging", "Aggregations", "Compare", "Library", "Feed", "Get started"]
+    positions = [nav.find(">" + label + "</a>") for label in expected_nav]
+    if any(position < 0 for position in positions) or positions != sorted(positions):
+        raise SystemExit("Primary navigation order is wrong")
+    if ">API</a>" in nav:
+        raise SystemExit("Primary navigation still has an API link")
     started = fetch("/get-started")
-    if "First path" not in started:
+    if "First path" not in started or "<h1>Get started</h1>" not in started:
         raise SystemExit("Get started page did not render")
+    if "Open the API" in started:
+        raise SystemExit("Get started still links to the API")
     directory = fetch("/projects")
     if "Projects" not in directory and "directory" not in directory.lower():
         raise SystemExit("Directory did not render")
@@ -85,10 +96,19 @@ def main() -> int:
     accounts = fetch("/accounts")
     if "Accounts" not in accounts or "Developers and organizations" not in accounts and "No accounts match these filters." not in accounts:
         raise SystemExit("Account directory did not render")
+    spider_accounts = fetch("/accounts?q=spider")
+    spider_accounts_upper = fetch("/accounts?q=SPIDER")
+    spider_empty = "No accounts match these filters." in spider_accounts
+    spider_upper_empty = "No accounts match these filters." in spider_accounts_upper
+    if spider_empty != spider_upper_empty:
+        raise SystemExit("Account search did not stay case-insensitive")
+    empty_accounts = fetch("/accounts?q=zzzxnotanaccount")
+    if "No accounts match these filters." not in empty_accounts:
+        raise SystemExit("Empty account search did not render")
     emerging = fetch("/emerging")
     if "Emerging projects" not in emerging or "operator-tracked creators" not in emerging:
         raise SystemExit("Emerging page did not render")
-    if "Emerging projects" not in overview:
+    if "Emerging projects" not in overview or "New from established XR contributors" not in overview:
         raise SystemExit("Overview is missing emerging sections")
     aggregations = fetch("/aggregations")
     if "Language trends" not in aggregations or "Category trends" not in aggregations:
@@ -125,6 +145,8 @@ def main() -> int:
                 raise SystemExit("Compare page is missing documented compatibility")
             if "Community file share" not in compare_html:
                 raise SystemExit("Compare page is missing stored health signals")
+            if "quality_score" in compare_html:
+                raise SystemExit("Compare page added a quality score")
             if "Documented compatibility" not in project_html:
                 raise SystemExit("Project page is missing documented compatibility")
             issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
@@ -152,6 +174,12 @@ def main() -> int:
     operations = chrome_dump("/admin/operations")
     if "Sign in" not in operations and "Login" not in operations and "email" not in operations.lower():
         raise SystemExit("Admin operations did not stay behind login")
+    candidates = chrome_dump("/admin/discovery-candidates")
+    if "Sign in" not in candidates and "Login" not in candidates and "email" not in candidates.lower():
+        raise SystemExit("Admin candidate browser did not stay behind login")
+    tracked = chrome_dump("/admin/tracked-creators")
+    if "Sign in" not in tracked and "Login" not in tracked and "email" not in tracked.lower():
+        raise SystemExit("Admin tracked creators did not stay behind login")
     print("Browser smoke checks passed for overview, directory, accounts, emerging, related, compare, library, feed, aggregations, project tabs, account, admin login and admin operations.")
     return 0
 

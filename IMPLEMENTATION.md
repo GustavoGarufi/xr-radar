@@ -28,6 +28,8 @@
 - Added shared-owner and shared-contributor relationships, stored-fact comparison, and daily language and category trend series. Shared owners and shared commit contributors stay labeled separately. Comparison refuses unpublished IDs. Missing observation days stay gaps.
 - Added a local library, saved searches, a browser-local activity feed, and documented compatibility facts from README and manifest text. Compatibility facts cite a stored source path. Absence means not documented here.
 - Finished product polish: Get started and info-icon copy match shipped public surfaces, leftover portfolio wording and CI 8080 vs local 19090 notes are aligned, publication policy and nullable counts stay disclosed, and public layouts stay usable at 390, 768 and 1440 pixels.
+- Raised conservative first-collection limits, kept participation counters null without per-account coverage, and marked capped issue or pull history incomplete.
+- Added a searchable account directory, emerging lists distinct from lookout, operator-managed creator tracking, a Filament candidate browser, compare health blanks, and independent account profile refresh.
 
 ## Outstanding
 
@@ -43,6 +45,7 @@
 - Metadata freshness uses `last_successful_refresh_at`. Never-refreshed is separate from stale.
 - `.env.example` remains the offline fixture demo. A local live checkout can run with `COLLECTOR_MODE=live` and `RADAR_DEMO_MODE=false`.
 - Continuous due-work dispatch is on. Collection first keeps a reserved share for repositories missing that domain’s first successful collection, then selects remaining due work by priority tier. Release units page in batches of 100 and resume from the stored next page. Discovery writes candidates, accepts only XR-relevant public repositories, and keeps per-run search caps. Default core and search budgets stay 400. Operators can pause collection and change budgets from Filament. No catalog-size ceiling.
+- Live coverage sample on 29 December 2026 at 10:02 Europe/Malta: 376 visible projects, metadata refresh on 350, contributor/community/compatibility success on 350, issue-history success on 263, pull success on 97, 2 UTC observation days, and 0 established original creators. See [docs/operations.md](docs/operations.md).
 
 ## Blocked
 
