@@ -1,0 +1,84 @@
+{
+  "91002": [
+    {
+      "id": 94001,
+      "name": "openxr-samples",
+      "full_name": "fork-owner/openxr-samples",
+      "private": false,
+      "owner": {
+        "login": "fork-owner",
+        "id": 94011,
+        "type": "User",
+        "html_url": "https://github.com/fork-owner",
+        "avatar_url": "https://avatars.githubusercontent.com/u/94011?v=4"
+      },
+      "html_url": "https://github.com/fork-owner/openxr-samples",
+      "description": "Personal fork of the OpenXR samples.",
+      "fork": true,
+      "created_at": "2026-12-18T09:00:00Z",
+      "updated_at": "2026-12-18T09:05:00Z",
+      "pushed_at": "2026-12-10T12:00:00Z",
+      "stargazers_count": 0,
+      "forks_count": 0,
+      "open_issues_count": 0,
+      "language": "C++",
+      "archived": false,
+      "visibility": "public",
+      "topics": [],
+      "license": {
+        "key": "mit",
+        "spdx_id": "MIT",
+        "name": "MIT"
+      },
+      "default_branch": "main",
+      "parent": {
+        "id": 91002,
+        "full_name": "northline/openxr-samples"
+      },
+      "source": {
+        "id": 91002,
+        "full_name": "northline/openxr-samples"
+      }
+    },
+    {
+      "id": 94002,
+      "name": "openxr-samples",
+      "full_name": "active-fork/openxr-samples",
+      "private": false,
+      "owner": {
+        "login": "active-fork",
+        "id": 94012,
+        "type": "User",
+        "html_url": "https://github.com/active-fork",
+        "avatar_url": "https://avatars.githubusercontent.com/u/94012?v=4"
+      },
+      "html_url": "https://github.com/active-fork/openxr-samples",
+      "description": "Fork with later independent pushes.",
+      "fork": true,
+      "created_at": "2026-11-01T09:00:00Z",
+      "updated_at": "2026-12-19T18:00:00Z",
+      "pushed_at": "2026-12-19T18:00:00Z",
+      "stargazers_count": 14,
+      "forks_count": 2,
+      "open_issues_count": 1,
+      "language": "C++",
+      "archived": false,
+      "visibility": "public",
+      "topics": [],
+      "license": {
+        "key": "mit",
+        "spdx_id": "MIT",
+        "name": "MIT"
+      },
+      "default_branch": "main",
+      "parent": {
+        "id": 91002,
+        "full_name": "northline/openxr-samples"
+      },
+      "source": {
+        "id": 91002,
+        "full_name": "northline/openxr-samples"
+      }
+    }
+  ]
+}

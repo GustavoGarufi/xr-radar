@@ -76,7 +76,7 @@ def main() -> int:
     nav_start = overview.find('aria-label="Primary"')
     nav_end = overview.find("</nav>", nav_start)
     nav = overview[nav_start:nav_end] if nav_start != -1 and nav_end != -1 else ""
-    expected_nav = ["Overview", "Directory", "Projects", "Accounts", "Emerging", "Analytics", "Library"]
+    expected_nav = ["Overview", "Directory", "Projects", "Accounts", "Contribute", "Emerging", "Analytics", "Library"]
     positions = [nav.find(label) for label in expected_nav]
     if any(position < 0 for position in positions) or positions != sorted(positions):
         raise SystemExit("Primary navigation order is wrong")

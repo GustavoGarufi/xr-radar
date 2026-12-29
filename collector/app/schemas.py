@@ -87,6 +87,15 @@ class IssueListRequest(StrictModel):
     max_pages: int = Field(default=2, ge=1, le=5)
 
 
+class ForksRequest(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    external_id: str = Field(pattern=r"^[0-9]+$")
+    page: int = Field(default=1, ge=1, le=10)
+    per_page: int = Field(default=30, ge=1, le=30)
+    max_pages: int = Field(default=1, ge=1, le=2)
+
+
 class PullsRequest(StrictModel):
     run_id: UUID
     unit_id: UUID
@@ -156,6 +165,10 @@ class RepositoryRecord(StrictModel):
     fork: bool
     visibility: Literal["public", "private", "internal"]
     default_branch: str | None
+    parent_external_id: str | None = None
+    parent_full_name: str | None = None
+    source_external_id: str | None = None
+    source_full_name: str | None = None
 
 
 class LanguageRecord(StrictModel):
@@ -308,6 +321,9 @@ class IssueRecord(StrictModel):
     labels: list[str]
     reporter: AccountRef | None
     closer: AccountRef | None
+    assignees: list[AccountRef] | None = None
+    assignee_count: int | None = Field(default=None, ge=0)
+    comment_count: int | None = Field(default=None, ge=0)
     github_created_at: datetime
     github_updated_at: datetime
     closed_at: datetime | None
@@ -453,6 +469,46 @@ class AccountRepositoriesResponse(StrictModel):
     rejected: list[RejectedSearchRecord]
     rejected_count: int
     has_more: bool
+    quota: Quota
+
+
+class ForkRecord(StrictModel):
+    external_id: str
+    full_name: str
+    owner: str
+    owner_external_id: str | None = None
+    html_url: str
+    description: str | None = None
+    stars: int | None = None
+    forks: int | None = None
+    created_at: datetime
+    pushed_at: datetime | None = None
+    updated_at: datetime | None = None
+    archived: bool
+    fork: bool
+    visibility: Literal["public", "private", "internal"]
+    default_branch: str | None = None
+    parent_external_id: str | None = None
+    parent_full_name: str | None = None
+    source_external_id: str | None = None
+    source_full_name: str | None = None
+
+
+class ForksResponse(StrictModel):
+    run_id: UUID
+    unit_id: UUID
+    acquired_at: datetime
+    external_id: str
+    full_name: str
+    items: list[ForkRecord]
+    rejected_count: int
+    page: int
+    per_page: int
+    pages_fetched: int
+    has_more: bool
+    capped: bool
+    incomplete: bool
+    next_page: int | None
     quota: Quota
 
 

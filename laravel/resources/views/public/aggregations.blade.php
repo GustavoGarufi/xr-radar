@@ -141,6 +141,89 @@
         'help' => 'Category trend charts use daily catalog_category_observations. Category totals can overlap, matching overview copy. Missing days stay gaps. Absolute growth, proportional share, newly created cohort, and activity inside a consistent historical cohort are separate series. Charts describe the observed catalog. /api/v1/aggregations/categories returns the same contributing-project counts.',
     ])
 
+    <section class="panel" id="fork-rankings">
+        <div class="surface-head">
+            <h2>Fork rankings</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About fork rankings',
+                'text' => 'Most forked, fastest fork growth, fork-to-star ratio, active derivative counts, unique contributors, external pull request participation, and contributor friendliness use stored observations and bounded lists. Missing history or coverage stays unknown. These rankings are not a quality score.',
+            ])
+        </div>
+        <p class="hint">{{ $forkRankings['note'] }}</p>
+        <div class="grid-2">
+            <div>
+                <h3>Most forked</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['most_forked'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['forks'] }}</span></li>
+                    @empty
+                        <li>No fork counts yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>Fastest 7-day fork growth</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['fastest_7d'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['growth_7d']['absolute'] }}</span></li>
+                    @empty
+                        <li>7-day fork growth is unknown until history covers that window.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>Fork-to-star ratio</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['ratio'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['ratio'] }}</span></li>
+                    @empty
+                        <li>No fork-to-star ratios yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>Active derivative development</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['active_derivatives'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['active_derivatives'] }}</span></li>
+                    @empty
+                        <li>Fork lists have not been collected yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>Unique contributors</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['unique_contributors'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['contributors'] }}</span></li>
+                    @empty
+                        <li>Contributor coverage is unknown until snapshots are collected.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>External pull request participation</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['external_pulls'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['external_pulls'] }}</span></li>
+                    @empty
+                        <li>Pull request history has not been collected yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+            <div>
+                <h3>Contributor friendliness</h3>
+                <ul class="category-list">
+                    @forelse($forkRankings['contributor_friendliness'] as $row)
+                        <li><a href="{{ route('project', $row['project']->id) }}">{{ $row['project']->full_name }}</a><span class="tabular">{{ $row['score'] }}</span><small class="hint">{{ $row['evidence'] }}</small></li>
+                    @empty
+                        <li>No stored invitation, guideline, or responsiveness evidence yet.</li>
+                    @endforelse
+                </ul>
+            </div>
+        </div>
+    </section>
+
     <section class="panel">
         <div class="surface-head">
             <h2>Language and license pairs</h2>

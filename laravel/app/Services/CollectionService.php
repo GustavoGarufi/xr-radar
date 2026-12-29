@@ -43,6 +43,7 @@ class CollectionService
         private IssueHistoryImporter $issueHistory,
         private CatalogObservationRecorder $catalogObservations,
         private CompatibilityImporter $compatibility,
+        private ForkImporter $forks,
     ) {}
 
     public function startDiscovery(?CarbonImmutable $asOf = null, string $trigger = 'manual', ?string $requestUuid = null): CollectionRun
@@ -348,6 +349,45 @@ class CollectionService
         });
     }
 
+    public function startForks(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
+    {
+        $asOf ??= radar_now();
+        $limit = app(CollectionSettings::class)->forkLimit();
+        $occurrence = $this->occurrenceKey('forks', $trigger);
+
+        return DB::transaction(function () use ($asOf, $trigger, $limit, $occurrence) {
+            $existing = CollectionRun::query()->where('occurrence_key', $occurrence)->first();
+            if ($existing) {
+                return $existing;
+            }
+            $this->assertNoOverlap('forks');
+            $run = $this->createRun('forks', $trigger, $occurrence, $asOf, null);
+
+            $projects = $this->priority->select(
+                $this->refreshableProjects()->publiclyVisible()->where(function ($query) {
+                    $query->where('forks', '>', 0)->orWhereNull('last_fork_list_success_at');
+                }),
+                'forks',
+                $limit,
+                $asOf,
+            );
+
+            foreach ($projects as $project) {
+                $this->addUnit($run, 'forks', $project->external_id, [
+                    'external_id' => $project->external_id,
+                    'page' => 1,
+                    'per_page' => (int) config('radar.fork_page_size', 30),
+                    'max_pages' => (int) config('radar.fork_max_pages', 1),
+                ]);
+            }
+
+            $run->units_total = $run->units()->count();
+            $run->save();
+
+            return $run;
+        });
+    }
+
     public function startCommunity(?CarbonImmutable $asOf = null, string $trigger = 'manual'): CollectionRun
     {
         $asOf ??= radar_now();
@@ -581,6 +621,7 @@ class CollectionService
                 'account' => $this->handleAccount($unit, $payload, $token),
                 'account-repositories' => $this->handleAccountRepositories($unit, $payload, $token),
                 'webxr' => $this->handleWebxr($unit, $payload, $token),
+                'forks' => $this->handleForks($unit, $payload, $token),
                 default => throw new CollectorException('invalid_contract', 'Unknown operation.', false),
             };
         } catch (CollectorException $exception) {
@@ -1060,6 +1101,61 @@ class CollectionService
                 return;
             }
             $this->issueHistory->importPulls($project, $body, $fresh->run->as_of->toIso8601String());
+            $fresh->fill([
+                'status' => 'succeeded',
+                'rejected_count' => (int) ($body['rejected_count'] ?? 0),
+                'capped' => (bool) ($body['capped'] ?? false),
+                'incomplete_results' => (bool) ($body['incomplete'] ?? false),
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+            $run = $fresh->run;
+            $run->projects_updated += 1;
+            $run->capped = $run->capped || (bool) ($body['capped'] ?? false);
+            $run->partial_coverage = $run->partial_coverage || (bool) ($body['incomplete'] ?? false) || (bool) ($body['capped'] ?? false);
+            $run->save();
+        });
+    }
+
+    private function handleForks(CollectionUnit $unit, array $payload, string $token): void
+    {
+        $project = $this->projectForCurrentProvenance($payload['external_id']);
+        if (! $project) {
+            $unit->fill([
+                'status' => 'skipped',
+                'error_code' => 'provenance_mismatch',
+                'error_message' => 'Skipped a project from the other provenance.',
+                'finished_at' => CarbonImmutable::now('UTC'),
+            ])->save();
+
+            return;
+        }
+
+        $this->forks->markAttempt($project, radar_now()->toIso8601String());
+
+        try {
+            $body = $this->validator->forks($this->collector->post('/v1/forks', $payload), $payload);
+        } catch (CollectorException $exception) {
+            if ($exception->errorCode === 'not_found') {
+                $this->importer->markUnavailable($project, 'not_found', CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            if ($exception->errorCode === 'private_repository') {
+                $this->importer->markPrivate($project, CarbonImmutable::now('UTC')->toIso8601String());
+            }
+            throw $exception;
+        }
+
+        DB::transaction(function () use ($unit, $token, $body, $payload) {
+            $fresh = CollectionUnit::query()->where('id', $unit->id)->lockForUpdate()->first();
+            if ($fresh->attempt_token !== $token) {
+                return;
+            }
+            $project = $this->projectForCurrentProvenance($payload['external_id']);
+            if (! $project) {
+                $this->skipMismatchedProvenance($fresh);
+
+                return;
+            }
+            $this->forks->import($project, $body, $fresh->run->as_of->toIso8601String());
             $fresh->fill([
                 'status' => 'succeeded',
                 'rejected_count' => (int) ($body['rejected_count'] ?? 0),
@@ -1706,6 +1802,7 @@ class CollectionService
             'issue-list' => ['core' => 3, 'search' => 0],
             'pulls' => ['core' => 8, 'search' => 0],
             'community-profile' => ['core' => 2, 'search' => 0],
+            'forks' => ['core' => 2, 'search' => 0],
             'compatibility' => ['core' => 3, 'search' => 0],
             'webxr' => ['core' => 0, 'search' => 0],
             default => ['core' => 1, 'search' => 0],

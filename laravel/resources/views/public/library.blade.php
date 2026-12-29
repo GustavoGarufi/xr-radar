@@ -27,6 +27,10 @@
             @include('public.partials.lucide-icon', ['name' => 'rss'])
             Feed
         </a>
+        <a href="{{ route('library', ['tab' => 'contribute']) }}" @if(($tab ?? '') === 'contribute') aria-current="page" @endif>
+            @include('public.partials.lucide-icon', ['name' => 'bookmark'])
+            Contribute
+        </a>
     </nav>
 
     @if(($tab ?? 'starred') === 'starred')
@@ -85,6 +89,21 @@
         </div>
         <div data-library-searches>
             <p class="empty">No saved searches in this browser yet.</p>
+        </div>
+    </section>
+    @endif
+
+    @if(($tab ?? '') === 'contribute')
+    <section class="panel" data-contribute-library>
+        <div class="surface-head">
+            <h2>Contribution bookmarks and tracker</h2>
+            @include('public.partials.info-tip', [
+                'label' => 'About contribution bookmarks',
+                'text' => 'Bookmarks and tracker statuses stay in this browser. They do not claim issues, comment, fork, or open pull requests on GitHub.',
+            ])
+        </div>
+        <div data-contribute-bookmarks>
+            <p class="empty">No contribution bookmarks in this browser yet.</p>
         </div>
     </section>
     @endif

@@ -28,6 +28,7 @@ class CollectionPriority
         'community' => ['success' => 'last_community_success_at', 'rotate' => 'last_community_check_at'],
         'compatibility' => ['success' => 'last_compatibility_success_at', 'rotate' => 'last_compatibility_check_at'],
         'contributors' => ['success' => 'last_contributor_success_at', 'rotate' => 'last_contributor_check_at'],
+        'forks' => ['success' => 'last_fork_list_success_at', 'rotate' => 'last_fork_list_check_at'],
     ];
 
     /**

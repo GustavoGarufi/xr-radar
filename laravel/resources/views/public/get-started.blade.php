@@ -28,7 +28,7 @@
                 <ul>
                     <li>Catalog metrics count visible projects, discoveries in the last 7 days, projects pushed in the last 30 days, and recent releases.</li>
                     <li>New projects to look out for lists the top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push.</li>
-                    <li>Emerging projects lists accepted visible projects first seen or created in the last 90 days that are not already on lookout. Separate sections list recent projects from established XR contributors and from operator-tracked creators. Those lists can be empty while coverage is still a sample. <a href="{{ route('emerging') }}">Open Emerging</a> for the same lists.</li>
+                    <li>Emerging projects lists accepted visible projects first seen or created in the last 90 days that are not already on lookout. Separate sections list recent projects from established XR contributors and from operator-tracked creators. Those lists can be empty while coverage is still a sample. <a href="{{ route('emerging') }}">Open Emerging</a> for the same lists plus 7, 30, and 90 day filters, configurable presets, and contribution-impact scores. Missing growth history stays unknown.</li>
                     <li>Recent discoveries are the newest projects added to this catalog. First seen is the date XR Radar first stored the repository, which can be later than the GitHub creation date.</li>
                     <li>Seven-day star change ranks positive gains only. Declines stay on the project page. A ranking needs two observations seven UTC days apart, with the latest sample at most 48 hours old. If history is too short, the list stays empty instead of inventing a trend.</li>
                     <li>Categories count a project once in each matching category and once in the overall total. Open a category to filter Directory.</li>
@@ -40,12 +40,13 @@
             <li>
                 <a href="{{ route('directory') }}">Use Directory</a> to find a project or account.
                 <ul>
-                    <li>Directory opens Projects or Accounts. Search matches project name, owner, and description without regard to letter case.</li>
+                    <li>Directory opens Projects, Accounts, or Contribute. Search matches project name, owner, and description without regard to letter case.</li>
+                    <li><a href="{{ route('contribute') }}">Open Contribute</a> for stored open issues with contribution label variations. Assignment unknown stays unknown. Unassigned does not mean available. Preferences, bookmarks, and tracker status stay in this browser and do not change GitHub.</li>
                     <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.</li>
                     <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
                     <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
                     <li>Save this search stores the current Directory filters from the URL in this browser. Library restores that search later.</li>
-                    <li>The table shows languages, recognized license, stars, last push, and first seen. Never refreshed and stale labels appear when metadata freshness needs attention. Missing star counts stay blank.</li>
+                    <li>The table shows languages, recognized license, stars, forks, last push, and first seen. Never refreshed and stale labels appear when metadata freshness needs attention. Missing star or fork counts stay blank.</li>
                 </ul>
             </li>
             <li>
@@ -92,6 +93,7 @@
                     <li>Language and license pairs count how often a language appears with a recognized license. A project can contribute to more than one pair.</li>
                     <li>Until a language byte list is collected, language tables fall back to the stored primary language.</li>
                     <li>Language and category trend charts keep four separate series: absolute growth, proportional share, newly created cohort, and activity inside a consistent historical cohort. Missing days stay gaps. The charts describe the observed catalog.</li>
+                    <li>Fork rankings list most-forked projects, fork growth when history covers the window, fork-to-star ratio, active derivatives, unique contributors, external pull request participation, and contributor friendliness. Missing coverage stays unknown. These lists are not a quality score.</li>
                 </ul>
             </li>
             <li>

@@ -793,6 +793,7 @@ html[data-theme="dark"] .network-modes button[aria-selected="true"] { color: #10
 .network-graph:fullscreen { background: var(--card); padding: 0.6rem; }
 .network-toolbar { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.55rem; }
 .network-canvas { display: block; width: 100%; min-height: 620px; touch-action: none; }
+.fork-lineage { display: block; width: 100%; max-width: 720px; height: auto; margin: 0.75rem 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
 .network-link { stroke: var(--muted); }
 .network-link.degree-secondary, .network-link.degree-peer { stroke: var(--line); }
 .network-link.is-active { stroke: var(--teal); }

@@ -58,6 +58,7 @@ class DueWorkDispatcher
             'contributors' => $this->collection->startContributors($asOf, 'schedule'),
             'accounts' => $this->collection->startAccounts($asOf, 'schedule'),
             'webxr' => $this->collection->startWebxr($asOf, 'schedule'),
+            'forks' => $this->collection->startForks($asOf, 'schedule'),
             default => throw new RuntimeException('Unknown job.'),
         };
     }

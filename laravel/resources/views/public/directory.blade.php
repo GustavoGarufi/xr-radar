@@ -57,6 +57,7 @@
                 <option value="license" @selected(($filters['sort'] ?? '') === 'license')>License</option>
                 <option value="pushed" @selected(($filters['sort'] ?? '') === 'pushed')>Latest push</option>
                 <option value="stars" @selected(($filters['sort'] ?? '') === 'stars')>Stars</option>
+                <option value="forks" @selected(($filters['sort'] ?? '') === 'forks')>Forks</option>
             </select>
         </label>
         @if(! empty($filters['dir']))
@@ -115,6 +116,7 @@
                         @include('public.partials.sort-header', ['column' => 'language', 'label' => 'Languages', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'license', 'label' => 'License', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'stars', 'label' => 'Stars', 'filters' => $filters])
+                        @include('public.partials.sort-header', ['column' => 'forks', 'label' => 'Forks', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'pushed', 'label' => 'Last push', 'filters' => $filters])
                         @include('public.partials.sort-header', ['column' => 'first_seen', 'label' => 'First seen', 'filters' => $filters])
                     </tr>
@@ -133,6 +135,7 @@
                         <td>@include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])</td>
                         <td>{{ $project->license_spdx }}</td>
                         <td class="tabular">{{ $project->stars ?? '—' }}</td>
+                        <td class="tabular">{{ $project->forks ?? '—' }}</td>
                         <td>{{ radar_date($project->pushed_at?->utc(), 'Unknown') }}</td>
                         <td>{{ radar_date($project->first_seen_at?->utc()) }}</td>
                     </tr>
@@ -151,7 +154,7 @@
                     <span>{{ $project->description ?: 'No description provided.' }}</span>
                     @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
                     @include('public.partials.language-badges', ['project' => $project, 'filters' => $filters])
-                    <small>{{ $project->stars ?? '—' }} stars · {{ $project->license_spdx }}</small>
+                    <small>{{ $project->stars ?? '—' }} stars · {{ $project->forks ?? '—' }} forks · {{ $project->license_spdx }}</small>
                 </article>
             @endforeach
         </div>

@@ -44,6 +44,8 @@ class CatalogQuery
             'discoveries_7d' => $recentDiscoveries,
             'recently_active' => $recentlyActive,
             'recent_releases' => $recentReleases,
+            'stored_forks' => (clone $visible)->whereNotNull('forks')->sum('forks'),
+            'forks_unknown' => (clone $visible)->whereNull('forks')->count(),
             'recent_discovery_list' => (clone $visible)->orderByDesc('first_seen_at')->limit(8)->get(),
             'lookout' => $this->lookoutProjects(),
             'emerging' => $this->emerging(),
@@ -111,6 +113,7 @@ class CatalogQuery
             'license' => $query->orderBy('license_spdx', $dir)->orderBy('id'),
             'pushed' => $query->orderByRaw('pushed_at is null')->orderBy('pushed_at', $dir)->orderBy('id'),
             'stars', 'growth' => $query->orderByRaw('stars is null')->orderBy('stars', $dir)->orderBy('id'),
+            'forks' => $query->orderByRaw('forks is null')->orderBy('forks', $dir)->orderBy('id'),
             default => $query->orderBy('first_seen_at', $dir)->orderBy('id', $dir === 'desc' ? 'asc' : 'desc'),
         };
 
@@ -438,7 +441,7 @@ class CatalogQuery
         return [
             ...$issues,
             'opportunities' => $rows,
-            'sample_note' => 'Contribution opportunities are open issues whose GitHub labels include good first issue or help wanted. Labels come from GitHub, not from the difficulty hint.',
+            'sample_note' => 'Contribution opportunities are open issues whose GitHub labels match contribution variations, including good first issue, help wanted, beginner, easy, documentation, testing, and bug. Labels come from GitHub, not from the difficulty hint.',
         ];
     }
 

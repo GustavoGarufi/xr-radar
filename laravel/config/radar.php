@@ -36,6 +36,7 @@ return [
         'contributors' => ['job' => 'contributors', 'interval_minutes' => (int) env('RADAR_CONTRIBUTORS_INTERVAL_MINUTES', 120)],
         'accounts' => ['job' => 'accounts', 'interval_minutes' => (int) env('RADAR_ACCOUNTS_INTERVAL_MINUTES', 360)],
         'webxr' => ['job' => 'webxr', 'interval_minutes' => (int) env('RADAR_WEBXR_INTERVAL_MINUTES', 1440)],
+        'forks' => ['job' => 'forks', 'interval_minutes' => (int) env('RADAR_FORKS_INTERVAL_MINUTES', 180)],
     ],
     'issue_limit' => 150,
     'language_limit' => 150,
@@ -48,6 +49,9 @@ return [
     'community_limit' => 32,
     'compatibility_limit' => 18,
     'account_limit' => 20,
+    'fork_limit' => 12,
+    'fork_page_size' => 30,
+    'fork_max_pages' => 1,
     'initial_population_share' => 50,
     'feed_window_days' => 30,
     'issue_search_per_minute' => 29,
@@ -144,6 +148,43 @@ return [
             'reviews' => 0.10,
             'maintainer_contributor' => 0.12,
             'shared_topics' => 0.05,
+        ],
+    ],
+    'emerging_presets' => [
+        'rising_forks' => [
+            'label' => 'Rising forks',
+            'sort' => 'fork_growth',
+            'filters' => ['window' => 30, 'history' => 'known'],
+        ],
+        'emerging_communities' => [
+            'label' => 'Emerging communities',
+            'sort' => 'star_growth',
+            'filters' => ['window' => 30, 'recent_push' => 1, 'history' => 'known'],
+        ],
+        'hidden_gems' => [
+            'label' => 'Hidden gems',
+            'sort' => 'impact',
+            'filters' => ['window' => 30, 'max_stars' => 80, 'recent_push' => 1],
+        ],
+        'small_active_teams' => [
+            'label' => 'Small active teams',
+            'sort' => 'impact',
+            'filters' => ['window' => 30, 'max_contributors' => 8, 'recent_push' => 1],
+        ],
+        'beginner_friendly' => [
+            'label' => 'Beginner-friendly projects',
+            'sort' => 'opportunities',
+            'filters' => ['window' => 30, 'beginner' => 1, 'min_opportunities' => 1],
+        ],
+        'high_impact' => [
+            'label' => 'High-impact contribution opportunities',
+            'sort' => 'impact',
+            'filters' => ['window' => 30, 'min_opportunities' => 1],
+        ],
+        'emerging_spinoffs' => [
+            'label' => 'Emerging spin-offs',
+            'sort' => 'impact',
+            'filters' => ['window' => 90, 'spinoff' => 1],
         ],
     ],
     'default_categories' => [

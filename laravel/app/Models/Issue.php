@@ -13,6 +13,7 @@ class Issue extends Model
     {
         return [
             'labels' => 'array',
+            'assignees' => 'array',
             'opportunity' => 'boolean',
             'github_created_at' => 'datetime',
             'github_updated_at' => 'datetime',

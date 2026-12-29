@@ -969,5 +969,130 @@ if (compareDrawer && readCompare().length === 0) {
     compareDrawer.hidden = true;
 }
 
+const contributeKey = (kind) => `xr-radar-local-contribute-${kind}`;
+const readContributeMap = (kind) => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(contributeKey(kind)) || '{}');
+        return parsed && typeof parsed === 'object' && ! Array.isArray(parsed) ? parsed : {};
+    } catch (error) {
+        return {};
+    }
+};
+const writeContributeMap = (kind, value) => {
+    try {
+        localStorage.setItem(contributeKey(kind), JSON.stringify(value));
+    } catch (error) {
+        // Local persistence is best-effort.
+    }
+};
+const readContributePrefs = () => readContributeMap('prefs');
+const syncContributeUi = () => {
+    const bookmarks = readContributeMap('bookmarks');
+    const tracker = readContributeMap('tracker');
+    document.querySelectorAll('[data-opportunity-bookmark]').forEach((button) => {
+        const id = String(button.getAttribute('data-opportunity-bookmark') || '');
+        const active = Boolean(bookmarks[id]);
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.textContent = active ? 'Bookmarked' : 'Bookmark';
+    });
+    document.querySelectorAll('[data-opportunity-status]').forEach((select) => {
+        const id = String(select.getAttribute('data-opportunity-status') || '');
+        select.value = tracker[id] || '';
+    });
+    const form = document.querySelector('[data-contribute-prefs]');
+    if (form) {
+        const prefs = readContributePrefs();
+        ['languages', 'technologies', 'hardware', 'difficulty', 'types'].forEach((name) => {
+            if (form.elements[name] && prefs[name]) {
+                form.elements[name].value = prefs[name];
+            }
+        });
+    }
+};
+document.querySelector('[data-contribute-prefs]')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    writeContributeMap('prefs', {
+        languages: form.elements.languages.value,
+        technologies: form.elements.technologies.value,
+        hardware: form.elements.hardware.value,
+        difficulty: form.elements.difficulty.value,
+        types: form.elements.types.value,
+    });
+    const note = document.querySelector('[data-contribute-pref-note]');
+    if (note) {
+        note.textContent = 'Preferences saved in this browser. They do not change GitHub.';
+    }
+});
+document.querySelectorAll('[data-opportunity-bookmark]').forEach((button) => {
+    button.addEventListener('click', () => {
+        const id = String(button.getAttribute('data-opportunity-bookmark') || '');
+        const bookmarks = readContributeMap('bookmarks');
+        if (bookmarks[id]) {
+            delete bookmarks[id];
+        } else {
+            bookmarks[id] = true;
+        }
+        writeContributeMap('bookmarks', bookmarks);
+        syncContributeUi();
+    });
+});
+document.querySelectorAll('[data-opportunity-status]').forEach((select) => {
+    select.addEventListener('change', () => {
+        const id = String(select.getAttribute('data-opportunity-status') || '');
+        const tracker = readContributeMap('tracker');
+        if (select.value) {
+            tracker[id] = select.value;
+        } else {
+            delete tracker[id];
+        }
+        writeContributeMap('tracker', tracker);
+    });
+});
+if (new URLSearchParams(window.location.search).get('recommended') === '1') {
+    const prefs = readContributePrefs();
+    const languages = (prefs.languages || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
+    const technologies = (prefs.technologies || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
+    const types = (prefs.types || '').split(',').map((item) => item.trim().toLowerCase()).filter(Boolean);
+    document.querySelectorAll('[data-opportunity-id]').forEach((row) => {
+        const rowLanguages = (row.getAttribute('data-languages') || '').toLowerCase();
+        const rowTopics = (row.getAttribute('data-topics') || '').toLowerCase();
+        const rowTypes = (row.getAttribute('data-types') || '').toLowerCase();
+        const languageOk = ! languages.length || languages.some((item) => rowLanguages.includes(item));
+        const techOk = ! technologies.length || technologies.some((item) => rowTopics.includes(item));
+        const typeOk = ! types.length || types.some((item) => rowTypes.includes(item));
+        const difficultyOk = ! prefs.difficulty || row.getAttribute('data-difficulty') === prefs.difficulty;
+        row.hidden = ! (languageOk && techOk && typeOk && difficultyOk);
+    });
+}
+if (document.querySelector('[data-contribute-library]')) {
+    const bookmarks = Object.keys(readContributeMap('bookmarks'));
+    const tracker = readContributeMap('tracker');
+    const root = document.querySelector('[data-contribute-bookmarks]');
+    const ids = [...new Set([...bookmarks, ...Object.keys(tracker)])];
+    if (! ids.length) {
+        if (root) {
+            root.innerHTML = '<p class="empty">No contribution bookmarks or tracker rows in this browser yet.</p>';
+        }
+    } else {
+        postLocalJson('/contribute/resolve', { ids: ids.map(Number) }).then((payload) => {
+            const rows = payload.data || [];
+            if (! root) {
+                return;
+            }
+            if (! rows.length) {
+                root.innerHTML = '<p class="empty">Stored bookmarks no longer match a public opportunity.</p>';
+                return;
+            }
+            root.innerHTML = `<ul class="release-list">${rows.map((row) => `<li><a href="${row.html_url}" rel="noreferrer">#${row.number} ${row.title}</a> · ${row.project_name} · ${tracker[row.id] || 'Bookmarked'}</li>`).join('')}</ul>`;
+        }).catch(() => {
+            if (root) {
+                root.innerHTML = '<p class="empty">Contribution bookmarks could not be loaded from stored catalog rows.</p>';
+            }
+        });
+    }
+}
+syncContributeUi();
+
 mountAccountDirectory();
 mountRelationshipGraphs();

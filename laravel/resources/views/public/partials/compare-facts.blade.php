@@ -23,6 +23,24 @@
                 @endforeach
             </tr>
             <tr>
+                <td>Fork-to-star</td>
+                @foreach($projects as $project)
+                    <td class="tabular">{{ $project['fork_to_star'] ?? '—' }}</td>
+                @endforeach
+            </tr>
+            <tr>
+                <td>7-day fork change</td>
+                @foreach($projects as $project)
+                    <td class="tabular">{{ (($project['fork_growth_7d']['status'] ?? '') === 'known') ? $project['fork_growth_7d']['absolute'] : 'Unknown' }}</td>
+                @endforeach
+            </tr>
+            <tr>
+                <td>30-day fork change</td>
+                @foreach($projects as $project)
+                    <td class="tabular">{{ (($project['fork_growth_30d']['status'] ?? '') === 'known') ? $project['fork_growth_30d']['absolute'] : 'Unknown' }}</td>
+                @endforeach
+            </tr>
+            <tr>
                 <td>License</td>
                 @foreach($projects as $project)
                     <td>{{ $project['license_spdx'] ?: '—' }}</td>

@@ -36,6 +36,8 @@ from app.schemas import (
     IssueListResponse,
     IssuesRequest,
     IssuesResponse,
+    ForksRequest,
+    ForksResponse,
     PullsRequest,
     PullsResponse,
     LanguagesRequest,
@@ -385,6 +387,79 @@ class CollectorService:
             next_page=(request.page + pages_fetched) if capped else None,
             since=request.since,
             newest_updated_at=newest,
+            quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
+        )
+
+    def forks(self, request: ForksRequest) -> ForksResponse:
+        record, repo_result = self._public_repository(request.external_id, str(request.run_id), str(request.unit_id))
+        list_key = request.external_id if self.settings.collector_mode != "live" else record["full_name"]
+        items: list[dict[str, Any]] = []
+        rejected = 0
+        remaining = repo_result.remaining
+        reset_at = repo_result.reset_at
+        page = request.page
+        pages_fetched = 0
+        has_more = False
+        seen: set[str] = set()
+        while pages_fetched < request.max_pages:
+            result = self.transport.list_forks(list_key, page, request.per_page)
+            remaining = result.remaining if result.remaining is not None else remaining
+            reset_at = result.reset_at or reset_at
+            raw_items = result.payload if isinstance(result.payload, list) else []
+            pages_fetched += 1
+            for row in raw_items:
+                try:
+                    normalized = normalize_repository(row)
+                except (ValueError, TypeError, KeyError):
+                    rejected += 1
+                    continue
+                if normalized["visibility"] != "public":
+                    rejected += 1
+                    continue
+                if normalized["external_id"] in seen:
+                    continue
+                seen.add(normalized["external_id"])
+                items.append({
+                    "external_id": normalized["external_id"],
+                    "full_name": normalized["full_name"],
+                    "owner": normalized["owner"],
+                    "owner_external_id": normalized["owner_external_id"],
+                    "html_url": normalized["html_url"],
+                    "description": normalized["description"],
+                    "stars": normalized["stars"],
+                    "forks": normalized["forks"],
+                    "created_at": normalized["created_at"],
+                    "pushed_at": normalized["pushed_at"],
+                    "updated_at": normalized["updated_at"],
+                    "archived": normalized["archived"],
+                    "fork": normalized["fork"],
+                    "visibility": normalized["visibility"],
+                    "default_branch": normalized["default_branch"],
+                    "parent_external_id": normalized.get("parent_external_id") or record["external_id"],
+                    "parent_full_name": normalized.get("parent_full_name") or record["full_name"],
+                    "source_external_id": normalized.get("source_external_id"),
+                    "source_full_name": normalized.get("source_full_name"),
+                })
+            has_more = bool(result.link_next)
+            if not has_more:
+                break
+            page += 1
+        capped = has_more
+        return ForksResponse(
+            run_id=request.run_id,
+            unit_id=request.unit_id,
+            acquired_at=utcnow(),
+            external_id=record["external_id"],
+            full_name=record["full_name"],
+            items=items,
+            rejected_count=rejected,
+            page=request.page,
+            per_page=request.per_page,
+            pages_fetched=pages_fetched,
+            has_more=has_more,
+            capped=capped,
+            incomplete=capped or rejected > 0,
+            next_page=(request.page + pages_fetched) if capped else None,
             quota=Quota(resource="core", remaining=remaining, reset_at=reset_at),
         )
 

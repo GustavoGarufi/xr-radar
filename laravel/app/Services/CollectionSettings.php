@@ -19,6 +19,7 @@ class CollectionSettings
         'contributors',
         'accounts',
         'webxr',
+        'forks',
     ];
 
     /**
@@ -103,6 +104,11 @@ class CollectionSettings
         return $this->limit('account_limit', (int) config('radar.account_limit', 20), 1, 40);
     }
 
+    public function forkLimit(): int
+    {
+        return $this->limit('fork_limit', (int) config('radar.fork_limit', 12), 1, 24);
+    }
+
     /**
      * @return array<string, int>
      */
@@ -136,6 +142,7 @@ class CollectionSettings
             'community_limit' => (int) ($payload['community_limit'] ?? $this->communityLimit()),
             'compatibility_limit' => (int) ($payload['compatibility_limit'] ?? $this->compatibilityLimit()),
             'account_limit' => (int) ($payload['account_limit'] ?? $this->accountLimit()),
+            'fork_limit' => (int) ($payload['fork_limit'] ?? $this->forkLimit()),
             'emerging_window_days' => (int) ($payload['emerging_window_days'] ?? $defaults['emerging_window_days']),
             'active_window_days' => (int) ($payload['active_window_days'] ?? $defaults['active_window_days']),
             'inactive_window_days' => (int) ($payload['inactive_window_days'] ?? $defaults['inactive_window_days']),

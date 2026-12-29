@@ -23,6 +23,7 @@ class DomainSchedule
         'contributors' => 'contributors',
         'accounts' => 'accounts',
         'webxr' => 'webxr',
+        'forks' => 'forks',
     ];
 
     public function __construct(private CollectionSettings $settings) {}

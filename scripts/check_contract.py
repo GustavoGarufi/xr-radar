@@ -16,7 +16,7 @@ from app.main import app  # noqa: E402
 CHECKED_IN = json.loads((ROOT / "contracts" / "collector.openapi.json").read_text())
 GENERATED = app.openapi()
 
-REQUIRED_PATHS = ["/health", "/v1/search", "/v1/repository", "/v1/languages", "/v1/releases", "/v1/issues", "/v1/issue-list", "/v1/pulls", "/v1/community-profile", "/v1/compatibility", "/v1/contributors", "/v1/account", "/v1/account-repositories", "/v1/webxr"]
+REQUIRED_PATHS = ["/health", "/v1/search", "/v1/repository", "/v1/languages", "/v1/releases", "/v1/issues", "/v1/issue-list", "/v1/forks", "/v1/pulls", "/v1/community-profile", "/v1/compatibility", "/v1/contributors", "/v1/account", "/v1/account-repositories", "/v1/webxr"]
 COLLECTION_PATHS = [path for path in REQUIRED_PATHS if path != "/health"]
 IGNORED_GENERATED_SCHEMAS = {"HTTPValidationError", "ValidationError"}
 SCHEMA_KEYS = (
@@ -36,6 +36,9 @@ SCHEMA_KEYS = (
     "IssueListRequest",
     "IssueListResponse",
     "IssueRecord",
+    "ForksRequest",
+    "ForksResponse",
+    "ForkRecord",
     "PullsRequest",
     "PullsResponse",
     "PullRecord",

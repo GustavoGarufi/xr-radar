@@ -31,6 +31,10 @@
             <span>Recent releases</span>
             <strong>{{ number_format($recent_releases) }}</strong>
         </a>
+        <a class="metric" href="{{ route('directory', ['sort' => 'forks', 'dir' => 'desc']) }}">
+            <span>Stored forks</span>
+            <strong>{{ $forks_unknown === $visible_projects ? 'Unknown' : number_format($stored_forks) }}</strong>
+        </a>
     </section>
 
     <section class="panel">
@@ -59,6 +63,30 @@
             </div>
         @empty
             <p class="empty">No visible projects were created on GitHub in the last 90 days.</p>
+        @endforelse
+    </section>
+
+    <section class="panel">
+        <div class="panel-head">
+            <div class="surface-head">
+                <h2>Find something to work on</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About contribution picks',
+                    'text' => 'These are stored open issues whose GitHub labels match contribution variations such as good first issue, help wanted, beginner, easy, documentation, testing, or bug. The score is an estimate from stored evidence. Unassigned does not mean available. Missing assignment history stays unknown. Contribute filters read stored rows and do not call GitHub.',
+                ])
+            </div>
+            <a href="{{ route('contribute') }}">Open Contribute</a>
+        </div>
+        @forelse($contribution_picks as $issue)
+            <div class="lookout-row">
+                <span class="lookout-project">
+                    <a href="{{ $issue['html_url'] }}" rel="noreferrer"><strong>#{{ $issue['number'] }} {{ $issue['title'] }}</strong></a>
+                    <small class="lookout-desc">{{ $issue['project_name'] }} · {{ implode(', ', $issue['labels']) }} · {{ $issue['assignment']['label'] }}</small>
+                </span>
+                <span class="lookout-stars tabular">Score {{ $issue['score'] }}</span>
+            </div>
+        @empty
+            <p class="empty">No stored open contribution labels are available yet.</p>
         @endforelse
     </section>
 

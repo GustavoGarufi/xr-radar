@@ -266,6 +266,7 @@ class AdminService
             'community_limit' => (int) ($payload['community_limit'] ?? config('radar.community_limit', 15)),
             'compatibility_limit' => (int) ($payload['compatibility_limit'] ?? config('radar.compatibility_limit', 8)),
             'account_limit' => (int) ($payload['account_limit'] ?? config('radar.account_limit', 20)),
+            'fork_limit' => (int) ($payload['fork_limit'] ?? config('radar.fork_limit', 12)),
             'core_budget' => (int) ($payload['core_budget'] ?? config('radar.core_budget', 400)),
             'search_budget' => (int) ($payload['search_budget'] ?? config('radar.search_budget', 400)),
             'enabled' => (bool) ($payload['enabled'] ?? true),
@@ -339,6 +340,9 @@ class AdminService
         }
         if ($normalized['account_limit'] < 1 || $normalized['account_limit'] > 40) {
             throw ValidationException::withMessages(['account_limit' => 'Account profile limit must be between 1 and 40.']);
+        }
+        if ($normalized['fork_limit'] < 1 || $normalized['fork_limit'] > 24) {
+            throw ValidationException::withMessages(['fork_limit' => 'Fork list limit must be between 1 and 24.']);
         }
         if ($normalized['core_budget'] < 1 || $normalized['core_budget'] > 5000) {
             throw ValidationException::withMessages(['core_budget' => 'Core budget must be between 1 and 5000.']);

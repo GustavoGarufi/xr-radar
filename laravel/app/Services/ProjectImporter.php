@@ -191,6 +191,10 @@ class ProjectImporter
             'fork' => (bool) ($item['fork'] ?? false),
             'visibility' => $item['visibility'] ?? 'public',
             'default_branch' => $item['default_branch'] ?? null,
+            'parent_external_id' => $item['parent_external_id'] ?? $project->parent_external_id,
+            'parent_full_name' => $item['parent_full_name'] ?? $project->parent_full_name,
+            'source_external_id' => $item['source_external_id'] ?? $project->source_external_id,
+            'source_full_name' => $item['source_full_name'] ?? $project->source_full_name,
             'last_observed_at' => $acquired,
             'source_observed_at' => $acquired,
         ]);

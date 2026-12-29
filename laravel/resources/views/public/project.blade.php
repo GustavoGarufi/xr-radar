@@ -48,6 +48,22 @@
         <div class="metric"><span>Difficulty</span><strong>{{ $difficulty['label'] }}</strong></div>
     </section>
     <p class="hint">Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. GitHub’s repository metadata count includes pull requests and is not this figure. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }}</p>
+    <div class="surface-head">
+        <h2>Fork metrics</h2>
+        @include('public.partials.info-tip', [
+            'label' => 'About fork metrics',
+            'text' => 'Current forks come from stored repository metadata. Net 24-hour, 7-day, and 30-day growth uses daily observations. Missing history stays unknown. Individually observed new forks come from the bounded fork list and are a different figure. Fork counts are not a quality score.',
+        ])
+    </div>
+    <section class="metrics">
+        <div class="metric"><span>Forks</span><strong>{{ $contribution['forks']['forks'] ?? '—' }}</strong></div>
+        <div class="metric"><span>24-hour fork change</span><strong>{{ ($contribution['forks']['growth_1d']['status'] ?? '') === 'known' ? $contribution['forks']['growth_1d']['absolute'] : 'Unknown' }}</strong></div>
+        <div class="metric"><span>7-day fork change</span><strong>{{ ($contribution['forks']['growth_7d']['status'] ?? '') === 'known' ? $contribution['forks']['growth_7d']['absolute'] : 'Unknown' }}</strong></div>
+        <div class="metric"><span>30-day fork change</span><strong>{{ ($contribution['forks']['growth_30d']['status'] ?? '') === 'known' ? $contribution['forks']['growth_30d']['absolute'] : 'Unknown' }}</strong></div>
+        <div class="metric"><span>Fork-to-star</span><strong>{{ $contribution['forks']['fork_to_star'] ?? '—' }}</strong></div>
+        <div class="metric"><span>Observed new forks, 30 days</span><strong>{{ $contribution['forks']['observed_new_forks']['count'] ?? 'Unknown' }}</strong></div>
+    </section>
+    <p class="hint">{{ $contribution['forks']['history_note'] }}</p>
 
     @if(($tab ?? 'overview') === 'overview')
     <section class="panel">
@@ -77,6 +93,112 @@
             <div><dt>Languages</dt><dd>@include('public.partials.language-badges', ['project' => $project, 'showAll' => true])</dd></div>
         </dl>
         <p class="hint">Recently active means a push within 30 days. These are maintenance signals, not a quality score.</p>
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Contribution opportunities</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About project contribution opportunities',
+                    'text' => 'Beginner-friendly and help-wanted lists use stored GitHub label variations. Guidelines appear when a community snapshot reported a contributing file. Responsiveness uses stored issue close times. Missing history stays unknown.',
+                ])
+            </div>
+            <p class="hint">{{ $contribution['coverage_note'] }} {{ $contribution['responsiveness']['note'] }} Maintainer responsiveness: {{ $contribution['responsiveness']['label'] }}.</p>
+            @if($contribution['guidelines']['available'])
+                <p>Contribution guidelines: <a href="{{ $contribution['guidelines']['url'] }}" rel="noreferrer">CONTRIBUTING.md on GitHub</a></p>
+            @else
+                <p class="hint">{{ $contribution['guidelines']['note'] }}</p>
+            @endif
+            <h3>Beginner-friendly issues</h3>
+            <ul class="release-list">
+                @forelse($contribution['beginner'] as $issue)
+                    <li><a href="{{ $issue['html_url'] }}" rel="noreferrer">#{{ $issue['number'] }} {{ $issue['title'] }}</a></li>
+                @empty
+                    <li class="empty">No stored open beginner-label variations.</li>
+                @endforelse
+            </ul>
+            <h3>Help wanted issues</h3>
+            <ul class="release-list">
+                @forelse($contribution['help_wanted'] as $issue)
+                    <li><a href="{{ $issue['html_url'] }}" rel="noreferrer">#{{ $issue['number'] }} {{ $issue['title'] }}</a></li>
+                @empty
+                    <li class="empty">No stored open help-wanted label variations.</li>
+                @endforelse
+            </ul>
+        </section>
+        <section class="panel">
+            <div class="surface-head">
+                <h2>Fork relationships</h2>
+                @include('public.partials.info-tip', [
+                    'label' => 'About fork relationships',
+                    'text' => 'Lineage edges connect this repository to stored public forks. Developer participation stays on the account graph. A fork is not treated as actively developed merely because it was synchronized with upstream. Traversal stays on the bounded stored list.',
+                ])
+            </div>
+            <p class="hint">{{ $contribution['fork_rows']['note'] }}</p>
+            @if($project->parent_full_name || $project->source_full_name)
+                <p>Upstream:
+                    @if($project->parent_full_name)
+                        parent <a href="https://github.com/{{ $project->parent_full_name }}" rel="noreferrer">{{ $project->parent_full_name }}</a>
+                    @endif
+                    @if($project->source_full_name)
+                        · root <a href="https://github.com/{{ $project->source_full_name }}" rel="noreferrer">{{ $project->source_full_name }}</a>
+                    @endif
+                </p>
+            @else
+                <p class="hint">Parent and root upstream stay unknown until repository metadata stores them.</p>
+            @endif
+            <p class="hint">{{ $forkGraph['note'] }} Showing {{ $forkGraph['shown'] }} of {{ $forkGraph['stored'] }} stored forks.</p>
+            @if(($forkGraph['nodes'] ?? []) !== [])
+                <svg class="fork-lineage" viewBox="0 0 720 220" role="img" aria-label="Fork lineage graph">
+                    @php
+                        $centerX = 360;
+                        $centerY = 110;
+                    @endphp
+                    @foreach($forkGraph['edges'] as $index => $edge)
+                        @php
+                            $sourceIndex = collect($forkGraph['nodes'])->search(fn ($node) => $node['id'] === $edge['source']);
+                            $targetIndex = collect($forkGraph['nodes'])->search(fn ($node) => $node['id'] === $edge['target']);
+                            $sx = 80 + (($sourceIndex % 6) * 110);
+                            $sy = 40 + (int) floor($sourceIndex / 6) * 70;
+                            $tx = 80 + (($targetIndex % 6) * 110);
+                            $ty = 40 + (int) floor($targetIndex / 6) * 70;
+                            if (($forkGraph['nodes'][$sourceIndex]['role'] ?? '') === 'center') { $sx = $centerX; $sy = $centerY; }
+                            if (($forkGraph['nodes'][$targetIndex]['role'] ?? '') === 'center') { $tx = $centerX; $ty = $centerY; }
+                        @endphp
+                        <line class="fork-edge-{{ $edge['kind'] }}" x1="{{ $sx }}" y1="{{ $sy }}" x2="{{ $tx }}" y2="{{ $ty }}" stroke="{{ $edge['kind'] === 'lineage' ? '#0f5f5c' : '#8a4b12' }}" stroke-width="2" @if($edge['kind'] === 'lineage') stroke-dasharray="6 4" @endif></line>
+                    @endforeach
+                    @foreach($forkGraph['nodes'] as $index => $node)
+                        @php
+                            $x = ($node['role'] ?? '') === 'center' ? $centerX : 80 + (($index % 6) * 110);
+                            $y = ($node['role'] ?? '') === 'center' ? $centerY : 40 + (int) floor($index / 6) * 70;
+                        @endphp
+                        <circle cx="{{ $x }}" cy="{{ $y }}" r="{{ ($node['kind'] ?? '') === 'developer' ? 7 : 10 }}" fill="{{ ($node['kind'] ?? '') === 'developer' ? '#8a4b12' : '#0f5f5c' }}"></circle>
+                        <text x="{{ $x + 12 }}" y="{{ $y + 4 }}" font-size="11">{{ \Illuminate\Support\Str::limit($node['label'], 18) }}</text>
+                    @endforeach
+                </svg>
+                <p class="hint">Dashed teal edges are repository lineage. Solid brown edges are developer participation. Circles distinguish repositories from fork owners.</p>
+            @endif
+            @if(($forkGraph['stored'] ?? 0) > ($forkGraph['shown'] ?? 0) && empty($forkGraph['expanded']))
+                <p><a href="{{ route('project', ['id' => $project->id, 'forks' => 'expanded']) }}">Show more stored forks</a></p>
+            @elseif(! empty($forkGraph['expanded']))
+                <p><a href="{{ route('project', $project->id) }}">Show fewer stored forks</a></p>
+            @endif
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Fork</th><th>Owner</th><th>Stars</th><th>Labels</th></tr></thead>
+                    <tbody>
+                    @forelse($contribution['fork_rows']['rows'] as $fork)
+                        <tr>
+                            <td><a href="{{ $fork['html_url'] }}" rel="noreferrer">{{ $fork['full_name'] }}</a></td>
+                            <td>{{ $fork['owner'] }}</td>
+                            <td class="tabular">{{ $fork['stars'] ?? '—' }}</td>
+                            <td>{{ implode(', ', $fork['labels']) ?: 'No activity labels' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4">{{ $contribution['fork_rows']['status'] === 'unknown' ? 'Fork lineage has not been collected yet.' : 'No public forks were stored for this project.' }}</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
         @if($change)
             <p class="{{ $change['star_gain'] < 0 ? 'stale' : '' }}">
                 Seven-day change {{ $change['from'] }} → {{ $change['to'] }}:
@@ -421,7 +543,7 @@
                 <h2>Contribution opportunities</h2>
                 @include('public.partials.info-tip', [
                     'label' => 'About contribution opportunities',
-                    'text' => 'Open issues with published GitHub labels such as good first issue or help wanted. Labels come from GitHub. The difficulty hint is not used. /api/v1/projects/{id}/opportunities returns the same list.',
+                    'text' => 'Open issues whose stored GitHub labels match contribution variations, including good first issue, help wanted, beginner, easy, documentation, testing, and bug. Labels come from GitHub. The difficulty hint is not used. /api/v1/projects/{id}/opportunities uses the stored opportunity flag.',
                 ])
             </div>
             <ul class="release-list">

@@ -61,6 +61,9 @@ class Project extends Model
             'last_compatibility_check_at' => 'datetime',
             'last_compatibility_success_at' => 'datetime',
             'contributor_list_incomplete' => 'boolean',
+            'fork_list_incomplete' => 'boolean',
+            'last_fork_list_check_at' => 'datetime',
+            'last_fork_list_success_at' => 'datetime',
             'hidden_at' => 'datetime',
             'source_observed_at' => 'datetime',
         ];
@@ -74,6 +77,11 @@ class Project extends Model
     public function creatorAccount(): BelongsTo
     {
         return $this->belongsTo(GithubAccount::class, 'creator_account_id');
+    }
+
+    public function repositoryForks(): HasMany
+    {
+        return $this->hasMany(RepositoryFork::class);
     }
 
     public function contributorSnapshots(): HasMany

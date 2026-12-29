@@ -49,6 +49,8 @@ class CatalogAndCollectionTest extends TestCase
         $this->assertNotSame('', $nav);
         $this->assertTrue(strpos($nav, 'Overview') < strpos($nav, 'Directory'));
         $this->assertTrue(strpos($nav, 'Projects') < strpos($nav, 'Accounts'));
+        $this->assertTrue(strpos($nav, 'Accounts') < strpos($nav, 'Contribute'));
+        $this->assertTrue(strpos($nav, 'Contribute') < strpos($nav, 'Emerging'));
         $this->assertTrue(strpos($nav, 'Emerging') < strpos($nav, 'Analytics'));
         $this->assertTrue(strpos($nav, 'Analytics') < strpos($nav, 'Library'));
         $this->assertStringNotContainsString('>Compare</a>', $overview);

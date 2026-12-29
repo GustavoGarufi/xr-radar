@@ -22,6 +22,8 @@ from app.schemas import (
     CompatibilityResponse,
     ContributorsRequest,
     ContributorsResponse,
+    ForksRequest,
+    ForksResponse,
     IssueListRequest,
     IssueListResponse,
     IssuesRequest,
@@ -144,6 +146,16 @@ def issues(payload: IssuesRequest, collector: CollectorService = Depends(service
 def issue_list(payload: IssueListRequest, collector: CollectorService = Depends(service)) -> IssueListResponse:
     try:
         return collector.issue_list(payload)
+    except CollectorError as exc:
+        exc.run_id = str(payload.run_id)
+        exc.unit_id = str(payload.unit_id)
+        raise
+
+
+@app.post("/v1/forks", response_model=ForksResponse, dependencies=[Depends(require_token)])
+def forks(payload: ForksRequest, collector: CollectorService = Depends(service)) -> ForksResponse:
+    try:
+        return collector.forks(payload)
     except CollectorError as exc:
         exc.run_id = str(payload.run_id)
         exc.unit_id = str(payload.unit_id)

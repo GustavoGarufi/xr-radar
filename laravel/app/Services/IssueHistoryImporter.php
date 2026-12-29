@@ -68,6 +68,9 @@ class IssueHistoryImporter
                     'html_url' => (string) $item['html_url'],
                     'labels' => $labels,
                     'opportunity' => $this->isOpportunity($labels),
+                    'assignees' => array_key_exists('assignees', $item) ? $item['assignees'] : null,
+                    'assignee_count' => array_key_exists('assignee_count', $item) ? $item['assignee_count'] : null,
+                    'comment_count' => array_key_exists('comment_count', $item) ? $item['comment_count'] : null,
                     'reporter_account_id' => $reporter,
                     'closer_account_id' => $closer,
                     'github_created_at' => $item['github_created_at'],
@@ -292,15 +295,7 @@ class IssueHistoryImporter
      */
     public function isOpportunity(array $labels): bool
     {
-        foreach ($labels as $label) {
-            $normalized = strtolower(str_replace(['-', '_'], ' ', $label));
-            $normalized = trim(preg_replace('/\s+/', ' ', $normalized) ?? $normalized);
-            if (in_array($normalized, self::OPPORTUNITY_LABELS, true)) {
-                return true;
-            }
-        }
-
-        return false;
+        return ContributionLabels::isOpportunity($labels);
     }
 
     /**

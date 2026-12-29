@@ -29,7 +29,7 @@
         $viewer = auth()->user();
         $showAdminNav = $viewer instanceof \App\Models\User
             && $viewer->canAccessPanel(\Filament\Facades\Filament::getPanel('admin'));
-        $directoryOpen = request()->routeIs('directory') || request()->routeIs('project') || request()->routeIs('accounts') || request()->routeIs('account');
+        $directoryOpen = request()->routeIs('directory') || request()->routeIs('project') || request()->routeIs('accounts') || request()->routeIs('account') || request()->routeIs('contribute');
     @endphp
     <header class="site-header">
         <div class="wrap header-row">
@@ -66,6 +66,10 @@
                             <a href="{{ route('accounts') }}" @if(request()->routeIs('accounts') || request()->routeIs('account')) aria-current="page" @endif>
                                 @include('public.partials.lucide-icon', ['name' => 'users-round'])
                                 Accounts
+                            </a>
+                            <a href="{{ route('contribute') }}" @if(request()->routeIs('contribute')) aria-current="page" @endif>
+                                @include('public.partials.lucide-icon', ['name' => 'hand-helping'])
+                                Contribute
                             </a>
                         </div>
                     </div>

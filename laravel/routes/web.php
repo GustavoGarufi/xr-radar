@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [PublicController::class, 'overview'])->name('overview');
 Route::get('/get-started', [PublicController::class, 'getStarted'])->name('get-started');
 Route::get('/projects', [PublicController::class, 'directory'])->name('directory');
+Route::get('/contribute', [PublicController::class, 'contribute'])->name('contribute');
+Route::post('/contribute/resolve', [PublicController::class, 'contributeResolve'])->name('contribute.resolve');
 Route::get('/accounts', [PublicController::class, 'accounts'])->name('accounts');
 Route::get('/emerging', [PublicController::class, 'emerging'])->name('emerging');
 Route::get('/aggregations', [PublicController::class, 'aggregations'])->name('aggregations');

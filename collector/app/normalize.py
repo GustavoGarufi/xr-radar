@@ -145,7 +145,26 @@ def normalize_repository(payload: dict[str, Any]) -> dict[str, Any]:
         "fork": bool(payload.get("fork")),
         "visibility": visibility_of(payload),
         "default_branch": clean_text(payload.get("default_branch"), 100),
+        "parent_external_id": repository_ref_id(payload.get("parent")),
+        "parent_full_name": repository_ref_name(payload.get("parent")),
+        "source_external_id": repository_ref_id(payload.get("source")),
+        "source_full_name": repository_ref_name(payload.get("source")),
     }
+
+
+def repository_ref_id(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    repo_id = payload.get("id")
+    if isinstance(repo_id, bool) or not isinstance(repo_id, int) or repo_id <= 0:
+        return None
+    return str(repo_id)
+
+
+def repository_ref_name(payload: Any) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    return clean_text(payload.get("full_name"), 200)
 
 
 def normalize_contributor(payload: dict[str, Any]) -> dict[str, Any] | None:
@@ -240,6 +259,10 @@ def normalize_issue(payload: dict[str, Any]) -> dict[str, Any] | None:
     title = clean_text(payload.get("title"), 300)
     if not title:
         raise ValueError("issue title missing")
+    assignees, assignee_count = normalize_assignees(payload)
+    comments = payload.get("comments") if "comments" in payload else None
+    if comments is not None and (isinstance(comments, bool) or not isinstance(comments, int) or comments < 0):
+        comments = None
     return {
         "external_id": str(issue_id),
         "number": number,
@@ -249,10 +272,33 @@ def normalize_issue(payload: dict[str, Any]) -> dict[str, Any] | None:
         "labels": normalize_labels(payload.get("labels")),
         "reporter": normalize_account_ref(payload.get("user")),
         "closer": normalize_account_ref(payload.get("closed_by")),
+        "assignees": assignees,
+        "assignee_count": assignee_count,
+        "comment_count": comments,
         "github_created_at": created_at,
         "github_updated_at": updated_at,
         "closed_at": parse_utc(payload.get("closed_at")),
     }
+
+
+def normalize_assignees(payload: dict[str, Any]) -> tuple[list[dict[str, Any]] | None, int | None]:
+    if "assignees" not in payload and "assignee" not in payload:
+        return None, None
+    rows = payload.get("assignees")
+    if rows is None and payload.get("assignee"):
+        rows = [payload.get("assignee")]
+    if rows is None:
+        rows = []
+    if not isinstance(rows, list):
+        return None, None
+    assignees: list[dict[str, Any]] = []
+    for row in rows:
+        ref = normalize_account_ref(row)
+        if ref and ref not in assignees:
+            assignees.append(ref)
+        if len(assignees) == 10:
+            break
+    return assignees, len(assignees)
 
 
 def normalize_pull(payload: dict[str, Any]) -> dict[str, Any]:

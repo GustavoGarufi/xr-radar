@@ -147,6 +147,27 @@ class ResponseValidator
         return $body;
     }
 
+    public function forks(array $body, array $expected): array
+    {
+        $this->echoIds($body, $expected);
+        if (($body['external_id'] ?? null) !== $expected['external_id']) {
+            throw new CollectorException('identity_mismatch', 'Fork list identity did not match.', false);
+        }
+        if (! is_array($body['items'] ?? null)) {
+            throw new CollectorException('invalid_contract', 'Fork list items are invalid.', false);
+        }
+        foreach ($body['items'] as $item) {
+            if (! is_array($item) || ! preg_match('/^[0-9]+$/', (string) ($item['external_id'] ?? ''))) {
+                throw new CollectorException('invalid_contract', 'Fork ID must be a decimal string.', false);
+            }
+            if (! is_string($item['html_url'] ?? null) || ! str_starts_with($item['html_url'], 'https://github.com/')) {
+                throw new CollectorException('invalid_contract', 'Fork URL is invalid.', false);
+            }
+        }
+
+        return $body;
+    }
+
     public function pulls(array $body, array $expected): array
     {
         $this->echoIds($body, $expected);

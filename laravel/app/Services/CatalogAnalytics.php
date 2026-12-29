@@ -5,8 +5,11 @@ namespace App\Services;
 use App\Models\CatalogCategoryObservation;
 use App\Models\CatalogLanguageObservation;
 use App\Models\Category;
+use App\Models\CommunitySnapshot;
 use App\Models\GithubAccount;
+use App\Models\Issue;
 use App\Models\Project;
+use App\Models\PullRequest;
 use App\Models\RepositoryContributor;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Pagination\LengthAwarePaginator as Paginator;
@@ -22,6 +25,149 @@ class CatalogAnalytics
     /**
      * @return array<string, mixed>
      */
+    /**
+     * @return array<string, mixed>
+     */
+    public function forkRankings(): array
+    {
+        $metrics = app(ForkMetrics::class);
+        $projects = $this->catalog->visible()->with('observations')->get();
+        $rows = $projects->map(function (Project $project) use ($metrics) {
+            $forks = $metrics->forProject($project);
+            $active = null;
+            if ($project->last_fork_list_success_at) {
+                $active = $project->repositoryForks()->get()
+                    ->filter(fn ($fork) => $metrics->classifyFork($fork, $project)['potentially_active'])
+                    ->count();
+            }
+
+            return [
+                'project' => $project,
+                'forks' => $project->forks,
+                'ratio' => $forks['fork_to_star'],
+                'growth_7d' => $forks['growth_7d'],
+                'growth_30d' => $forks['growth_30d'],
+                'active_derivatives' => $active,
+                'contributors' => $project->contributorsNeverCollected() ? null : $project->contributorSnapshots()->whereNotNull('account_id')->distinct('account_id')->count('account_id'),
+            ];
+        });
+
+        return [
+            'most_forked' => $rows->filter(fn ($row) => $row['forks'] !== null)->sortByDesc('forks')->take(8)->values(),
+            'fastest_7d' => $rows->filter(fn ($row) => ($row['growth_7d']['status'] ?? '') === 'known')->sortByDesc(fn ($row) => $row['growth_7d']['absolute'])->take(8)->values(),
+            'fastest_30d' => $rows->filter(fn ($row) => ($row['growth_30d']['status'] ?? '') === 'known')->sortByDesc(fn ($row) => $row['growth_30d']['absolute'])->take(8)->values(),
+            'ratio' => $rows->filter(fn ($row) => $row['ratio'] !== null)->sortByDesc('ratio')->take(8)->values(),
+            'active_derivatives' => $rows->filter(fn ($row) => $row['active_derivatives'] !== null)->sortByDesc('active_derivatives')->take(8)->values(),
+            'unique_contributors' => $this->contributorRankings($projects),
+            'external_pulls' => $this->externalPullRankings($projects),
+            'contributor_friendliness' => $this->friendlinessRankings($projects),
+            'note' => 'Fork rankings describe stored counts and bounded fork lists. They are not a quality score or proof of community participation. Missing history stays unknown. Contributor, external pull request, and friendliness lists use stored coverage and stay unknown when that coverage is missing.',
+        ];
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function contributorRankings($projects)
+    {
+        $collected = $projects->reject(fn (Project $project) => $project->contributorsNeverCollected());
+        if ($collected->isEmpty()) {
+            return collect();
+        }
+        $latest = RepositoryContributor::query()
+            ->selectRaw('project_id, max(observed_on) as latest_on')
+            ->whereIn('project_id', $collected->pluck('id')->all())
+            ->groupBy('project_id')
+            ->pluck('latest_on', 'project_id');
+        $counts = [];
+        foreach ($latest as $projectId => $day) {
+            $counts[(int) $projectId] = RepositoryContributor::query()
+                ->where('project_id', $projectId)
+                ->where('observed_on', $day)
+                ->whereNotNull('account_id')
+                ->count();
+        }
+
+        return $collected->map(fn (Project $project) => [
+            'project' => $project,
+            'contributors' => $counts[$project->id] ?? 0,
+        ])->sortByDesc('contributors')->take(8)->values();
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function externalPullRankings($projects)
+    {
+        $collected = $projects->reject(fn (Project $project) => $project->pullsNeverCollected());
+        if ($collected->isEmpty()) {
+            return collect();
+        }
+        $owners = $collected->pluck('owner_account_id', 'id');
+        $counts = PullRequest::query()
+            ->whereIn('project_id', $collected->pluck('id')->all())
+            ->whereNotNull('merged_at')
+            ->get(['project_id', 'author_account_id'])
+            ->groupBy('project_id')
+            ->map(function ($rows, $projectId) use ($owners) {
+                $owner = $owners[$projectId] ?? 0;
+
+                return $rows->filter(fn ($row) => $row->author_account_id === null || (int) $row->author_account_id !== (int) $owner)->count();
+            });
+
+        return $collected->map(fn (Project $project) => [
+            'project' => $project,
+            'external_pulls' => (int) ($counts[$project->id] ?? 0),
+        ])->sortByDesc('external_pulls')->take(8)->values();
+    }
+
+    /**
+     * @param  Collection<int, Project>  $projects
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function friendlinessRankings($projects)
+    {
+        $ids = $projects->pluck('id')->all() ?: [0];
+        $helpWanted = Issue::query()
+            ->whereIn('project_id', $ids)
+            ->where('state', 'open')
+            ->get(['project_id', 'labels'])
+            ->groupBy('project_id')
+            ->map(fn ($rows) => $rows->filter(fn ($issue) => in_array('help_wanted', ContributionLabels::types($issue->labels ?? []), true))->count());
+        $community = CommunitySnapshot::query()
+            ->whereIn('project_id', $ids)
+            ->orderByDesc('observed_on')
+            ->get()
+            ->unique('project_id')
+            ->keyBy('project_id');
+
+        return $projects->map(function (Project $project) use ($helpWanted, $community) {
+            $wanted = (int) ($helpWanted[$project->id] ?? 0);
+            $snapshot = $community->get($project->id);
+            $components = [];
+            $total = 0;
+            if ($wanted > 0) {
+                $components[] = $wanted.' open help-wanted label variations';
+                $total += 20;
+            }
+            if ($snapshot?->has_contributing) {
+                $components[] = 'contributing file on the last community snapshot';
+                $total += 15;
+            }
+            if ($components === []) {
+                return null;
+            }
+
+            return [
+                'project' => $project,
+                'score' => $total,
+                'evidence' => implode('; ', $components),
+            ];
+        })->filter()->sortByDesc('score')->take(8)->values();
+    }
+
     public function relatedProjects(Project $project, int $page = 1, int $perPage = 20): array
     {
         $perPage = min(100, max(1, $perPage));
@@ -264,6 +410,9 @@ class CatalogAnalytics
             'license_spdx' => $project->license_spdx,
             'stars' => $project->stars,
             'forks' => $project->forks,
+            'fork_to_star' => app(ForkMetrics::class)->ratio($project->forks, $project->stars),
+            'fork_growth_7d' => app(ForkMetrics::class)->forProject($project)['growth_7d'],
+            'fork_growth_30d' => app(ForkMetrics::class)->forProject($project)['growth_30d'],
             'language' => $project->language,
             'display_languages' => $languages,
             'language_links' => collect($languages)->map(fn (string $language) => [

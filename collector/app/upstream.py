@@ -159,6 +159,20 @@ class FixtureTransport:
             link_next=start + per_page < len(rows),
         )
 
+    def list_forks(self, external_id: str, page: int, per_page: int) -> UpstreamResult:
+        self._maybe_fail()
+        path = self.root / "github-forks.json"
+        catalog = json.loads(path.read_text()) if path.exists() else {}
+        rows = list(catalog.get(str(external_id), []))
+        start = (page - 1) * per_page
+        page_rows = rows[start : start + per_page]
+        return UpstreamResult(
+            page_rows,
+            remaining=4979,
+            reset_at=utcnow() + timedelta(hours=1),
+            link_next=start + per_page < len(rows),
+        )
+
     def list_pulls(self, external_id: str, page: int, per_page: int) -> UpstreamResult:
         self._maybe_fail()
         catalog = json.loads((self.root / "github-pulls.json").read_text())
@@ -349,6 +363,12 @@ class LiveTransport:
         if since:
             params["since"] = since
         return self._github(f"/repos/{full_name}/issues", params)
+
+    def list_forks(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
+        return self._github(
+            f"/repos/{full_name}/forks",
+            {"sort": "newest", "per_page": per_page, "page": page},
+        )
 
     def list_pulls(self, full_name: str, page: int, per_page: int) -> UpstreamResult:
         return self._github(
