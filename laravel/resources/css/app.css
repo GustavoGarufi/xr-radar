@@ -486,6 +486,16 @@ th, td { text-align: left; padding: 0.65rem 0.4rem; border-bottom: 1px solid var
     color: var(--teal-dark);
     background: var(--badge);
 }
+.pager .pager-btn[aria-label="First"],
+.pager .pager-btn[aria-label="Previous"],
+.pager .pager-btn[aria-label="Next"],
+.pager .pager-btn[aria-label="Last"] {
+    min-width: 2.3rem;
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    font-size: 1.15rem;
+    line-height: 1;
+}
 .pager .pager-btn.is-current {
     background: var(--teal);
     border-color: var(--teal);
@@ -498,10 +508,6 @@ html[data-theme="dark"] .pager .pager-btn.is-current {
     color: var(--muted);
     background: var(--pill);
     font-weight: 500;
-}
-.pager-ellipsis {
-    color: var(--muted);
-    padding: 0 0.15rem;
 }
 .site-footer { margin: 2.5rem 0 6.5rem; color: var(--muted); font-size: 0.92rem; }
 body { padding-bottom: 4.5rem; }
@@ -751,6 +757,27 @@ body { padding-bottom: 4.5rem; }
 }
 .network-table { margin-top: 0.8rem; }
 @media (max-width: 640px) {
+    .pager {
+        flex-wrap: nowrap;
+        justify-content: center;
+        gap: 0.2rem;
+    }
+    .pager a.pager-btn,
+    .pager span.pager-btn {
+        min-width: 1.95rem;
+        min-height: 2.15rem;
+        padding: 0.22rem 0.32rem;
+        font-size: 0.86rem;
+    }
+    .pager .pager-btn[aria-label="First"],
+    .pager .pager-btn[aria-label="Previous"],
+    .pager .pager-btn[aria-label="Next"],
+    .pager .pager-btn[aria-label="Last"] {
+        min-width: 1.95rem;
+        padding-left: 0.28rem;
+        padding-right: 0.28rem;
+        font-size: 1.05rem;
+    }
     .account-directory-wrap { overflow: visible; }
     .account-directory,
     .account-directory tbody { display: block; width: 100%; }
