@@ -8,7 +8,6 @@ use App\Models\GithubAccount;
 use App\Models\Issue;
 use App\Models\IssueObservation;
 use App\Models\Observation;
-use App\Models\ParticipationObservation;
 use App\Models\Project;
 use App\Models\PullRequest;
 use App\Models\RepositoryContributor;
@@ -174,7 +173,7 @@ class CatalogQuery
 
     public function project(int $id): Project
     {
-        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages', 'ownerAccount', 'creatorAccount', 'compatibilityFacts'])->findOrFail($id);
+        return $this->visible()->with(['topics.categories', 'observations.languageSnapshots', 'releases', 'languages', 'ownerAccount', 'creatorAccount', 'compatibilityFacts', 'issueSyncCursor'])->findOrFail($id);
     }
 
     public function account(int $id): GithubAccount
@@ -438,28 +437,7 @@ class CatalogQuery
      */
     public function accountParticipation(GithubAccount $account): array
     {
-        $day = ParticipationObservation::query()
-            ->where('account_id', $account->id)
-            ->max('observed_on');
-        $row = null;
-        if ($day) {
-            $row = ParticipationObservation::query()
-                ->where('account_id', $account->id)
-                ->whereDate('observed_on', CarbonImmutable::parse($day)->toDateString())
-                ->first();
-        }
-
-        return [
-            'observed_on' => $row?->observed_on?->toDateString(),
-            'owned_repositories' => $row?->owned_repositories,
-            'commit_contributions' => $row?->commit_contributions,
-            'issues_reported' => $row?->issues_reported,
-            'issues_closed' => $row?->issues_closed,
-            'pull_requests_opened' => $row?->pull_requests_opened,
-            'reviews_submitted' => $row?->reviews_submitted,
-            'pull_requests_merged' => $row?->pull_requests_merged,
-            'coverage_note' => 'Participation counters come from stored roles, not GitHub search. Missing coverage stays blank rather than zero. These are participation signals, not a quality ranking.',
-        ];
+        return app(ParticipationRecorder::class)->present($account);
     }
 
     public function trending(): Collection

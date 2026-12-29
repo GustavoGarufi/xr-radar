@@ -190,17 +190,30 @@ class OperationsReport
         $hours = (int) config('radar.freshness_hours');
         $freshAfter = radar_now()->subHours($hours);
 
-        $domainCounts = function (string $column) use ($eligible, $freshAfter): array {
+        $domainCounts = function (string $column, ?string $coverage = null, ?string $coverageColumn = null) use ($eligible, $freshAfter): array {
             $base = clone $eligible;
-            $never = (clone $base)->whereNull($column)->count();
-            $fresh = (clone $base)->whereNotNull($column)->where($column, '>=', $freshAfter)->count();
-            $stale = (clone $base)->whereNotNull($column)->where($column, '<', $freshAfter)->count();
+            $capped = function ($query) use ($coverage, $coverageColumn) {
+                if ($coverageColumn === null) {
+                    return $query->whereRaw('1 = 0');
+                }
 
-            return [
+                return $query->whereHas('issueSyncCursor', fn ($cursor) => $cursor->where($coverageColumn, $coverage));
+            };
+            $incomplete = $coverageColumn === null ? null : $capped(clone $base)->count();
+            $never = (clone $base)->whereNull($column)->when($coverageColumn !== null, fn ($query) => $query->whereDoesntHave('issueSyncCursor', fn ($cursor) => $cursor->where($coverageColumn, $coverage)))->count();
+            $fresh = (clone $base)->whereNotNull($column)->where($column, '>=', $freshAfter)->when($coverageColumn !== null, fn ($query) => $query->whereDoesntHave('issueSyncCursor', fn ($cursor) => $cursor->where($coverageColumn, $coverage)))->count();
+            $stale = (clone $base)->whereNotNull($column)->where($column, '<', $freshAfter)->when($coverageColumn !== null, fn ($query) => $query->whereDoesntHave('issueSyncCursor', fn ($cursor) => $cursor->where($coverageColumn, $coverage)))->count();
+
+            $counts = [
                 'fresh' => $fresh,
                 'stale' => $stale,
                 'never' => $never,
             ];
+            if ($incomplete !== null) {
+                $counts['incomplete'] = $incomplete;
+            }
+
+            return $counts;
         };
 
         $rows = [];
@@ -214,8 +227,8 @@ class OperationsReport
                 'releases' => $domainCounts('last_release_success_at'),
                 'languages' => $domainCounts('last_language_success_at'),
                 'issues' => $domainCounts('last_issue_success_at'),
-                'issue_history' => $domainCounts('last_issue_history_success_at'),
-                'pulls' => $domainCounts('last_pull_success_at'),
+                'issue_history' => $domainCounts('last_issue_history_success_at', 'capped', 'issue_coverage'),
+                'pulls' => $domainCounts('last_pull_success_at', 'capped', 'pull_coverage'),
                 'community' => $domainCounts('last_community_success_at'),
                 'compatibility' => $domainCounts('last_compatibility_success_at'),
                 'contributors' => $domainCounts('last_contributor_success_at'),

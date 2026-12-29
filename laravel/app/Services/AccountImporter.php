@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 
 class AccountImporter
 {
+    public function __construct(private ParticipationRecorder $participation) {}
+
     /**
      * @param  array<string, mixed>  $item
      */
@@ -145,6 +147,7 @@ class AccountImporter
             $project->contributor_list_incomplete = (bool) ($body['incomplete'] ?? false);
             $project->last_contributor_success_at = $acquired;
             $project->save();
+            $this->participation->refreshAll($acquired);
         });
     }
 

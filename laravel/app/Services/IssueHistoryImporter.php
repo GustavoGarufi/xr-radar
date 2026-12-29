@@ -6,12 +6,10 @@ use App\Models\CommunitySnapshot;
 use App\Models\Issue;
 use App\Models\IssueObservation;
 use App\Models\IssueSyncCursor;
-use App\Models\ParticipationObservation;
 use App\Models\Project;
 use App\Models\ProjectAccountRole;
 use App\Models\PullRequest;
 use App\Models\PullRequestReview;
-use App\Models\RepositoryContributor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -19,7 +17,10 @@ class IssueHistoryImporter
 {
     public const OPPORTUNITY_LABELS = ['good first issue', 'help wanted'];
 
-    public function __construct(private AccountImporter $accounts) {}
+    public function __construct(
+        private AccountImporter $accounts,
+        private ParticipationRecorder $participation,
+    ) {}
 
     public function cursorFor(Project $project): IssueSyncCursor
     {
@@ -94,7 +95,7 @@ class IssueHistoryImporter
                 $project->save();
                 $cursor->save();
                 $this->writeIssueObservation($project, $acquired);
-                $this->refreshParticipation($acquired);
+                $this->participation->refreshAll($acquired);
 
                 return;
             }
@@ -107,7 +108,7 @@ class IssueHistoryImporter
             $project->last_issue_history_success_at = $acquired;
             $project->save();
             $this->writeIssueObservation($project, $acquired);
-            $this->refreshParticipation($acquired);
+            $this->participation->refreshAll($acquired);
         });
     }
 
@@ -205,7 +206,7 @@ class IssueHistoryImporter
                 $project->save();
                 $cursor->save();
                 $this->writeIssueObservation($project, $acquired);
-                $this->refreshParticipation($acquired);
+                $this->participation->refreshAll($acquired);
 
                 return;
             }
@@ -218,7 +219,7 @@ class IssueHistoryImporter
             $project->last_pull_success_at = $acquired;
             $project->save();
             $this->writeIssueObservation($project, $acquired);
-            $this->refreshParticipation($acquired);
+            $this->participation->refreshAll($acquired);
         });
     }
 
@@ -368,55 +369,6 @@ class IssueHistoryImporter
                 'observed_on' => $day,
                 ...$values,
             ]);
-        }
-    }
-
-    private function refreshParticipation(CarbonImmutable $acquired): void
-    {
-        $day = $acquired->toDateString();
-        $accountIds = ProjectAccountRole::query()->distinct()->pluck('account_id');
-        $issueCoverageExists = IssueSyncCursor::query()->whereIn('issue_coverage', ['complete', 'capped', 'sampled'])->exists();
-        $pullCoverageExists = IssueSyncCursor::query()->whereIn('pull_coverage', ['complete', 'capped', 'sampled'])->exists();
-        $reviewCoverageExists = PullRequestReview::query()->exists();
-        $contributorCoverageExists = RepositoryContributor::query()->exists();
-
-        foreach ($accountIds as $accountId) {
-            $values = [
-                'owned_repositories' => Project::query()->publiclyVisible()->where('owner_account_id', $accountId)->count(),
-                'commit_contributions' => $contributorCoverageExists
-                    ? RepositoryContributor::query()->where('account_id', $accountId)->pluck('project_id')->unique()->count()
-                    : null,
-                'issues_reported' => $issueCoverageExists
-                    ? Issue::query()->where('reporter_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
-                    : null,
-                'issues_closed' => $issueCoverageExists
-                    ? Issue::query()->where('closer_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
-                    : null,
-                'pull_requests_opened' => $pullCoverageExists
-                    ? PullRequest::query()->where('author_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
-                    : null,
-                'reviews_submitted' => $reviewCoverageExists
-                    ? PullRequestReview::query()->where('reviewer_account_id', $accountId)->whereHas('pullRequest.project', fn ($query) => $query->publiclyVisible())->count()
-                    : null,
-                'pull_requests_merged' => $pullCoverageExists
-                    ? PullRequest::query()->where('merger_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
-                    : null,
-                'acquired_at' => $acquired,
-            ];
-            $row = ParticipationObservation::query()
-                ->where('account_id', $accountId)
-                ->whereDate('observed_on', $day)
-                ->lockForUpdate()
-                ->first();
-            if ($row) {
-                $row->fill($values)->save();
-            } else {
-                ParticipationObservation::query()->create([
-                    'account_id' => $accountId,
-                    'observed_on' => $day,
-                    ...$values,
-                ]);
-            }
         }
     }
 

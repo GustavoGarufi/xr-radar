@@ -119,7 +119,7 @@
                     <p>Last success: {{ $row['last_success_at'] ?: 'never' }}</p>
                     <p>Next due: {{ $row['next_due_at'] ?: 'due now' }}</p>
                     @if($row['fresh'] !== null)
-                        <p>Fresh: {{ $row['fresh'] }} · Stale: {{ $row['stale'] }} · Never: {{ $row['never'] }}</p>
+                        <p>Fresh: {{ $row['fresh'] }} · Stale: {{ $row['stale'] }} · Never: {{ $row['never'] }}@if(array_key_exists('incomplete', $row) && $row['incomplete'] !== null) · Incomplete: {{ $row['incomplete'] }}@endif</p>
                     @endif
                 </div>
             @endforeach

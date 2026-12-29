@@ -13,6 +13,7 @@ use App\Models\PullRequest;
 use App\Models\PullRequestReview;
 use App\Services\CollectionService;
 use App\Services\IssueHistoryImporter;
+use App\Services\OperationsReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -99,12 +100,23 @@ class IssueHistoryTest extends TestCase
         $this->get('/projects/'.$project->id.'?tab=issues')
             ->assertOk()
             ->assertSee('Coverage: capped')
-            ->assertSee('A capped sync stays incomplete.');
+            ->assertSee('A capped sync stays incomplete.')
+            ->assertSee('Collected, incomplete');
+        $this->get('/projects/'.$project->id)
+            ->assertOk()
+            ->assertSee('Collected, incomplete');
         $api = $this->getJson('/api/v1/projects/'.$project->id.'/issues')->assertOk()->json('data');
         $this->assertSame('capped', $api['coverage']);
         $this->assertTrue($api['incomplete']);
         $this->assertNull($api['since']);
         $this->assertNull($api['last_success_at']);
+        $this->assertTrue($project->fresh()->load('issueSyncCursor')->issueHistoryAreStale());
+        $this->assertFalse($project->fresh()->load('issueSyncCursor')->issueHistoryNeverCollected());
+
+        $report = app(OperationsReport::class)->snapshot();
+        $this->assertSame(1, $report['freshness_by_domain']['issue_history']['incomplete']);
+        $this->assertSame(0, $report['freshness_by_domain']['issue_history']['fresh']);
+        $this->assertSame(0, $report['freshness_by_domain']['issue_history']['never']);
     }
 
     public function test_capped_history_leaves_room_for_never_collected_repositories(): void
@@ -289,11 +301,98 @@ class IssueHistoryTest extends TestCase
         $participation = $this->getJson('/api/v1/accounts/'.$reporter->id.'/participation')->assertOk()->json('data');
         $this->assertSame(1, $participation['issues_reported']);
         $this->assertSame(0, $participation['issues_closed']);
+        $this->assertTrue($participation['partial_coverage']);
         $this->get('/accounts/'.$reporter->id)
             ->assertOk()
             ->assertSee('Participation')
-            ->assertSee('Missing coverage stays blank');
+            ->assertSee('Missing coverage stays blank')
+            ->assertSee('Partial coverage');
         $this->assertSame(1, ParticipationObservation::query()->where('account_id', $reporter->id)->count());
+        $this->assertSame(0, ParticipationObservation::query()->where('account_id', $reporter->id)->value('issues_closed'));
+    }
+
+    public function test_participation_stays_null_until_that_account_has_coverage(): void
+    {
+        $this->collectorConfig();
+        $covered = $this->project('webxr-starter', '91001', 'garufi-labs');
+        $uncovered = $this->project('other-xr', '91002', 'other-labs');
+        $coveredOwner = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'garufi-labs',
+            'account_type' => 'Organization',
+        ]);
+        $uncoveredOwner = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92002',
+            'login' => 'other-labs',
+            'account_type' => 'Organization',
+        ]);
+        $covered->owner_account_id = $coveredOwner->id;
+        $covered->save();
+        $uncovered->owner_account_id = $uncoveredOwner->id;
+        $uncovered->save();
+        ProjectAccountRole::query()->create([
+            'project_id' => $covered->id,
+            'account_id' => $coveredOwner->id,
+            'role' => ProjectAccountRole::ROLE_REPOSITORY_OWNER,
+            'first_observed_at' => '2026-12-20T12:00:00Z',
+        ]);
+        ProjectAccountRole::query()->create([
+            'project_id' => $uncovered->id,
+            'account_id' => $uncoveredOwner->id,
+            'role' => ProjectAccountRole::ROLE_REPOSITORY_OWNER,
+            'first_observed_at' => '2026-12-20T12:00:00Z',
+        ]);
+
+        ParticipationObservation::query()->create([
+            'account_id' => $uncoveredOwner->id,
+            'observed_on' => '2026-12-19',
+            'owned_repositories' => 1,
+            'issues_reported' => 0,
+            'issues_closed' => 0,
+            'pull_requests_opened' => 0,
+            'reviews_submitted' => 0,
+            'pull_requests_merged' => 0,
+            'acquired_at' => '2026-12-19T12:00:00Z',
+        ]);
+
+        app(IssueHistoryImporter::class)->importIssues($covered, $this->issueListBody([
+            'run_id' => 'run-1',
+            'unit_id' => 'unit-1',
+            'external_id' => '91001',
+        ]), '2026-12-20T12:00:00Z');
+        app(IssueHistoryImporter::class)->importPulls($covered, $this->pullsBody([
+            'run_id' => 'run-1',
+            'unit_id' => 'unit-2',
+            'external_id' => '91001',
+        ]), '2026-12-20T12:00:00Z');
+
+        $coveredParticipation = $this->getJson('/api/v1/accounts/'.$coveredOwner->id.'/participation')->assertOk()->json('data');
+        $this->assertSame(0, $coveredParticipation['issues_reported']);
+        $this->assertSame(1, $coveredParticipation['issues_closed']);
+        $this->assertSame(0, $coveredParticipation['pull_requests_opened']);
+
+        $uncoveredParticipation = $this->getJson('/api/v1/accounts/'.$uncoveredOwner->id.'/participation')->assertOk()->json('data');
+        $this->assertNull($uncoveredParticipation['issues_reported']);
+        $this->assertNull($uncoveredParticipation['issues_closed']);
+        $this->assertNull($uncoveredParticipation['pull_requests_opened']);
+        $this->assertNull($uncoveredParticipation['reviews_submitted']);
+        $this->assertNull($uncoveredParticipation['commit_contributions']);
+        $this->assertTrue($uncoveredParticipation['partial_coverage']);
+        $this->get('/accounts/'.$uncoveredOwner->id)
+            ->assertOk()
+            ->assertSee('Partial coverage')
+            ->assertSee('—');
+
+        $this->assertSame(0, ParticipationObservation::query()
+            ->where('account_id', $uncoveredOwner->id)
+            ->whereDate('observed_on', '2026-12-19')
+            ->value('issues_reported'));
+        $this->assertNull(ParticipationObservation::query()
+            ->where('account_id', $uncoveredOwner->id)
+            ->whereDate('observed_on', '2026-12-20')
+            ->value('issues_reported'));
     }
 
     public function test_importer_skips_rows_with_a_pull_request_key(): void

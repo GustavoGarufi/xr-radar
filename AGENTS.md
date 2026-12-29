@@ -29,7 +29,7 @@ External IDs are decimal strings.
 
 Trending ranks positive seven-day star gains only. Declines remain visible on the project page and in `/api/v1/projects/{id}`.
 
-`projects.open_issues` is GitHub's combined issues-plus-pull-requests count. Collected `open_issue_count` and `open_bug_count` are the `is:issue` search signals. Issue and pull request history use GitHub list endpoints on the core quota. Search stays a cheap sampled count. Opportunity labels come from GitHub. Participation counters come from stored roles. Missing coverage stays `null`.
+`projects.open_issues` is GitHub's combined issues-plus-pull-requests count. Collected `open_issue_count` and `open_bug_count` are the `is:issue` search signals. Issue and pull request history use GitHub list endpoints on the core quota. Search stays a cheap sampled count. Opportunity labels come from GitHub. Participation counters come from stored roles. Missing coverage for that account’s repositories stays `null`. Zero is used only after coverage exists.
 
 ## Fixture and live separation
 
@@ -41,7 +41,7 @@ Trending ranks positive seven-day star gains only. Declines remain visible on th
 
 ## Freshness
 
-Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue, pull request or release sync stays incomplete. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
+Metadata is fresh only after `last_successful_refresh_at` inside `radar.freshness_hours` (48). Discovery and `last_observed_at` do not count as a refresh. Never-refreshed is reported separately from stale. Releases, languages, issue counts, issue history, pull requests, community profiles, compatibility and contributors keep their own success timestamps. A capped issue, pull request or release sync stays incomplete and is not treated as complete freshness. The next run continues from the stored `next_page`. Incomplete coverage is not failed acquisition.
 
 ## Collection safeguards
 

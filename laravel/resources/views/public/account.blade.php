@@ -106,6 +106,9 @@
             ])
         </div>
         <p class="hint">{{ $participation['coverage_note'] }}</p>
+        @if(!empty($participation['partial_coverage']))
+            <p class="hint">Partial coverage: blank counters mean this account’s repositories have not been collected for that signal. A stored zero appears only after coverage exists.</p>
+        @endif
         <dl class="facts">
             <div><dt>Owned repositories</dt><dd>{{ $participation['owned_repositories'] ?? '—' }}</dd></div>
             <div><dt>Commit contributions</dt><dd>{{ $participation['commit_contributions'] ?? '—' }}</dd></div>

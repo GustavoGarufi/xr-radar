@@ -23,7 +23,7 @@ PostgreSQL constraints are the final integrity check.
 | Issue sync cursors | Unique `project_id` | A capped sync stores `next_page` and does not advance `since`. |
 | Community snapshots | Unique `(project_id, observed_on)` | Same-day replay updates the snapshot. Unavailable profiles stay unavailable. |
 | Issue observations | Unique `(project_id, observed_on)` | Daily stored issue and pull request age signals. Missing coverage stays `null`. |
-| Participation observations | Unique `(account_id, observed_on)` | Counters come from stored roles. Missing coverage stays `null`. |
+| Participation observations | Unique `(account_id, observed_on)` | Counters come from stored roles. Missing coverage for that account’s repositories stays `null`. Zero is stored only after coverage exists. Earlier observation days are left unchanged. |
 | Catalog language observations | Unique `(observed_on, language)` | Daily counts from stored language snapshots. A project increments each language once. Days with no snapshot stay gaps. |
 | Catalog category observations | Unique `(observed_on, category_id)` | Daily counts from current category membership. Category totals can overlap. Missing days stay gaps. |
 | Compatibility facts | Unique `(project_id, fact_kind, normalized_value, source_path)` | Each fact cites a stored source path, URL, excerpt and observed time. Absence means not documented here. |
@@ -44,7 +44,7 @@ External IDs stay decimal strings in JSON. Laravel validates collector envelopes
 
 Issue collection resolves the repository by GitHub ID, then searches the current `full_name`. Incomplete search, deadline or budget stops stay `partial`. Failed units keep last-good `open_issue_count` and `open_bug_count`. Unavailable counts stay `null`.
 
-Issue and pull request history use GitHub list endpoints on the core quota. A capped sync is `partial` with an honest `next_page` cursor and does not write a project success timestamp. The next run continues from that `next_page`. Domain `last_success_at` still records successful acquisition when every unit succeeded. Incremental replay updates existing rows by GitHub ID.
+Issue and pull request history use GitHub list endpoints on the core quota. A capped sync is `partial` with an honest `next_page` cursor and does not write a project success timestamp. The project stays collected-but-incomplete rather than never-collected or freshly complete. The next run continues from that `next_page`. Domain `last_success_at` still records successful acquisition when every unit succeeded. Incremental replay updates existing rows by GitHub ID.
 
 ## Provenance
 
@@ -56,7 +56,7 @@ Do not delete mixed leftovers as the isolation strategy. Take a dump and follow 
 
 ## Freshness
 
-`last_successful_refresh_at` is the metadata freshness stamp. Discovery writes `last_observed_at` and does not mark a project fresh. Never-refreshed rows stay distinct from stale rows. Language, release and issue success timestamps stay independent.
+`last_successful_refresh_at` is the metadata freshness stamp. Discovery writes `last_observed_at` and does not mark a project fresh. Never-refreshed rows stay distinct from stale rows. Language, release and issue success timestamps stay independent. A capped issue-history or pull-request run is not complete freshness.
 
 Due work first reserves slots for repositories missing that domain’s first successful collection, then selects by priority tier and rotates by oldest attempt inside a tier. Archived and inactive projects keep last-good observations, releases, languages and issue counts. A failed unit does not erase that history.
 

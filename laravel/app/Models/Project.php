@@ -270,12 +270,54 @@ class Project extends Model
 
     public function issueHistoryAreStale(): bool
     {
+        if ($this->issueHistoryIsCapped()) {
+            return true;
+        }
+
         return $this->domainSuccessIsStale($this->last_issue_history_success_at);
     }
 
     public function pullsAreStale(): bool
     {
+        if ($this->pullsAreCapped()) {
+            return true;
+        }
+
         return $this->domainSuccessIsStale($this->last_pull_success_at);
+    }
+
+    public function issueHistoryIsCapped(): bool
+    {
+        return ($this->issueSyncCursor?->issue_coverage ?? 'unknown') === 'capped';
+    }
+
+    public function pullsAreCapped(): bool
+    {
+        return ($this->issueSyncCursor?->pull_coverage ?? 'unknown') === 'capped';
+    }
+
+    public function issueHistoryFreshnessLabel(): string
+    {
+        if ($this->issueHistoryNeverCollected()) {
+            return 'Not collected';
+        }
+        if ($this->issueHistoryIsCapped()) {
+            return 'Collected, incomplete';
+        }
+
+        return $this->last_issue_history_success_at?->utc()->toIso8601String() ?: 'Not collected';
+    }
+
+    public function pullFreshnessLabel(): string
+    {
+        if ($this->pullsNeverCollected()) {
+            return 'Not collected';
+        }
+        if ($this->pullsAreCapped()) {
+            return 'Collected, incomplete';
+        }
+
+        return $this->last_pull_success_at?->utc()->toIso8601String() ?: 'Not collected';
     }
 
     public function communityAreStale(): bool

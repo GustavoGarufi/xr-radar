@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\CollectionUnit;
+use App\Models\GithubAccount;
+use App\Models\Issue;
+use App\Models\IssueSyncCursor;
 use App\Models\Observation;
 use App\Models\Project;
+use App\Models\ProjectAccountRole;
 use App\Models\Release;
 use App\Services\CatalogSeeder;
 use App\Services\CollectionService;
@@ -149,6 +153,74 @@ class ProvenanceIsolationTest extends TestCase
         $this->assertSame(Project::PROVENANCE_FIXTURE, $fixture->fresh()->provenance);
         $this->assertSame(1, Project::query()->count());
         $this->assertSame(0, Observation::query()->count());
+    }
+
+    public function test_live_participation_ignores_fixture_issue_coverage(): void
+    {
+        config(['radar.demo_mode' => false, 'radar.clock' => '2026-12-20T12:00:00Z']);
+
+        $live = $this->project('live-visible', '1001', Project::PROVENANCE_LIVE);
+        $fixture = $this->project('fixture-visible', '91001', Project::PROVENANCE_FIXTURE);
+        $liveOwner = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '2001',
+            'login' => 'live-owner',
+            'account_type' => 'User',
+        ]);
+        $fixtureOwner = GithubAccount::query()->create([
+            'provider' => 'github',
+            'external_id' => '92001',
+            'login' => 'fixture-owner',
+            'account_type' => 'Organization',
+        ]);
+        $live->owner_account_id = $liveOwner->id;
+        $live->save();
+        $fixture->owner_account_id = $fixtureOwner->id;
+        $fixture->save();
+        ProjectAccountRole::query()->create([
+            'project_id' => $live->id,
+            'account_id' => $liveOwner->id,
+            'role' => ProjectAccountRole::ROLE_REPOSITORY_OWNER,
+            'first_observed_at' => '2026-12-20T12:00:00Z',
+        ]);
+        ProjectAccountRole::query()->create([
+            'project_id' => $fixture->id,
+            'account_id' => $fixtureOwner->id,
+            'role' => ProjectAccountRole::ROLE_REPOSITORY_OWNER,
+            'first_observed_at' => '2026-12-20T12:00:00Z',
+        ]);
+        IssueSyncCursor::query()->create([
+            'project_id' => $fixture->id,
+            'issue_coverage' => 'complete',
+            'pull_coverage' => 'complete',
+        ]);
+        Issue::query()->create([
+            'project_id' => $fixture->id,
+            'external_id' => '501001',
+            'number' => 12,
+            'title' => 'Fixture issue',
+            'state' => 'open',
+            'html_url' => 'https://github.com/demo/fixture-visible/issues/12',
+            'labels' => [],
+            'opportunity' => false,
+            'reporter_account_id' => $liveOwner->id,
+            'github_created_at' => '2026-12-10T09:00:00Z',
+            'github_updated_at' => '2026-12-18T11:00:00Z',
+            'acquired_at' => '2026-12-20T12:00:00Z',
+        ]);
+
+        $this->getJson('/api/v1/accounts/'.$liveOwner->id.'/participation')
+            ->assertOk()
+            ->assertJsonPath('data.issues_reported', null)
+            ->assertJsonPath('data.pull_requests_opened', null)
+            ->assertJsonPath('data.reviews_submitted', null);
+        $this->getJson('/api/v1/accounts/'.$fixtureOwner->id.'/participation')->assertNotFound();
+        $this->get('/accounts/'.$liveOwner->id)
+            ->assertOk()
+            ->assertSee('Partial coverage');
+        $this->get('/accounts/'.$fixtureOwner->id)->assertNotFound();
+        $this->assertTrue(Issue::query()->where('project_id', $fixture->id)->exists());
+        $this->assertTrue(Project::query()->whereKey($fixture->id)->exists());
     }
 
     private function project(string $name, string $externalId, string $provenance, bool $hidden = false): Project

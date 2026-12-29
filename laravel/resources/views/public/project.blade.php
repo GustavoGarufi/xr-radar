@@ -66,8 +66,8 @@
             <div><dt>Last language success</dt><dd class="{{ $project->languagesAreStale() ? 'stale' : '' }}">{{ $project->last_language_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last issue success</dt><dd class="{{ $project->issuesAreStale() ? 'stale' : '' }}">{{ $project->last_issue_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last contributor success</dt><dd class="{{ $project->contributorsAreStale() ? 'stale' : '' }}">{{ $project->last_contributor_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
-            <div><dt>Last issue-history success</dt><dd class="{{ $project->issueHistoryAreStale() ? 'stale' : '' }}">{{ $project->last_issue_history_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
-            <div><dt>Last pull-request success</dt><dd class="{{ $project->pullsAreStale() ? 'stale' : '' }}">{{ $project->last_pull_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
+            <div><dt>Last issue-history success</dt><dd class="{{ $project->issueHistoryAreStale() ? 'stale' : '' }}">{{ $project->issueHistoryFreshnessLabel() }}</dd></div>
+            <div><dt>Last pull-request success</dt><dd class="{{ $project->pullsAreStale() ? 'stale' : '' }}">{{ $project->pullFreshnessLabel() }}</dd></div>
             <div><dt>Last community success</dt><dd class="{{ $project->communityAreStale() ? 'stale' : '' }}">{{ $project->last_community_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Last compatibility success</dt><dd class="{{ $project->compatibilityAreStale() ? 'stale' : '' }}">{{ $project->last_compatibility_success_at?->utc()->toIso8601String() ?: 'Not collected' }}</dd></div>
             <div><dt>Topics</dt><dd>@include('public.partials.topic-badges', ['project' => $project])</dd></div>
