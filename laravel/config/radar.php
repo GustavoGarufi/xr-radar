@@ -111,6 +111,32 @@ return [
         'Artistic-2.0',
         'EPL-2.0',
     ],
+    // Evidence-based participation tags. These describe stored catalog roles, not developer quality.
+    'account_classification' => [
+        'core_contributor_min_commits' => 50,
+        'core_contributor_min_share' => 0.25,
+        'cross_project_min_projects' => 2,
+        'high_activity_min_commits' => 100,
+        'high_activity_min_projects' => 3,
+        'new_contributor_days' => 90,
+        'maintainer_min_closes_or_merges' => 1,
+        'automation_login_suffix' => '[bot]',
+    ],
+    'account_graph' => [
+        'default_neighbors' => 12,
+        'expanded_neighbors' => 24,
+        'max_neighbors' => 36,
+        'repo_size_penalty' => true,
+        'automation_weight' => 0.15,
+        'weights' => [
+            'shared_repositories' => 0.30,
+            'relative_commits' => 0.25,
+            'issue_activity' => 0.15,
+            'pull_activity' => 0.15,
+            'reviews' => 0.10,
+            'shared_topics' => 0.05,
+        ],
+    ],
     'default_categories' => [
         'virtual-reality' => ['name' => 'Virtual reality', 'topics' => ['vr', 'virtual-reality', 'vrchat']],
         'augmented-reality' => ['name' => 'Augmented reality', 'topics' => ['augmented-reality']],

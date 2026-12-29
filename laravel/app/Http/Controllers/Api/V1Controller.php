@@ -228,13 +228,29 @@ class V1Controller extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'in:user,organization'],
+            'type' => ['nullable', 'in:user,organization,human,automation,bot'],
+            'kind' => ['nullable', 'in:human,organization,automation,user,bot'],
+            'tag' => ['nullable', 'string', 'max:40'],
+            'sort' => ['nullable', 'string', 'max:40'],
+            'dir' => ['nullable', 'in:asc,desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $page = $this->catalog->accountDirectory($filters);
 
         return response()->json([
-            'data' => collect($page->items())->map(fn (GithubAccount $account) => $this->accountPayload($account))->values(),
+            'data' => collect($page->items())->map(function ($row) {
+                $account = is_array($row) ? $row['account'] : $row;
+                $payload = $this->accountPayload($account);
+                if (is_array($row)) {
+                    $payload['kind'] = $row['kind'];
+                    $payload['observed_commit_count'] = $row['observed_commit_count'];
+                    $payload['projects_contributed_to'] = $row['projects_contributed_to'];
+                    $payload['owned_repositories'] = $row['owned_repositories'];
+                    $payload['tags'] = $row['tags'];
+                }
+
+                return $payload;
+            })->values(),
             'meta' => [
                 'page' => $page->currentPage(),
                 'per_page' => $page->perPage(),

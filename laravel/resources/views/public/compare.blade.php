@@ -3,7 +3,7 @@
 @section('content')
     <section class="hero compact">
         <h1>Compare</h1>
-        <p class="lede">Compare up to {{ $limit }} publicly visible projects using stored catalog facts. Missing metrics stay blank. Unpublished IDs are refused.</p>
+        <p class="lede">Compare up to {{ $limit }} publicly visible projects using stored catalog facts. Missing metrics stay blank. Unpublished IDs are refused. The comparison drawer on other public pages is the usual way to build this selection. This page remains a deep-link fallback.</p>
     </section>
 
     <section class="panel">

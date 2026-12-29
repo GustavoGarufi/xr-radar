@@ -10,6 +10,8 @@ Route::get('/accounts', [PublicController::class, 'accounts'])->name('accounts')
 Route::get('/emerging', [PublicController::class, 'emerging'])->name('emerging');
 Route::get('/aggregations', [PublicController::class, 'aggregations'])->name('aggregations');
 Route::get('/compare', [PublicController::class, 'compare'])->name('compare');
+Route::get('/compare/search', [PublicController::class, 'compareSearch'])->name('compare.search');
+Route::get('/compare/facts', [PublicController::class, 'compareFacts'])->name('compare.facts');
 Route::get('/library', [PublicController::class, 'library'])->name('library');
 Route::post('/library/resolve', [PublicController::class, 'libraryResolve'])->name('library.resolve');
 Route::get('/feed', [PublicController::class, 'feed'])->name('feed');

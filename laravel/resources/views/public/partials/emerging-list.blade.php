@@ -1,7 +1,10 @@
 @forelse($projects as $project)
-    <a class="row-link compact-list-row" href="{{ route('project', $project->id) }}">
+    <div class="row-link compact-list-row">
         <span class="compact-list-main">
-            <strong>{{ $project->full_name }}</strong>
+            <span class="project-name-row">
+                <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                @include('public.partials.compare-toggle', ['project' => $project])
+            </span>
             <small class="compact-list-desc">{{ $project->description ?: 'No description provided.' }}</small>
             <small class="compact-list-desc">
                 Owner:
@@ -19,7 +22,7 @@
             </small>
         </span>
         <span class="compact-list-meta tabular">{{ radar_date($project->first_seen_at?->utc()) }}</span>
-    </a>
+    </div>
 @empty
     <p class="empty">{{ $empty }}</p>
 @endforelse

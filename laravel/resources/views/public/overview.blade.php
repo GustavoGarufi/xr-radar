@@ -46,10 +46,13 @@
         <p class="hint">Top 5 visible projects created on GitHub in the last 90 days, ranked by stars, then latest push. Counts come from the live catalog.</p>
         @forelse($lookout as $project)
             <div class="lookout-row">
-                <a class="lookout-project" href="{{ route('project', $project->id) }}">
-                    <strong>{{ $project->full_name }}</strong>
+                <span class="lookout-project">
+                    <span class="project-name-row">
+                        <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                        @include('public.partials.compare-toggle', ['project' => $project])
+                    </span>
                     <small class="lookout-desc">{{ $project->description ?: 'No description provided.' }}</small>
-                </a>
+                </span>
                 <span class="lookout-stars tabular">{{ $project->stars ?? '—' }} stars</span>
                 <span class="lookout-date tabular">{{ radar_date($project->github_created_at?->utc()) }}</span>
                 @include('public.partials.local-actions', ['project' => $project])
@@ -123,13 +126,16 @@
                 <a href="{{ route('directory', ['sort' => 'first_seen']) }}">Open directory</a>
             </div>
             @forelse($recent_discovery_list as $project)
-                <a class="row-link compact-list-row" href="{{ route('project', $project->id) }}">
+                <div class="row-link compact-list-row">
                     <span class="compact-list-main">
-                        <strong>{{ $project->full_name }}</strong>
+                        <span class="project-name-row">
+                            <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                            @include('public.partials.compare-toggle', ['project' => $project])
+                        </span>
                         <small class="compact-list-desc">{{ $project->description ?: 'No description provided.' }}</small>
                     </span>
                     <span class="compact-list-meta tabular">{{ radar_date($project->first_seen_at?->utc()) }}</span>
-                </a>
+                </div>
             @empty
                 <p class="empty">No public discoveries yet. Run the offline demo or a collection job.</p>
             @endforelse
@@ -147,13 +153,16 @@
             </div>
             <p class="hint">Ranks positive star gains only. Declines stay on the project page. Requires two observations seven UTC days apart, with the latest sample at most 48 hours old.</p>
             @forelse($trending as $row)
-                <a class="row-link compact-list-row" href="{{ route('project', $row['project']->id) }}">
+                <div class="row-link compact-list-row">
                     <span class="compact-list-main">
-                        <strong>{{ $row['project']->full_name }}</strong>
+                        <span class="project-name-row">
+                            <a href="{{ route('project', $row['project']->id) }}"><strong>{{ $row['project']->full_name }}</strong></a>
+                            @include('public.partials.compare-toggle', ['project' => $row['project']])
+                        </span>
                         <small class="compact-list-dates">{{ radar_date($row['from']) }} → {{ radar_date($row['to']) }}</small>
                     </span>
                     <span class="compact-list-meta tabular gain">+{{ $row['star_gain'] }} stars</span>
-                </a>
+                </div>
             @empty
                 <p class="empty">Insufficient history for a ranking. Missing endpoints are left unranked.</p>
             @endforelse

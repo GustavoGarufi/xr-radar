@@ -25,8 +25,12 @@ class PersonalizationTest extends TestCase
         $this->get('/library')
             ->assertOk()
             ->assertSee('Library')
-            ->assertSee('Clearing site data deletes this local library.')
-            ->assertSee('Follow is keyed by a durable account ID')
+            ->assertSee('Clearing site data deletes this local library.');
+        $this->get('/library?tab=followed')
+            ->assertOk()
+            ->assertSee('Follow is keyed by a durable account ID');
+        $this->get('/library?tab=searches')
+            ->assertOk()
             ->assertSee('About saved searches');
         $this->get('/feed')
             ->assertOk()
@@ -39,7 +43,7 @@ class PersonalizationTest extends TestCase
             ->assertSee('Clearing site data deletes the local library.')
             ->assertSee('Clearing site data removes the shortlist.')
             ->assertSee('Open Library')
-            ->assertSee('Open Feed')
+            ->assertSee('Feed tab')
             ->assertSee('not documented here, not incompatible');
         $this->get('/projects')
             ->assertOk()
@@ -158,7 +162,7 @@ class PersonalizationTest extends TestCase
         $this->assertNotNull($fact);
         $this->assertSame('README.md', $fact->source_path);
         $this->assertNotSame('', $fact->excerpt);
-        $this->get('/projects/'.$project->id)
+        $this->get('/projects/'.$project->id.'?tab=health')
             ->assertOk()
             ->assertSee('Documented compatibility')
             ->assertSee('README.md')
@@ -176,7 +180,7 @@ class PersonalizationTest extends TestCase
             'facts' => [],
             'coverage_reason' => 'readme_missing',
         ], '2026-12-20T12:00:00Z');
-        $this->get('/projects/'.$empty->id)
+        $this->get('/projects/'.$empty->id.'?tab=health')
             ->assertOk()
             ->assertSee('Not documented here. Absence of a fact is not a claim that the project is incompatible.');
         $this->getJson('/api/v1/projects/'.$empty->id.'/compatibility')

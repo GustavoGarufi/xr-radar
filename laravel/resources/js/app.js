@@ -524,6 +524,13 @@ const writeSavedSearches = (rows) => {
         // Persistence is best-effort if storage is blocked.
     }
 };
+const compareButtonHtml = (row) => {
+    const id = escapeHtml(row.id || '');
+    const fullName = escapeHtml(row.full_name || '');
+    const name = escapeHtml(row.name || row.full_name || '');
+    const owner = escapeHtml(row.owner || '');
+    return `<button type="button" class="compare-toggle" data-compare-toggle data-project-id="${id}" data-project-name="${name}" data-full-name="${fullName}" data-owner="${owner}" aria-pressed="false" aria-label="Add ${fullName} to comparison" title="Compare ${fullName}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3"/></svg></button>`;
+};
 const renderProjectList = (root, rows, emptyText) => {
     if (! root) {
         return;
@@ -532,7 +539,10 @@ const renderProjectList = (root, rows, emptyText) => {
         root.innerHTML = `<p class="empty">${emptyText}</p>`;
         return;
     }
-    root.innerHTML = `<ul>${rows.map((row) => `<li><a href="${escapeHtml(row.html_url)}">${escapeHtml(row.full_name)}</a></li>`).join('')}</ul>`;
+    root.innerHTML = `<ul>${rows.map((row) => `<li><span class="project-name-row"><a href="${escapeHtml(row.html_url)}">${escapeHtml(row.full_name)}</a>${compareButtonHtml(row)}</span></li>`).join('')}</ul>`;
+    if (typeof window.xrRadarSyncCompareButtons === 'function') {
+        window.xrRadarSyncCompareButtons();
+    }
 };
 const renderAccountList = (root, rows, emptyText) => {
     if (! root) {
@@ -609,11 +619,438 @@ if (document.querySelector('[data-feed-root]')) {
                 list.innerHTML = '<p class="empty">No stored catalog events in the last 30 days for this browser’s watches and follows.</p>';
                 return;
             }
-            list.innerHTML = `<ul>${items.map((item) => `<li><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a> <span class="hint">${escapeHtml(item.event_type)} · ${escapeHtml(item.freshness)}</span></li>`).join('')}</ul>`;
+            list.innerHTML = `<ul>${items.map((item) => {
+                const compare = item.project_id ? compareButtonHtml({ id: item.project_id, full_name: item.full_name || item.title, name: item.full_name || item.title, owner: item.owner || '' }) : '';
+                return `<li><span class="project-name-row"><a href="${escapeHtml(item.href)}">${escapeHtml(item.title)}</a>${compare}</span> <span class="hint">${escapeHtml(item.event_type)} · ${escapeHtml(item.freshness)}</span></li>`;
+            }).join('')}</ul>`;
+            if (typeof window.xrRadarSyncCompareButtons === 'function') {
+                window.xrRadarSyncCompareButtons();
+            }
         }).catch(() => {
             if (list) {
                 list.innerHTML = '<p class="empty">The local feed could not be loaded from stored catalog events.</p>';
             }
         });
     }
+}
+
+const navToggle = document.querySelector('[data-nav-toggle]');
+const primaryNav = document.querySelector('[data-primary-nav]');
+if (navToggle && primaryNav) {
+    navToggle.addEventListener('click', () => {
+        const open = ! primaryNav.classList.contains('is-open');
+        primaryNav.classList.toggle('is-open', open);
+        navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+}
+document.querySelectorAll('[data-nav-dropdown]').forEach((dropdown) => {
+    const toggle = dropdown.querySelector('[data-nav-dropdown-toggle]');
+    const menu = dropdown.querySelector('[data-nav-dropdown-menu]');
+    if (! toggle || ! menu) {
+        return;
+    }
+    const setOpen = (open) => {
+        menu.hidden = ! open;
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    toggle.addEventListener('click', () => setOpen(menu.hidden));
+    toggle.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setOpen(true);
+            menu.querySelector('a')?.focus();
+        }
+    });
+    dropdown.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+            setOpen(false);
+            toggle.focus();
+        }
+    });
+    document.addEventListener('click', (event) => {
+        if (! dropdown.contains(event.target)) {
+            setOpen(false);
+        }
+    });
+});
+
+const COMPARE_KEY = 'xr-radar-compare';
+const COMPARE_LIMIT = 4;
+const navigationEntry = performance.getEntriesByType?.('navigation')?.[0];
+const isReload = navigationEntry?.type === 'reload' || performance.navigation?.type === 1;
+if (isReload) {
+    try {
+        sessionStorage.removeItem(COMPARE_KEY);
+    } catch (error) {
+        // Storage is best-effort.
+    }
+}
+const readCompare = () => {
+    try {
+        const parsed = JSON.parse(sessionStorage.getItem(COMPARE_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed.filter((row) => row && row.id) : [];
+    } catch (error) {
+        return [];
+    }
+};
+const writeCompare = (rows) => {
+    try {
+        sessionStorage.setItem(COMPARE_KEY, JSON.stringify(rows.slice(0, COMPARE_LIMIT)));
+    } catch (error) {
+        // Storage is best-effort.
+    }
+};
+const compareDrawer = document.querySelector('[data-compare-drawer]');
+const compareFeedback = (message) => {
+    const node = document.querySelector('[data-compare-feedback]');
+    if (node) {
+        node.textContent = message || '';
+    }
+};
+const syncCompareButtons = () => {
+    const selected = new Set(readCompare().map((row) => String(row.id)));
+    document.querySelectorAll('[data-compare-toggle]').forEach((button) => {
+        const id = String(button.getAttribute('data-project-id') || '');
+        const active = selected.has(id);
+        const name = button.getAttribute('data-full-name') || 'project';
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+        button.setAttribute('aria-label', active ? `Remove ${name} from comparison` : `Add ${name} to comparison`);
+        button.setAttribute('title', active ? `Remove ${name} from comparison` : `Compare ${name}`);
+    });
+};
+window.xrRadarSyncCompareButtons = syncCompareButtons;
+const renderCompareDrawer = () => {
+    if (! compareDrawer) {
+        return;
+    }
+    const rows = readCompare();
+    compareDrawer.hidden = rows.length === 0 && compareDrawer.querySelector('[data-compare-panel]')?.hidden;
+    if (rows.length > 0) {
+        compareDrawer.hidden = false;
+    }
+    const count = document.querySelector('[data-compare-count]');
+    const names = document.querySelector('[data-compare-names]');
+    const selected = document.querySelector('[data-compare-selected]');
+    const deeplink = document.querySelector('[data-compare-deeplink]');
+    if (count) {
+        count.textContent = `${rows.length} selected`;
+    }
+    if (names) {
+        names.textContent = rows.length ? rows.map((row) => row.full_name).join(', ') : 'No projects selected';
+    }
+    if (selected) {
+        selected.innerHTML = rows.map((row) => `<span class="compare-chip">${escapeHtml(row.full_name)} <button type="button" data-compare-remove="${escapeHtml(row.id)}" aria-label="Remove ${escapeHtml(row.full_name)}">Remove</button></span>`).join('');
+        selected.querySelectorAll('[data-compare-remove]').forEach((button) => {
+            button.addEventListener('click', () => {
+                writeCompare(readCompare().filter((row) => String(row.id) !== String(button.getAttribute('data-compare-remove'))));
+                compareFeedback('');
+                renderCompareDrawer();
+                syncCompareButtons();
+            });
+        });
+    }
+    if (deeplink) {
+        deeplink.href = rows.length ? `/compare?ids=${rows.map((row) => row.id).join(',')}` : '/compare';
+    }
+    syncCompareButtons();
+};
+const addCompareProject = (project) => {
+    const rows = readCompare();
+    if (rows.some((row) => String(row.id) === String(project.id))) {
+        compareFeedback(`${project.full_name} is already selected.`);
+        return;
+    }
+    if (rows.length >= COMPARE_LIMIT) {
+        compareFeedback('Four projects are already selected. Remove one before adding another.');
+        if (compareDrawer) {
+            compareDrawer.hidden = false;
+        }
+        return;
+    }
+    rows.push(project);
+    writeCompare(rows);
+    compareFeedback(`${project.full_name} added to comparison.`);
+    if (compareDrawer) {
+        compareDrawer.hidden = false;
+    }
+    renderCompareDrawer();
+};
+const toggleCompareProject = (button) => {
+    const project = {
+        id: Number(button.getAttribute('data-project-id')),
+        full_name: button.getAttribute('data-full-name') || '',
+        name: button.getAttribute('data-project-name') || '',
+        owner: button.getAttribute('data-owner') || '',
+    };
+    if (! project.id) {
+        return;
+    }
+    const rows = readCompare();
+    if (rows.some((row) => String(row.id) === String(project.id))) {
+        writeCompare(rows.filter((row) => String(row.id) !== String(project.id)));
+        compareFeedback(`${project.full_name} removed from comparison.`);
+        renderCompareDrawer();
+        return;
+    }
+    addCompareProject(project);
+};
+document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-compare-toggle]');
+    if (! button) {
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    toggleCompareProject(button);
+});
+const setCompareExpanded = (open) => {
+    const panel = document.querySelector('[data-compare-panel]');
+    const toggle = document.querySelector('[data-compare-expand]');
+    if (! panel || ! toggle) {
+        return;
+    }
+    panel.hidden = ! open;
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+document.querySelector('[data-compare-expand]')?.addEventListener('click', () => {
+    const panel = document.querySelector('[data-compare-panel]');
+    setCompareExpanded(panel?.hidden !== false);
+});
+document.querySelector('[data-compare-close]')?.addEventListener('click', () => setCompareExpanded(false));
+document.querySelector('[data-compare-clear]')?.addEventListener('click', () => {
+    writeCompare([]);
+    compareFeedback('Comparison selection cleared.');
+    setCompareExpanded(false);
+    renderCompareDrawer();
+    if (compareDrawer) {
+        compareDrawer.hidden = true;
+    }
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+        setCompareExpanded(false);
+        const suggest = document.querySelector('[data-compare-suggest]');
+        if (suggest) {
+            suggest.hidden = true;
+        }
+    }
+});
+const compareSearch = document.querySelector('[data-compare-search]');
+const compareSuggest = document.querySelector('[data-compare-suggest]');
+let compareSearchTimer = 0;
+const renderCompareSuggest = (rows) => {
+    if (! compareSuggest || ! compareSearch) {
+        return;
+    }
+    if (! rows.length) {
+        compareSuggest.innerHTML = '<li class="combo-empty">No matching public projects.</li>';
+        compareSuggest.hidden = false;
+        compareSearch.setAttribute('aria-expanded', 'true');
+        return;
+    }
+    compareSuggest.innerHTML = rows.map((row) => `<li role="option" data-compare-pick="${escapeHtml(row.id)}" data-full-name="${escapeHtml(row.full_name)}" data-project-name="${escapeHtml(row.name || '')}" data-owner="${escapeHtml(row.owner || '')}">${escapeHtml(row.full_name)} · ID ${escapeHtml(row.id)}</li>`).join('');
+    compareSuggest.hidden = false;
+    compareSearch.setAttribute('aria-expanded', 'true');
+    compareSuggest.querySelectorAll('[data-compare-pick]').forEach((option) => {
+        option.addEventListener('mousedown', (event) => {
+            event.preventDefault();
+            addCompareProject({
+                id: Number(option.getAttribute('data-compare-pick')),
+                full_name: option.getAttribute('data-full-name') || '',
+                name: option.getAttribute('data-project-name') || '',
+                owner: option.getAttribute('data-owner') || '',
+            });
+            compareSuggest.hidden = true;
+            compareSearch.setAttribute('aria-expanded', 'false');
+        });
+    });
+};
+compareSearch?.addEventListener('input', () => {
+    window.clearTimeout(compareSearchTimer);
+    const query = compareSearch.value.trim();
+    compareSearchTimer = window.setTimeout(async () => {
+        try {
+            const response = await fetch(`/compare/search?q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+            const payload = await response.json();
+            renderCompareSuggest(payload.data || []);
+        } catch (error) {
+            compareFeedback('Project search could not be loaded.');
+        }
+    }, 180);
+});
+document.querySelector('[data-compare-run]')?.addEventListener('click', async () => {
+    const rows = readCompare();
+    const results = document.querySelector('[data-compare-results]');
+    if (! results) {
+        return;
+    }
+    if (rows.length < 1) {
+        compareFeedback('Select at least one project to compare.');
+        return;
+    }
+    try {
+        const response = await fetch(`/compare/facts?ids=${rows.map((row) => row.id).join(',')}`, { headers: { Accept: 'application/json' } });
+        if (! response.ok) {
+            compareFeedback('Comparison could not load stored facts for that selection.');
+            return;
+        }
+        const payload = await response.json();
+        const projects = payload.data || [];
+        const fact = (label, reader) => `<tr><td>${escapeHtml(label)}</td>${projects.map((project) => `<td>${reader(project)}</td>`).join('')}</tr>`;
+        results.hidden = false;
+        results.innerHTML = `<table><caption>Compared projects</caption><thead><tr><th>Fact</th>${projects.map((project) => `<th><a href="/projects/${escapeHtml(project.id)}">${escapeHtml(project.full_name)}</a></th>`).join('')}</tr></thead><tbody>
+            ${fact('Stars', (project) => escapeHtml(project.stars ?? '—'))}
+            ${fact('Forks', (project) => escapeHtml(project.forks ?? '—'))}
+            ${fact('License', (project) => escapeHtml(project.license_spdx || '—'))}
+            ${fact('Languages', (project) => escapeHtml((project.display_languages || []).join(', ') || '—'))}
+            ${fact('Last push', (project) => escapeHtml(project.pushed_at || '—'))}
+            ${fact('Open issues', (project) => escapeHtml(project.open_issue_count ?? '—'))}
+            ${fact('Open bugs', (project) => escapeHtml(project.open_bug_count ?? '—'))}
+            ${fact('Owner', (project) => escapeHtml(project.owner_login || '—'))}
+        </tbody></table>`;
+        compareFeedback('Showing stored comparison facts.');
+    } catch (error) {
+        compareFeedback('Comparison could not load stored facts for that selection.');
+    }
+});
+renderCompareDrawer();
+if (compareDrawer && readCompare().length === 0) {
+    compareDrawer.hidden = true;
+}
+
+const relationshipEl = document.getElementById('relationship-data');
+const relationshipCanvas = document.getElementById('relationship-canvas');
+if (relationshipEl && relationshipCanvas) {
+    const graph = JSON.parse(relationshipEl.textContent);
+    const ctx = relationshipCanvas.getContext('2d');
+    const nodes = (graph.nodes || []).map((node, index) => ({
+        ...node,
+        x: relationshipCanvas.width / 2 + Math.cos(index) * (node.center ? 0 : 140),
+        y: relationshipCanvas.height / 2 + Math.sin(index) * (node.center ? 0 : 140),
+        vx: 0,
+        vy: 0,
+    }));
+    const edges = (graph.edges || []).map((edge) => ({
+        ...edge,
+        source: nodes.find((node) => node.center),
+        target: nodes.find((node) => String(node.id) === String(edge.account_id)),
+    })).filter((edge) => edge.source && edge.target);
+    let selected = null;
+    const evidence = document.querySelector('[data-relationship-evidence]');
+    const showEvidence = (edge) => {
+        selected = edge;
+        if (! evidence) {
+            return;
+        }
+        if (! edge) {
+            evidence.textContent = 'Hover or select an edge to see shared repositories, contribution counts, interaction types, and coverage limitations.';
+            return;
+        }
+        const repos = (edge.shared_repositories || []).map((row) => `${row.full_name} (${row.center_commits ?? '—'} / ${row.neighbor_commits} commits, ${row.coverage})`).join('; ');
+        evidence.textContent = `${edge.login}: shared repositories ${edge.shared_repository_count}. ${repos || 'No shared commit snapshot.'} Issues ${edge.issue_interactions}, pull requests ${edge.pull_interactions}, reviews ${edge.review_interactions}. ${(edge.limitations || []).join(' ')}`;
+    };
+    const tick = () => {
+        nodes.forEach((node) => {
+            if (node.center) {
+                node.x = relationshipCanvas.width / 2;
+                node.y = relationshipCanvas.height / 2;
+                return;
+            }
+            node.vx += (relationshipCanvas.width / 2 - node.x) * 0.002;
+            node.vy += (relationshipCanvas.height / 2 - node.y) * 0.002;
+        });
+        for (let i = 0; i < nodes.length; i += 1) {
+            for (let j = i + 1; j < nodes.length; j += 1) {
+                const dx = nodes[i].x - nodes[j].x;
+                const dy = nodes[i].y - nodes[j].y;
+                const dist = Math.max(24, Math.hypot(dx, dy));
+                const force = 180 / (dist * dist);
+                nodes[i].vx += dx * force;
+                nodes[i].vy += dy * force;
+                nodes[j].vx -= dx * force;
+                nodes[j].vy -= dy * force;
+            }
+        }
+        edges.forEach((edge) => {
+            const dx = edge.target.x - edge.source.x;
+            const dy = edge.target.y - edge.source.y;
+            edge.target.vx -= dx * 0.01;
+            edge.target.vy -= dy * 0.01;
+        });
+        nodes.forEach((node) => {
+            if (node.center) {
+                return;
+            }
+            node.x = Math.min(relationshipCanvas.width - 24, Math.max(24, node.x + node.vx));
+            node.y = Math.min(relationshipCanvas.height - 24, Math.max(24, node.y + node.vy));
+            node.vx *= 0.8;
+            node.vy *= 0.8;
+        });
+    };
+    const draw = () => {
+        if (! ctx) {
+            return;
+        }
+        const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#1c1915';
+        const teal = getComputedStyle(document.documentElement).getPropertyValue('--teal').trim() || '#0f5f5c';
+        ctx.clearRect(0, 0, relationshipCanvas.width, relationshipCanvas.height);
+        edges.forEach((edge) => {
+            ctx.beginPath();
+            ctx.moveTo(edge.source.x, edge.source.y);
+            ctx.lineTo(edge.target.x, edge.target.y);
+            ctx.strokeStyle = selected === edge ? teal : '#8a8478';
+            ctx.lineWidth = selected === edge ? 3 : 1.4;
+            ctx.stroke();
+        });
+        nodes.forEach((node) => {
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, node.center ? 16 : 11, 0, Math.PI * 2);
+            ctx.fillStyle = node.center ? teal : (node.kind === 'automation' ? '#8a4b12' : '#3d5a80');
+            ctx.fill();
+            ctx.fillStyle = ink;
+            ctx.font = '12px "Source Sans 3", sans-serif';
+            ctx.fillText(node.login, node.x + 14, node.y + 4);
+        });
+    };
+    const hitEdge = (x, y) => edges.find((edge) => {
+        const dx = edge.target.x - edge.source.x;
+        const dy = edge.target.y - edge.source.y;
+        const length = Math.max(1, Math.hypot(dx, dy));
+        const t = Math.max(0, Math.min(1, ((x - edge.source.x) * dx + (y - edge.source.y) * dy) / (length * length)));
+        const px = edge.source.x + t * dx;
+        const py = edge.source.y + t * dy;
+        return Math.hypot(x - px, y - py) < 8;
+    }) || null;
+    const canvasPoint = (event) => {
+        const rect = relationshipCanvas.getBoundingClientRect();
+        return {
+            x: (event.clientX - rect.left) * (relationshipCanvas.width / rect.width),
+            y: (event.clientY - rect.top) * (relationshipCanvas.height / rect.height),
+        };
+    };
+    relationshipCanvas.addEventListener('mousemove', (event) => {
+        const point = canvasPoint(event);
+        showEvidence(hitEdge(point.x, point.y));
+        draw();
+    });
+    relationshipCanvas.addEventListener('click', (event) => {
+        const point = canvasPoint(event);
+        const node = nodes.find((item) => Math.hypot(item.x - point.x, item.y - point.y) < 14);
+        if (node && ! node.center && node.href) {
+            window.location.href = node.href;
+            return;
+        }
+        showEvidence(hitEdge(point.x, point.y));
+        draw();
+    });
+    let frames = 0;
+    const loop = () => {
+        tick();
+        draw();
+        frames += 1;
+        if (frames < 180) {
+            window.requestAnimationFrame(loop);
+        }
+    };
+    loop();
 }

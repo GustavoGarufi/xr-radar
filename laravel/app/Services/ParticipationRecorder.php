@@ -60,18 +60,24 @@ class ParticipationRecorder
         $contributorCovered = $this->hasContributorCoverage($projects);
         $partial = $this->hasPartialCoverage($projects);
 
+        $latest = $this->latestContributionRows($accountId, $projects->pluck('id'));
+
         return [
             'owned_repositories' => Project::query()->publiclyVisible()->where('owner_account_id', $accountId)->count(),
             'commit_contributions' => $contributorCovered
-                ? RepositoryContributor::query()
-                    ->where('account_id', $accountId)
-                    ->whereIn('project_id', $projects->pluck('id')->all() ?: [0])
-                    ->pluck('project_id')
-                    ->unique()
-                    ->count()
+                ? $latest->pluck('project_id')->unique()->count()
+                : null,
+            'projects_contributed_to' => $contributorCovered
+                ? $latest->pluck('project_id')->unique()->count()
+                : null,
+            'observed_commit_count' => $contributorCovered
+                ? (int) $latest->sum('contributions')
                 : null,
             'issues_reported' => $issueCovered
                 ? Issue::query()->where('reporter_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
+                : null,
+            'bugs_reported' => $issueCovered
+                ? Issue::query()->where('reporter_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->where('labels', 'like', '%bug%')->count()
                 : null,
             'issues_closed' => $issueCovered
                 ? Issue::query()->where('closer_account_id', $accountId)->whereHas('project', fn ($query) => $query->publiclyVisible())->count()
@@ -122,7 +128,10 @@ class ParticipationRecorder
             'observed_on' => $row?->observed_on?->toDateString(),
             'owned_repositories' => $counters['owned_repositories'],
             'commit_contributions' => $counters['commit_contributions'],
+            'projects_contributed_to' => $counters['projects_contributed_to'],
+            'observed_commit_count' => $counters['observed_commit_count'],
             'issues_reported' => $counters['issues_reported'],
+            'bugs_reported' => $counters['bugs_reported'],
             'issues_closed' => $counters['issues_closed'],
             'pull_requests_opened' => $counters['pull_requests_opened'],
             'reviews_submitted' => $counters['reviews_submitted'],
@@ -149,6 +158,34 @@ class ParticipationRecorder
             'reviews_submitted' => $counters['reviews_submitted'],
             'pull_requests_merged' => $counters['pull_requests_merged'],
         ];
+    }
+
+    /**
+     * @param  Collection<int, int|string>  $projectIds
+     * @return Collection<int, RepositoryContributor>
+     */
+    private function latestContributionRows(int $accountId, Collection $projectIds): Collection
+    {
+        if ($projectIds->isEmpty()) {
+            return collect();
+        }
+
+        $latestByProject = RepositoryContributor::query()
+            ->whereIn('project_id', $projectIds->all())
+            ->selectRaw('project_id, max(observed_on) as latest_on')
+            ->groupBy('project_id')
+            ->pluck('latest_on', 'project_id');
+
+        return RepositoryContributor::query()
+            ->where('account_id', $accountId)
+            ->whereIn('project_id', $projectIds->all())
+            ->get()
+            ->filter(function (RepositoryContributor $row) use ($latestByProject) {
+                $latestDay = $latestByProject[$row->project_id] ?? null;
+
+                return $latestDay && $row->observed_on->toDateString() === \Carbon\CarbonImmutable::parse($latestDay)->toDateString();
+            })
+            ->values();
     }
 
     /**

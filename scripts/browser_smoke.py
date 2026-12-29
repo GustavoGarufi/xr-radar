@@ -73,13 +73,19 @@ def main() -> int:
         raise SystemExit("Overview is missing the seven-day list")
     if "Get started" not in overview or "info-tip-trigger" not in overview:
         raise SystemExit("Overview is missing Get started or info icons")
-    nav_start = overview.find('<nav aria-label="Primary">')
+    nav_start = overview.find('aria-label="Primary"')
     nav_end = overview.find("</nav>", nav_start)
     nav = overview[nav_start:nav_end] if nav_start != -1 and nav_end != -1 else ""
-    expected_nav = ["Overview", "Directory", "Accounts", "Emerging", "Aggregations", "Compare", "Library", "Feed", "Get started"]
-    positions = [nav.find(">" + label + "</a>") for label in expected_nav]
+    expected_nav = ["Overview", "Directory", "Projects", "Accounts", "Emerging", "Analytics", "Library"]
+    positions = [nav.find(label) for label in expected_nav]
     if any(position < 0 for position in positions) or positions != sorted(positions):
         raise SystemExit("Primary navigation order is wrong")
+    if ">Compare</a>" in nav or ">Feed</a>" in nav or ">Aggregations</a>" in nav:
+        raise SystemExit("Primary navigation still has a retired standalone item")
+    if "Get started" not in nav or "Admin" not in nav:
+        raise SystemExit("Primary navigation is missing Get started or Admin")
+    if "data-compare-drawer" not in overview:
+        raise SystemExit("Overview is missing the comparison drawer")
     if ">API</a>" in nav:
         raise SystemExit("Primary navigation still has an API link")
     started = fetch("/get-started")
@@ -94,7 +100,7 @@ def main() -> int:
     if "Directory" not in spider:
         raise SystemExit("Directory search did not render")
     accounts = fetch("/accounts")
-    if "Accounts" not in accounts or "Developers and organizations" not in accounts and "No accounts match these filters." not in accounts:
+    if "Accounts" not in accounts or "Community participation" not in accounts and "No accounts match these filters." not in accounts:
         raise SystemExit("Account directory did not render")
     spider_accounts = fetch("/accounts?q=spider")
     spider_accounts_upper = fetch("/accounts?q=SPIDER")
@@ -111,10 +117,10 @@ def main() -> int:
     if "Emerging projects" not in overview or "New from established XR contributors" not in overview:
         raise SystemExit("Overview is missing emerging sections")
     aggregations = fetch("/aggregations")
-    if "Language trends" not in aggregations or "Category trends" not in aggregations:
-        raise SystemExit("Aggregations is missing trend series")
+    if "Analytics" not in aggregations or "Language trends" not in aggregations or "Category trends" not in aggregations:
+        raise SystemExit("Analytics is missing trend series")
     if "Absolute growth" not in aggregations or "Proportional share" not in aggregations:
-        raise SystemExit("Aggregations is missing separate trend series")
+        raise SystemExit("Analytics is missing separate trend series")
     compare = fetch("/compare")
     if "Compare" not in compare or "Project IDs" not in compare:
         raise SystemExit("Compare page did not render")
@@ -123,7 +129,10 @@ def main() -> int:
         raise SystemExit("Library page did not render")
     feed = fetch("/feed")
     if "Feed" not in feed or "does not call GitHub" not in feed:
-        raise SystemExit("Feed page did not render")
+        raise SystemExit("Feed tab did not render")
+    library_feed = fetch("/library?tab=feed")
+    if "does not call GitHub" not in library_feed:
+        raise SystemExit("Library feed tab did not render")
     if "Follow" not in started and "creator Follow" not in started:
         raise SystemExit("Get started is missing creator follow help")
     project_html = ""
@@ -138,6 +147,10 @@ def main() -> int:
                 raise SystemExit("Project page is missing the contributor list")
             if "Related through shared owners" not in project_html or "Related through shared contributors" not in project_html:
                 raise SystemExit("Project page is missing related edges")
+            if "data-compare-toggle" not in project_html:
+                raise SystemExit("Project page is missing the comparison button")
+            if "Language mix" not in project_html:
+                raise SystemExit("Project overview tab is missing language mix")
             compare_html = fetch("/compare?ids=" + str(first["id"]))
             if first.get("full_name") and first["full_name"] not in compare_html:
                 raise SystemExit("Compare page did not show the visible project")
@@ -147,23 +160,32 @@ def main() -> int:
                 raise SystemExit("Compare page is missing stored health signals")
             if "quality_score" in compare_html:
                 raise SystemExit("Compare page added a quality score")
-            if "Documented compatibility" not in project_html:
-                raise SystemExit("Project page is missing documented compatibility")
+            if "Documented compatibility" in project_html:
+                raise SystemExit("Project overview tab still shows the health compatibility panel")
             issues_html = fetch("/projects/" + str(first["id"]) + "?tab=issues")
             if "Contribution opportunities" not in issues_html:
                 raise SystemExit("Project issues tab did not render")
+            if "Language mix" in issues_html:
+                raise SystemExit("Project issues tab still shows the overview language panel")
             pulls_html = fetch("/projects/" + str(first["id"]) + "?tab=pulls")
             if "Stored pull requests" not in pulls_html:
                 raise SystemExit("Project pull request tab did not render")
             health_html = fetch("/projects/" + str(first["id"]) + "?tab=health")
             if "Project health" not in health_html:
                 raise SystemExit("Project health tab did not render")
+            if "Documented compatibility" not in health_html:
+                raise SystemExit("Project health tab is missing documented compatibility")
+            search_html = fetch("/compare/search?q=" + str(first["id"]))
+            if str(first["id"]) not in search_html:
+                raise SystemExit("Compare search did not find the catalog ID")
             if first.get("owner_account_id"):
                 account_html = fetch("/accounts/" + str(first["owner_account_id"]))
                 if "Owned repositories" not in account_html:
                     raise SystemExit("Account page did not render")
                 if "Participation" not in account_html:
                     raise SystemExit("Account page is missing participation")
+                if "Observed relationships" not in account_html or "Accessible relationship list" not in account_html:
+                    raise SystemExit("Account page is missing the relationship graph")
     except SystemExit:
         raise
     except Exception as exc:

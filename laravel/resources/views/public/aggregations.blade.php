@@ -1,8 +1,8 @@
 @extends('layouts.public')
-@section('title', 'XR Radar — Aggregations')
+@section('title', 'XR Radar — Analytics')
 @section('content')
     <section class="hero compact">
-        <h1>Aggregations</h1>
+        <h1>Analytics</h1>
         <p class="lede">Counts use the public catalog only. A project can contribute to more than one language. Language lists come from GitHub’s languages API after a successful fetch; until then the stored primary language is used.</p>
     </section>
 
@@ -108,7 +108,12 @@
                 <tbody>
                 @forelse($starred as $project)
                     <tr>
-                        <td data-sort-value="{{ $project->full_name }}"><a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a></td>
+                        <td data-sort-value="{{ $project->full_name }}">
+                            <span class="project-name-row">
+                                <a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a>
+                                @include('public.partials.compare-toggle', ['project' => $project])
+                            </span>
+                        </td>
                         <td data-sort-value="{{ $project->displayLanguages()[0] ?? '' }}">@include('public.partials.language-badges', ['project' => $project])</td>
                         <td data-sort-value="{{ $project->license_spdx }}">{{ $project->license_spdx }}</td>
                         <td class="tabular" data-sort-value="{{ $project->stars ?? '' }}">{{ $project->stars ?? '—' }}</td>

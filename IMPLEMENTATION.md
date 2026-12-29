@@ -30,6 +30,7 @@
 - Finished product polish: Get started and info-icon copy match shipped public surfaces, leftover portfolio wording and CI 8080 vs local 19090 notes are aligned, publication policy and nullable counts stay disclosed, and public layouts stay usable at 390, 768 and 1440 pixels.
 - Raised conservative first-collection limits, kept participation counters null without per-account coverage, and marked capped issue or pull history incomplete.
 - Added a searchable account directory, emerging lists distinct from lookout, operator-managed creator tracking, a Filament candidate browser, compare health blanks, and independent account profile refresh.
+- Consolidated public navigation, moved comparison into a sticky drawer, made project tabs genuine content panels, redesigned the account directory around stored participation, and added observed account relationship graphs.
 
 ## Outstanding
 

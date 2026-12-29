@@ -16,7 +16,7 @@ The browser talks only to Laravel. Workers call the collector on the Compose net
 
 Public pages keep a **Get started** tab and page for the first path through the catalog. Tables, graphs, and similar surfaces keep a small ⓘ icon whose copy is updated when that surface changes.
 
-Public routes are `/`, `/projects`, `/projects/{id}`, `/accounts`, `/accounts/{id}`, `/emerging`, `/aggregations`, `/compare`, `/library`, `/feed` and `/get-started`. Header order is Overview, Directory, Accounts, Emerging, Aggregations, Compare, Library, Feed, Get started, then Admin. There is no API header link. `/accounts` searches developers and organizations without regard to letter case. `/emerging` and `/api/v1/emerging` list accepted catalog projects distinct from the 90-day lookout, including established-contributor and operator-tracked creator leads. Compare shows stored health signals and leaves missing values blank.
+Public routes are `/`, `/projects`, `/projects/{id}`, `/accounts`, `/accounts/{id}`, `/emerging`, `/aggregations`, `/compare`, `/library`, `/feed` and `/get-started`. Header order is Overview, Directory with Projects and Accounts, Emerging, Analytics, Library, Get started, Admin, then the theme toggle. There is no API header link. `/accounts` searches and sorts community participation across the eligible catalog. Human accounts, organizations, and automation stay separate. `/emerging` and `/api/v1/emerging` list accepted catalog projects distinct from the 90-day lookout, including established-contributor and operator-tracked creator leads. Comparison uses a sticky drawer and stored facts. `/compare` remains a deep-link fallback. `/feed` opens the Library feed tab.
 
 ## Collector operations
 

@@ -227,28 +227,7 @@ class CatalogQuery
 
     public function accountDirectory(array $filters): LengthAwarePaginator
     {
-        $query = GithubAccount::query()->withPublicCatalogPresence();
-        if (! empty($filters['q'])) {
-            $term = '%'.$filters['q'].'%';
-            $query->where(function (Builder $inner) use ($term) {
-                $inner->whereLike('login', $term)
-                    ->orWhereLike('account_type', $term)
-                    ->orWhereHas('ownedProjects', function (Builder $project) use ($term) {
-                        $project->publiclyVisible()->where(function (Builder $owned) use ($term) {
-                            $owned->whereLike('full_name', $term)
-                                ->orWhereLike('name', $term);
-                        });
-                    });
-            });
-        }
-        if (($filters['type'] ?? null) === 'user') {
-            $query->where('account_type', 'User');
-        }
-        if (($filters['type'] ?? null) === 'organization') {
-            $query->where('account_type', 'Organization');
-        }
-
-        return $query->orderBy('login')->orderBy('id')->paginate(min(100, (int) ($filters['per_page'] ?? 20)))->withQueryString();
+        return app(AccountDirectoryQuery::class)->paginate($filters);
     }
 
     /**
@@ -380,13 +359,20 @@ class CatalogQuery
     /**
      * @return array<string, mixed>
      */
-    public function projectIssues(Project $project): array
+    public function projectIssues(Project $project, ?string $state = null, bool $bugsOnly = false): array
     {
         $project->loadMissing('issueSyncCursor');
         $cursor = $project->issueSyncCursor;
-        $rows = Issue::query()
+        $query = Issue::query()
             ->with(['reporter', 'closer'])
-            ->where('project_id', $project->id)
+            ->where('project_id', $project->id);
+        if (in_array($state, ['open', 'closed'], true)) {
+            $query->where('state', $state);
+        }
+        if ($bugsOnly) {
+            $query->where('labels', 'like', '%bug%');
+        }
+        $rows = $query
             ->orderByDesc('github_updated_at')
             ->orderBy('id')
             ->limit(50)

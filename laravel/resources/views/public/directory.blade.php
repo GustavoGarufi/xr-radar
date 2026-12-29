@@ -123,7 +123,10 @@
                 @foreach($projects as $project)
                     <tr>
                         <td>
-                            <a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a>
+                            <span class="project-name-row">
+                                <a href="{{ route('project', $project->id) }}">{{ $project->full_name }}</a>
+                                @include('public.partials.compare-toggle', ['project' => $project])
+                            </span>
                             @if($project->metadataNeverRefreshed()) <span class="never-refreshed">Never refreshed</span> @elseif($project->metadataIsStale()) <span class="stale">Stale</span> @endif
                             @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])
                         </td>
@@ -140,7 +143,10 @@
         <div class="card-list mobile-only">
             @foreach($projects as $project)
                 <article class="project-card">
-                    <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                    <span class="project-name-row">
+                        <a href="{{ route('project', $project->id) }}"><strong>{{ $project->full_name }}</strong></a>
+                        @include('public.partials.compare-toggle', ['project' => $project])
+                    </span>
                     @if($project->metadataNeverRefreshed()) <span class="never-refreshed">Never refreshed</span> @elseif($project->metadataIsStale()) <span class="stale">Stale</span> @endif
                     <span>{{ $project->description ?: 'No description provided.' }}</span>
                     @include('public.partials.topic-badges', ['project' => $project, 'filters' => $filters])

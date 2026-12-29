@@ -3,7 +3,10 @@
 @section('content')
     <p class="eyebrow"><a href="{{ route('directory') }}">Directory</a></p>
     <section class="hero compact">
-        <h1>{{ $project->full_name }}</h1>
+        <div class="project-title-row">
+            <h1>{{ $project->full_name }}</h1>
+            @include('public.partials.compare-toggle', ['project' => $project])
+        </div>
         <p class="lede">{{ $project->description ?: 'No description provided.' }}</p>
         <p><a href="{{ $project->html_url }}" rel="noreferrer">Open on GitHub</a></p>
         @if($project->ownerAccount)
@@ -19,8 +22,7 @@
             <p>Owner: {{ $project->owner }} · Original creator not established</p>
         @endif
         @include('public.partials.local-actions', ['project' => $project])
-        <p><a href="{{ route('compare', ['ids' => $project->id]) }}">Compare this project</a></p>
-        <p class="hint">Star, watch, and creator follow are stored in this browser. Follow requires a durable account ID. GitHub login is not required.</p>
+        <p class="hint">Star, watch, and creator follow are stored in this browser. Follow requires a durable account ID. GitHub login is not required. Use the comparison button beside the project name to add this project to the comparison drawer.</p>
         <nav class="range project-tabs" aria-label="Project sections">
             <a href="{{ route('project', $project->id) }}" @if(($tab ?? 'overview') === 'overview') aria-current="page" @endif>Overview</a>
             <a href="{{ route('project', ['id' => $project->id, 'tab' => 'issues']) }}" @if(($tab ?? '') === 'issues') aria-current="page" @endif>Issues</a>
@@ -47,6 +49,7 @@
     </section>
     <p class="hint">Collected open issues exclude pull requests. Open bugs are open issues labeled <code>bug</code>. Counts come from GitHub search and stay blank until collected. GitHub’s repository metadata count includes pull requests and is not this figure. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. {{ $difficulty['detail'] }}</p>
 
+    @if(($tab ?? 'overview') === 'overview')
     <section class="panel">
         <div class="surface-head">
             <h2>Signals</h2>
@@ -285,7 +288,12 @@
                 <tbody>
                 @forelse($relatedView['shared_owners'] as $row)
                     <tr>
-                        <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                        <td>
+                            <span class="project-name-row">
+                                <a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a>
+                                @include('public.partials.compare-toggle', ['projectId' => $row['project_id'], 'fullName' => $row['full_name'], 'name' => $row['full_name']])
+                            </span>
+                        </td>
                         <td>{{ $row['role_label'] }}</td>
                     </tr>
                 @empty
@@ -321,7 +329,12 @@
                 <tbody>
                 @forelse($relatedView['shared_contributors'] as $row)
                     <tr>
-                        <td><a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a></td>
+                        <td>
+                            <span class="project-name-row">
+                                <a href="{{ route('project', $row['project_id']) }}">{{ $row['full_name'] }}</a>
+                                @include('public.partials.compare-toggle', ['projectId' => $row['project_id'], 'fullName' => $row['full_name'], 'name' => $row['full_name']])
+                            </span>
+                        </td>
                         <td>{{ $row['role_label'] }}</td>
                         <td class="tabular" data-sort-value="{{ $row['shared_account_count'] }}">{{ $row['shared_account_count'] }}</td>
                         <td>{{ $row['incomplete'] ? 'Incomplete' : 'Stored snapshot' }}</td>
@@ -334,6 +347,7 @@
         </div>
         {{ $relatedView['shared_contributors']->onEachSide(1)->links('public.pagination') }}
     </section>
+    @endif
 
     @if(($tab ?? 'overview') === 'issues')
         <section class="panel">
@@ -344,7 +358,24 @@
                     'text' => 'These rows come from GitHub issue lists. Pull requests are dropped from this table and stored on the pull request tab. Coverage and the last since cursor are shown. A capped sync stays incomplete. Opportunity labels come from GitHub. /api/v1/projects/{id}/issues returns the same stored rows.',
                 ])
             </div>
-            <p class="hint">Coverage: {{ $issueView['coverage'] }}. Last since cursor: {{ $issueView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $issueView['sample_note'] }}</p>
+            <p class="hint">Coverage: {{ $issueView['coverage'] }}. {{ $project->issueHistoryFreshnessLabel() }}. Last since cursor: {{ $issueView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $issueView['sample_note'] }}</p>
+            <form class="filters" method="get" action="{{ route('project', $project->id) }}">
+                <input type="hidden" name="tab" value="issues">
+                <label>State
+                    <select name="issue_state">
+                        <option value="">Any</option>
+                        <option value="open" @selected(($issueState ?? '') === 'open')>Open</option>
+                        <option value="closed" @selected(($issueState ?? '') === 'closed')>Closed</option>
+                    </select>
+                </label>
+                <label>Bugs
+                    <select name="issue_bugs">
+                        <option value="">Any issue</option>
+                        <option value="1" @selected(! empty($issueBugs))>Labeled bug</option>
+                    </select>
+                </label>
+                <button type="submit">Apply</button>
+            </form>
             <div class="table-wrap">
             <table class="sortable-table">
                 <caption>Stored issues</caption>
@@ -415,7 +446,7 @@
                     'text' => 'These rows come from GitHub pull request lists. Author, merger, and sampled reviewers stay distinct roles. Coverage and the last since cursor are shown. Review sampling is incomplete by design. /api/v1/projects/{id}/pulls returns the same stored rows.',
                 ])
             </div>
-            <p class="hint">Coverage: {{ $pullView['coverage'] }}. Last since cursor: {{ $pullView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $pullView['sample_note'] }}</p>
+            <p class="hint">Coverage: {{ $pullView['coverage'] }}. {{ $project->pullFreshnessLabel() }}. Last since cursor: {{ $pullView['since']?->utc()->toIso8601String() ?: 'none yet' }}. {{ $pullView['sample_note'] }}</p>
             <div class="table-wrap">
             <table class="sortable-table">
                 <caption>Stored pull requests</caption>
@@ -447,7 +478,18 @@
                                 —
                             @endif
                         </td>
-                        <td>{{ $pull->reviews_sampled ? $pull->reviews->count().' sampled' : 'Not sampled' }}</td>
+                        <td>
+                            @if($pull->reviews_sampled)
+                                {{ $pull->reviews->count() }} sampled
+                                @foreach($pull->reviews as $review)
+                                    @if($review->reviewer)
+                                        · <a href="{{ route('account', $review->reviewer->id) }}">{{ $review->reviewer->login }}</a>
+                                    @endif
+                                @endforeach
+                            @else
+                                Not sampled
+                            @endif
+                        </td>
                     </tr>
                 @empty
                     <tr><td colspan="6">{{ $pullView['never_collected'] ? 'Pull request history has not been collected yet.' : 'No pull requests are stored for this project.' }}</td></tr>
@@ -488,8 +530,6 @@
                 @endforeach
             </dl>
         </section>
-    @endif
-
     <section class="panel">
         <div class="surface-head">
             <h2>Documented compatibility</h2>
@@ -529,7 +569,9 @@
             </div>
         @endif
     </section>
+    @endif
 
+    @if(($tab ?? 'overview') === 'overview')
     <section class="panel">
         <div class="surface-head">
             <h2>Observed releases</h2>
@@ -552,11 +594,14 @@
             @endforelse
         </ul>
     </section>
+    @endif
 @endsection
 
 @push('scripts')
+@if(($tab ?? 'overview') === 'overview')
 <script type="application/json" id="project-data">@json($observations->map(fn ($row) => ['date' => $row->observed_on->toDateString(), 'stars' => $row->stars, 'forks' => $row->forks])->values())</script>
 @if($languageMix->isNotEmpty())
 <script type="application/json" id="language-data">@json($languageMix)</script>
+@endif
 @endif
 @endpush

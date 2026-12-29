@@ -54,6 +54,7 @@ class PriorityFourDirectoryTest extends TestCase
         $this->get('/accounts')
             ->assertOk()
             ->assertSee('About the account directory')
+            ->assertSee('Community participation')
             ->assertSee('Get started');
     }
 

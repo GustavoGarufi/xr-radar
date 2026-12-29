@@ -34,7 +34,7 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('GitHub’s repository open-issue count includes pull requests')
             ->assertSee('What this catalog is')
             ->assertSee('Follow these steps in order')
-            ->assertSee('Get started tab after Feed')
+            ->assertSee('Get started icon in the header')
             ->assertSee('Incomplete or sampled coverage stays labeled')
             ->assertDontSee('portfolio catalog')
             ->assertDontSee('>API</a>', false);
@@ -43,10 +43,15 @@ class CatalogAndCollectionTest extends TestCase
             ->assertSee('XR Radar is a public catalog of XR software.')
             ->assertDontSee('portfolio catalog');
         $overview = $this->get('/')->assertOk()->getContent();
-        $this->assertTrue(strpos($overview, '>Aggregations</a>') < strpos($overview, '>Compare</a>'));
-        $this->assertTrue(strpos($overview, '>Compare</a>') < strpos($overview, '>Library</a>'));
-        $this->assertTrue(strpos($overview, '>Library</a>') < strpos($overview, '>Feed</a>'));
-        $this->assertTrue(strpos($overview, '>Feed</a>') < strpos($overview, '>Get started</a>'));
+        $this->assertTrue(strpos($overview, '>Overview</a>') < strpos($overview, '>Directory</button>'));
+        $this->assertTrue(strpos($overview, '>Projects</a>') < strpos($overview, '>Accounts</a>'));
+        $this->assertTrue(strpos($overview, '>Emerging</a>') < strpos($overview, '>Analytics</a>'));
+        $this->assertTrue(strpos($overview, '>Analytics</a>') < strpos($overview, '>Library</a>'));
+        $this->assertStringNotContainsString('>Compare</a>', $overview);
+        $this->assertStringNotContainsString('>Feed</a>', $overview);
+        $this->assertStringNotContainsString('>Aggregations</a>', $overview);
+        $this->assertStringContainsString('aria-label="Get started"', $overview);
+        $this->assertStringContainsString('data-compare-drawer', $overview);
         $this->assertStringNotContainsString('>API</a>', $overview);
     }
 

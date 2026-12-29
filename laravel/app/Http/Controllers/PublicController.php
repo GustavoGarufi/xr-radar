@@ -57,7 +57,11 @@ class PublicController extends Controller
     {
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
-            'type' => ['nullable', 'in:user,organization'],
+            'type' => ['nullable', 'in:user,organization,human,automation,bot'],
+            'kind' => ['nullable', 'in:human,organization,automation,user,bot'],
+            'tag' => ['nullable', 'in:project_owner,core_contributor,cross_project_contributor,bug_reporter,reviewer,maintainer,high_activity,organization,automation'],
+            'sort' => ['nullable', 'in:participation,login,kind,commits,projects,owned,issues,bugs,closed,pulls,merged,reviews,recent'],
+            'dir' => ['nullable', 'in:asc,desc'],
         ]);
 
         return view('public.accounts', [
@@ -88,9 +92,55 @@ class PublicController extends Controller
         return view('public.compare', $comparison);
     }
 
-    public function library(): View
+    public function compareSearch(Request $request): JsonResponse
     {
-        return view('public.library');
+        $filters = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $term = trim((string) ($filters['q'] ?? ''));
+        $query = $this->catalog->visible()->orderBy('full_name')->limit(8);
+        if ($term !== '') {
+            $query->where(function ($inner) use ($term) {
+                $inner->whereLike('full_name', '%'.$term.'%')
+                    ->orWhereLike('name', '%'.$term.'%')
+                    ->orWhereLike('owner', '%'.$term.'%');
+                if (ctype_digit($term)) {
+                    $inner->orWhere('id', (int) $term);
+                }
+            });
+        }
+
+        return response()->json([
+            'data' => $query->get(['id', 'full_name', 'name', 'owner'])->map(fn ($project) => [
+                'id' => $project->id,
+                'full_name' => $project->full_name,
+                'name' => $project->name,
+                'owner' => $project->owner,
+            ])->values(),
+        ]);
+    }
+
+    public function compareFacts(Request $request): JsonResponse
+    {
+        $ids = $this->parseCompareIds($request->query('ids'));
+        $comparison = $this->analytics->compare($ids);
+
+        return response()->json([
+            'data' => $comparison['projects'],
+            'limit' => $comparison['limit'],
+        ]);
+    }
+
+    public function library(Request $request): View
+    {
+        $tab = in_array($request->query('tab'), ['starred', 'watched', 'followed', 'searches', 'feed'], true)
+            ? $request->query('tab')
+            : 'starred';
+
+        return view('public.library', [
+            'tab' => $tab,
+            'windowDays' => CatalogFeed::WINDOW_DAYS,
+        ]);
     }
 
     public function libraryResolve(Request $request): JsonResponse
@@ -113,7 +163,8 @@ class PublicController extends Controller
 
     public function feed(): View
     {
-        return view('public.feed', [
+        return view('public.library', [
+            'tab' => 'feed',
             'windowDays' => CatalogFeed::WINDOW_DAYS,
         ]);
     }
@@ -140,6 +191,8 @@ class PublicController extends Controller
             $observations = $observations->filter(fn ($row) => $row->observed_on->toDateString() >= $from)->values();
         }
 
+        $issueState = in_array(request('issue_state'), ['open', 'closed'], true) ? request('issue_state') : null;
+        $issueBugs = request('issue_bugs') === '1';
         $languageRows = $project->languages;
         $languageTotal = (int) $languageRows->sum('bytes');
         $latestObservation = $project->observations->sortByDesc(fn ($row) => $row->observed_on->toDateString())->first();
@@ -197,7 +250,9 @@ class PublicController extends Controller
             'difficulty' => $project->difficultySignal(),
             'contributorView' => $this->catalog->projectContributors($project),
             'tab' => in_array(request('tab'), ['issues', 'pulls', 'health'], true) ? request('tab') : 'overview',
-            'issueView' => $this->catalog->projectIssues($project),
+            'issueView' => $this->catalog->projectIssues($project, $issueState, $issueBugs),
+            'issueState' => $issueState,
+            'issueBugs' => $issueBugs,
             'pullView' => $this->catalog->projectPulls($project),
             'opportunityView' => $this->catalog->projectOpportunities($project),
             'healthView' => $this->catalog->projectHealth($project),
@@ -213,9 +268,15 @@ class PublicController extends Controller
     public function account(int $id): View
     {
         $account = $this->catalog->account($id);
+        $profile = $this->catalog->accountProfile($account);
+        $presented = app(\App\Services\AccountDirectoryQuery::class)->present($account);
+        $expanded = request('graph') === 'expanded';
+        $includeAutomation = request('automation') === '1';
 
         return view('public.account', [
-            ...$this->catalog->accountProfile($account),
+            ...$profile,
+            'directory' => $presented,
+            'relationshipGraph' => app(\App\Services\AccountRelationshipGraph::class)->forAccount($account, $expanded, $includeAutomation),
             'repositoryGraph' => $this->analytics->accountRepositories(
                 $account,
                 max(1, (int) request('page', 1)),

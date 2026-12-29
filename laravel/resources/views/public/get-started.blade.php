@@ -4,7 +4,7 @@
     <section class="hero compact">
         <p class="eyebrow">How to use the catalog</p>
         <h1>Get started</h1>
-        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, Accounts, Emerging, project pages, Aggregations, Compare, Library, and Feed. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
+        <p class="lede">XR Radar is a public catalog of XR software. It stores GitHub metadata for accepted public XR repositories, then shows those stored facts on Overview, Directory, Accounts, Emerging, project pages, Analytics, Library, and the comparison drawer. This page is the first path through the site. Each table, graph, metric group, and similar surface also has a small ⓘ icon with a local explanation.</p>
     </section>
 
     <section class="panel">
@@ -21,7 +21,7 @@
 
     <section class="panel">
         <h2>First path</h2>
-        <p>Follow these steps in order the first time you use the catalog. Each step opens a public page. You can return here from the Get started tab after Feed.</p>
+        <p>Follow these steps in order the first time you use the catalog. Each step opens a public page. You can return here from the Get started icon in the header.</p>
         <ol class="get-started-steps">
             <li>
                 <a href="{{ route('overview') }}">Open Overview</a> for the catalog snapshot.
@@ -34,12 +34,13 @@
                     <li>Categories count a project once in each matching category and once in the overall total. Open a category to filter Directory.</li>
                     <li>Daily discoveries chart the last 30 UTC days. A day with no discoveries stays at zero.</li>
                     <li>Source status shows GitHub refresh coverage and the separate WebXR reference snapshot.</li>
+                    <li>The comparison button beside a project name adds that project to the sticky comparison drawer.</li>
                 </ul>
             </li>
             <li>
-                <a href="{{ route('directory') }}">Use Directory</a> to find a project.
+                <a href="{{ route('directory') }}">Use Directory</a> to find a project or account.
                 <ul>
-                    <li>Search matches project name, owner, and description without regard to letter case.</li>
+                    <li>Directory opens Projects or Accounts. Search matches project name, owner, and description without regard to letter case.</li>
                     <li>Topic, language, and license filters accept typing. Activity can limit the list to repositories pushed in the last 30 days, or to unknown activity when GitHub reported no push date. Contribution opportunities limits the list to projects with stored open issues labeled good first issue or help wanted.</li>
                     <li>Sort by first seen, name, language, license, latest push, or stars. Filters stay in the URL, so you can copy or reload the same view.</li>
                     <li>Active filters appear as pills. Remove a pill to drop that filter without clearing the rest.</li>
@@ -50,29 +51,24 @@
             <li>
                 Open a project to inspect the stored record.
                 <ul>
-                    <li>Project metrics show stars, forks, license, archive state, collected open issues, collected open bugs, and a difficulty hint. Difficulty uses open issues, stars, and whether the repository was pushed in the last 30 days. It is not a quality score.</li>
-                    <li>Signals list first seen, GitHub created, last push, last observation, last successful refresh, metadata freshness, and the separate release, language, issue, contributor, issue-history, pull-request, community, and compatibility check times. A completed metadata refresh does not mark those other domains fresh.</li>
-                    <li>Language mix uses stored GitHub language byte counts. Percentages are not estimated. Share change compares with an earlier snapshot when one exists. Missing history stays blank.</li>
-                    <li>Stars and forks plot stored observations for 7, 30, 90, or 365 days. Gaps stay visible and are not filled. The observation table lists the same history, with missing values shown as gap.</li>
-                    <li>Observed releases list published releases seen on the first GitHub page. Drafts are excluded. An empty list means no published release has been observed yet.</li>
-                    <li>The owner account links to a public account page when a durable GitHub account ID is stored. Original creator stays unknown unless it can be established. The maintainer list shows the owner and commit contributors only.</li>
-                    <li>Contributor lists disclose GitHub’s cache delay and any anonymous remainder. Empty or unavailable lists stay empty with a coverage reason. Incomplete contributor coverage stays marked. Commit counts are not a quality score.</li>
-                    <li>Issue and pull request tabs list stored GitHub history. Pull requests are never stored as issues. Coverage and the last since cursor are shown. A capped sync stays incomplete. Review sampling is incomplete by design.</li>
-                    <li>Contribution opportunities are open issues with published GitHub labels such as good first issue or help wanted.</li>
-                    <li>The health tab lists archive state, push recency, community files, issue age, and responsiveness separately. Difficulty remains one labeled input. Responsiveness stays unknown until issues are collected.</li>
-                    <li>Related through shared owners lists other visible projects with the same owner account. Related through shared contributors lists visible projects that share a stored commit contributor. Those relationships are labeled separately. Incomplete contributor coverage is marked. Hidden, private, and unrecognized-license projects never appear.</li>
-                    <li>Documented compatibility lists engines, runtimes, devices, or platforms named in stored README or manifest text. Each fact cites a stored source path. Absence means not documented here, not incompatible. XR Radar does not execute repository code.</li>
-                    <li>Open on GitHub goes to the source repository. XR Radar does not replace the GitHub page.</li>
+                    <li>The shared header and primary metrics stay visible. Overview, Issues, Pull requests, and Health are content tabs. The selected tab is marked, and each tab has its own URL so back and forward keep working.</li>
+                    <li>Overview shows languages, history, contributors, related projects, releases, and general project information.</li>
+                    <li>Issues lists stored issues, bugs, contribution opportunities, and filters. Pull requests are never stored as issues.</li>
+                    <li>Pull requests lists stored pull request activity, authors, sampled reviewers, and merges.</li>
+                    <li>Health lists maintenance signals, community files, and documented compatibility. Absence of a compatibility fact means not documented here, not incompatible.</li>
+                    <li>Project metrics show stars, forks, license, archive state, collected open issues, collected open bugs, and a difficulty hint. Difficulty is not a quality score.</li>
+                    <li>The comparison button beside the project name adds the project to the drawer without leaving the page.</li>
                 </ul>
             </li>
             <li>
-                <a href="{{ route('accounts') }}">Use Accounts</a> to find a developer or organization, or open an account page from a project owner or contributor link.
+                <a href="{{ route('accounts') }}">Use Accounts</a> to find a developer, organization, or automation account, or open an account page from a project owner or contributor link.
                 <ul>
-                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. Filter to users or organizations.</li>
-                    <li>The account page lists publicly visible owned repositories, stored commit contributions, and participation counters from stored roles. Missing coverage stays blank. These are not a quality ranking.</li>
-                    <li>A renamed login keeps the same account ID. The same owner on two catalog repositories is one account.</li>
-                    <li>The repository graph is a table of owned repositories and commit contributions. Shared owners and commit contributors stay labeled separately. It is not a follower graph.</li>
-                    <li>Follow stores that account ID in this browser. Follow is unavailable until an account ID exists.</li>
+                    <li>Search matches login, account type, and publicly visible owned project names without regard to letter case. Filter by human, organization, or automation, and by participation tags.</li>
+                    <li>Default order uses observed participation across the eligible catalog. Sort and pagination run on the server. Automation is listed separately and is not ranked as a human developer.</li>
+                    <li>Observed commits and projects contributed to are different figures. Missing coverage stays blank. Sampled or capped history is labeled. Uncollected activity is not treated as inactivity.</li>
+                    <li>Participation tags describe stored roles such as project owner, core contributor, reviewer, or automation. They are not a quality ranking.</li>
+                    <li>The account page lists owned repositories, commit contributions, participation counters, and an observed relationship graph with a table alternative. Graph edges are stored ecosystem relationships, not friendships.</li>
+                    <li>A renamed login keeps the same account ID. Follow stores that account ID in this browser.</li>
                 </ul>
             </li>
             <li>
@@ -82,12 +78,12 @@
                     <li>Watch marks a project you want to keep an eye on.</li>
                     <li>Follow marks a creator or organization account you want to remember.</li>
                     <li>Those actions stay in this browser’s storage. Clearing site data removes the shortlist. Clearing site data deletes the local library. They do not change GitHub, and they are not shared with other browsers or devices.</li>
-                    <li><a href="{{ route('library') }}">Open Library</a> to see starred projects, watched projects, followed creators, and saved searches from this browser.</li>
-                    <li><a href="{{ route('feed') }}">Open Feed</a> for stored catalog events from this browser’s watches and follows over the last 30 days. Hidden projects disappear. The feed does not call GitHub.</li>
+                    <li><a href="{{ route('library') }}">Open Library</a> to see starred projects, watched projects, followed accounts, saved searches, and the local feed from this browser.</li>
+                    <li>The Feed tab lists stored catalog events from this browser’s watches and follows over the last 30 days. Hidden projects disappear. The feed does not call GitHub. The older <a href="{{ route('feed') }}">/feed</a> address opens the same Library tab.</li>
                 </ul>
             </li>
             <li>
-                <a href="{{ route('aggregations') }}">Open Aggregations</a> for catalog-wide summaries of the public list.
+                <a href="{{ route('aggregations') }}">Open Analytics</a> for catalog-wide summaries of the public list.
                 <ul>
                     <li>Coverage counts visible projects, projects with a stored language byte list, languages observed, and licenses observed.</li>
                     <li>Most-used languages count a project once for each language GitHub reported for it. Stars and forks are summed across those projects.</li>
@@ -99,12 +95,14 @@
                 </ul>
             </li>
             <li>
-                <a href="{{ route('compare') }}">Compare projects</a> with stored facts.
+                Compare projects with the sticky drawer, or open the <a href="{{ route('compare') }}">compare fallback</a> with catalog IDs.
                 <ul>
-                    <li>Enter up to four catalog project IDs. Comparison uses stored facts only and makes no GitHub request.</li>
+                    <li>Use the comparison button beside a project name. You can select up to four projects. A fifth selection is refused with a message.</li>
+                    <li>Search in the drawer by project name, full repository name, or catalog ID. Autocomplete shows project names and owners.</li>
+                    <li>The collapsed footer shows the selected projects and count. Open it to compare stored facts without leaving the page. Escape closes the panel.</li>
+                    <li>The selection stays in this tab during internal navigation and clears on a browser refresh.</li>
                     <li>Missing metrics stay blank. Hidden, private, unrecognized-license, and unknown IDs are refused.</li>
-                    <li>Documented compatibility appears beside the other stored facts. Each fact cites a source path. Absence means not documented here, not incompatible.</li>
-                    <li>Stored health signals appear as separate rows: community file share, responsiveness, median close time, median open issue age, and coverage. Missing values stay blank. These signals are not a quality score.</li>
+                    <li>Documented compatibility and stored health signals appear on the compare fallback page. These signals are not a quality score.</li>
                 </ul>
             </li>
         </ol>
